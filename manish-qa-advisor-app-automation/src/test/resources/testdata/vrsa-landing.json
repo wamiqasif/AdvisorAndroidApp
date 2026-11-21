@@ -1,0 +1,259 @@
+{
+  "_note": "Expected content for the VRSA (Stock Advisor) landing page, free user (NonSubscriber). Source: live web page, except where _source says otherwise. Compared after normalization (whitespace, quotes, dashes, case).",
+  "entry": {
+    "marker": "SEBI-REGISTERED INVESTMENT ADVISOR",
+    "heroCta": "Subscribe"
+  },
+  "hero": {
+    "_source": "app (web hero is dynamic; app copy is static and accepted as correct for now)",
+    "texts": [
+      "SEBI-REGISTERED INVESTMENT ADVISOR",
+      "No tips. No targets. No predictions. Just research.",
+      "Three portfolios built on 30 years of studying businesses — not stock prices. Every recommendation comes with the reasoning. Every sell comes with an explanation.",
+      "Subscribe"
+    ]
+  },
+  "stats": {
+    "texts": [
+      "30+",
+      "Years of independent research",
+      "60+",
+      "Researched recommendations",
+      "3",
+      "Ready-to-invest portfolios"
+    ]
+  },
+  "founder": {
+    "texts": [
+      "We don't predict markets. We study businesses.",
+      "Dhirendra Kumar",
+      "Founder & CEO, Value Research",
+      "In 1992, Dhirendra Kumar started Value Research from a clip file and a newspaper column. Three decades later, the method is the same: find the facts, share them plainly, let the reader decide. No momentum-chasing. No predictions. No tips.",
+      "Skin in the game.",
+      "Dhirendra buys every stock we recommend. His entire equity portfolio is Stock Advisor picks and mutual funds — nothing else. By regulation, he cannot buy before making a recommendation and cannot sell before making the sell call. His complete holdings are published in our disclosure section. Every analyst's are too — not because regulation demands it, but because we do."
+    ]
+  },
+  "testimonials": {
+    "_note": "Carousel: each app card is one content-desc 'quote\\nname\\nsince'. Web cards 2-4 also show a second line and a 'View original feedback' link that the app does not show (see knownDifferences).",
+    "texts": [
+      "What subscribers say",
+      "They stay because we admit when we're wrong.",
+      "Verified subscriber feedback, shown with original text. Individual investment outcomes vary."
+    ],
+    "card1": [
+      "I've read multiple research reports and invested based on these with good results. I respect both the judgement and the character.",
+      "Krishnakumar Subramanian",
+      "Subscriber since January 2020"
+    ],
+    "card2": [
+      "You accept your mistakes. That's the reason I continue.",
+      "Dr. Vishalgiri Goswami",
+      "Subscriber since August 2023"
+    ],
+    "card3": [
+      "The best app for mutual fund and stock investment.",
+      "Abhay Kumar Sarnot",
+      "Subscriber since November 2020"
+    ],
+    "card4": [
+      "Flexible, data-driven, simple language, and actionable advice.",
+      "Himadri Mukherjee",
+      "Subscriber since March 2024"
+    ]
+  },
+  "live": {
+    "texts": [
+      "Every month, live",
+      "Stock Advisor Live.",
+      "Once a month, the analysts behind your recommendations go on camera. No script. No slides. Just the portfolio, the reasoning, and your questions. If a pick isn't working, you hear it here first.",
+      "Portfolio & Market Review",
+      "Where every recommendation stands. What has changed. What it means for your holdings. The team walks you through the full picture — not a summary, not a newsletter, a live briefing.",
+      "New Recommendations",
+      "When there's a new pick, you hear the thesis first-hand — the conviction and the caveats — before you act. No second-hand summaries. The analysts who did the work present it themselves.",
+      "Your Questions, Answered",
+      "Why did we buy? Why are we still holding? Should I worry? The team takes your questions live, unscripted. The kind of access you'd expect from a private wealth manager. Except it costs ₹9,990 a year."
+    ]
+  },
+  "includes": {
+    "_note": "Carousel of 6 cards; each app card is one content-desc 'title\\nbody'.",
+    "texts": [
+      "What your subscription includes",
+      "Six things you get. Nothing you don't.",
+      "One subscription. Three portfolios. Complete research on every recommendation."
+    ],
+    "card1": [
+      "Three Ready-to-Invest Portfolios",
+      "Long-term Growth for patient capital appreciation. Aggressive Growth for those who accept higher risk. All-weather for capital preservation and regular income. Pick one. Or build your own from the full list."
+    ],
+    "card2": [
+      "Full Research on Every Recommendation",
+      "No tips. No targets. Every stock comes with a detailed thesis — the business model, the competitive strengths, the financial track record, the management, the risks, and the price we think is sensible. If you can't understand why we recommend it, we haven't done our job."
+    ],
+    "card3": [
+      "Buy, Hold & Sell Guidance",
+      "Most services tell you what to buy. We also tell you when to hold and when to sell — with the reasoning behind every decision. You are guided through the entire holding period, not just the entry."
+    ],
+    "card4": [
+      "Investment Planner",
+      "Investing ₹5,000 a month or ₹5 lakh at once? The planner allocates your capital across recommended stocks — so you know exactly how much to put into each, and when."
+    ],
+    "card5": [
+      "Stock Advisor Note",
+      "Markets fall 3% on a Monday morning. A recommended company announces an acquisition. A sector faces new regulation. Within hours, you receive our brief: what happened, what it means for your holdings, and whether to act or sit still."
+    ],
+    "card6": [
+      "Portfolio Tracker, Screener & Alerts",
+      "Your family's entire wealth — stocks, mutual funds, bonds, NPS, PPF — visible in one place. Screen 4,500+ listed companies with custom filters. Set alerts on anything you follow. The tools a serious investor needs, without paying separately for them."
+    ]
+  },
+  "process": {
+    "texts": [
+      "Our research process",
+      "From 4,500 companies to a handful of convictions.",
+      "Algorithmic screening meets intensive human analysis.",
+      "Quantitative Screening",
+      "We continuously monitor ~4,500 listed companies against financial and proprietary parameters: growth, consistency, profitability, strength. This narrows to roughly 120 candidates.",
+      "Fundamental Filters",
+      "Each candidate faces 14 quantitative and 16 qualitative parameters — balance sheet strength, earnings sustainability, competitive positioning, capital allocation. ~50 stocks remain.",
+      "Deep Qualitative Analysis",
+      "Intensive study of management track record, corporate governance, growth drivers, risk factors. Six dedicated parameters measure management quality alone.",
+      "Valuation Discipline",
+      "Only companies available at sensible valuations — guided by historical earnings yields, P/E, and P/B — are communicated to subscribers.",
+      "Continuous Monitoring",
+      "Every recommended stock is tracked continuously. When fundamentals change or valuation becomes unreasonable, we issue a sell recommendation with a clear explanation."
+    ]
+  },
+  "fit": {
+    "texts": [
+      "Is this right for you?",
+      "Built for long-term investors. Not for everyone.",
+      "We'd rather turn away the wrong subscriber than disappoint them.",
+      "Stock Advisor is for you if:",
+      "You want to build a disciplined equity portfolio over 5+ years",
+      "You prefer fundamental research over market tips or technical signals",
+      "You want clear reasoning behind every buy, hold, and sell decision",
+      "You understand that wealth is built through patience, not activity",
+      "This is not for you if:",
+      "Your investment horizon is less than 4–5 years",
+      "You're looking for hot tips or quick multibagger calls",
+      "You prefer recommendations based solely on technical indicators",
+      "You're uncomfortable with short-term market volatility",
+      "You tend to panic during downturns or chase during rallies"
+    ]
+  },
+  "pricing": {
+    "texts": [
+      "Start your subscription",
+      "Everything you need to invest well.",
+      "30 years of independent equity research. Guidance you can act on.",
+      "Full year",
+      "₹9,990",
+      "/year",
+      "Full access from day one. That's ₹27 a day.",
+      "3 curated portfolios with buy/hold/sell guidance",
+      "Full research reports on every stock",
+      "Investment planner for your capital",
+      "Monthly Stock Advisor Live session",
+      "Subscribe to Stock Advisor",
+      "Auto-renews · Cancel anytime",
+      "Our promise: try it for 30 days.",
+      "If you are not satisfied with the quality of our research, write to us within 30 days and we will process a full refund. No conditions."
+    ],
+    "cta": "Subscribe to Stock Advisor",
+    "_prd": "App adds the ₹27/day line and 'Auto-renews · Cancel anytime' per PRD; price is split into '₹9,990' and '/year' nodes."
+  },
+  "faq": {
+    "_source": "questions: web; answers: app (web answers were collapsed in the paste — verify against web once)",
+    "texts": [
+      "Frequently Asked Questions"
+    ],
+    "q1": [
+      "What is Value Research Stock Advisor?",
+      "A SEBI-registered investment advisory that provides researched stock recommendations through three ready-to-invest portfolios. You receive detailed analysis, clear buy/hold/sell guidance, and tools to manage your equity investments."
+    ],
+    "q2": [
+      "What are the three portfolios?",
+      "Long-term Growth targets capital appreciation. Aggressive Growth accepts higher risk for potentially higher growth. All-weather prioritises capital preservation and regular income. You can follow one portfolio or build your own from the full recommendation list."
+    ],
+    "q3": [
+      "What kind of stocks are recommended?",
+      "Companies with strong balance sheets, consistent earnings, capable management, and long-term growth potential — available at reasonable valuations. Each comes with a detailed report covering the thesis, risks, and rationale."
+    ],
+    "q4": [
+      "Will you tell me when to sell?",
+      "Yes. We issue sell recommendations when fundamentals change or valuations become unreasonably expensive, with clear reasoning every time."
+    ],
+    "q5": [
+      "Can I see a sample report?",
+      "We offer a sample report on a previously recommended company so you can see the depth and structure of our analysis."
+    ],
+    "q6": [
+      "What if I'm not satisfied?",
+      "Write to",
+      "within 30 days and we'll process a full refund."
+    ],
+    "q7": [
+      "Wealth Insight vs. Stock Advisor?",
+      "Wealth Insight is a magazine with educational content. Stock Advisor provides specific stock recommendations with buy/hold/sell guidance."
+    ],
+    "sampleReportLink": "sample report.",
+    "emailLink": "stockadvisor@valueresearch.in"
+  },
+  "footer": {
+    "texts": [
+      "Ad approved by BSE vide Ref No.: 10032026-1201-694 dated 10/03/2026",
+      "© 2026 Independent Advisors Private Limited, All Rights Reserved",
+      "SEBI Registration No: INA100008443, IA-BSE membership No: 1201, CIN: U74140DL2022PTC399760",
+      "SEBI local office address: NBCC Complex, Office Tower-1, 8th Floor, Plate B, East Kidwai Nagar, New Delhi - 110023. Type of Registration: Non-Individual. Validity of registration: 14 September, 2017 – Perpetual",
+      "Refund policy",
+      "Privacy policy",
+      "Terms of Service",
+      "About Us",
+      "Contact Us",
+      "Investor Charter",
+      "Investor Complaints",
+      "Warning",
+      "Investment in securities market are subject to market risks. Read all the related documents carefully before investing.",
+      "Disclaimers",
+      "Registration granted by SEBI, enlistment as IA with Exchange, and certification from National Institute of Securities Markets (NISM) in no way guarantee performance of the intermediary or provide any assurance of returns to investors.",
+      "Correspondence Address",
+      "Independent Advisors Private Limited",
+      "C-103, Sector 65, Noida, Gautam Buddha Nagar, Uttar Pradesh, 201301",
+      "Registered Office",
+      "5, DDA Commercial Complex, Chitra Vihar, New Delhi - 110092",
+      "Compliance Officer",
+      "Rahul Rastogi",
+      "compliance@valueresearch.in",
+      "8595521812",
+      "Grievance Officer",
+      "grievanceofficer@valueresearch.in",
+      "9999322422",
+      "Principal Officer",
+      "Ashutosh Gupta",
+      "principalofficer@valueresearch.in",
+      "9711400789"
+    ]
+  },
+  "flows": {
+    "paymentPageMarkers": [
+      "STOCK ADVISOR",
+      "Pick the right stocks. Sharpen the ones you already own."
+    ],
+    "paymentBack": "Go back",
+    "sampleReportPackage": "com.android.chrome",
+    "sampleReportMarker": "Value Research Stock Advisor",
+    "emailPackage": "com.google.android.gm",
+    "emailRecipient": "stockadvisor@valueresearch.in"
+  },
+  "intentionalDifferences": {
+    "_prd": "Confirmed against the PRD: these web-vs-app differences are intentional, so tests do not flag them.",
+    "items": [
+      "Testimonials: web shows a second summary line under quotes 2-4 and a 'View original feedback' link; app shows quote, name and date only.",
+      "Research step 5: web marks it with '∞'; app shows '5'. Step markers are not asserted.",
+      "Pricing: app adds 'That's ₹27 a day.' and 'Auto-renews · Cancel anytime'.",
+      "Footer SEBI office text: app ends with a trailing period.",
+      "Web closing banner 'Still guessing which stocks to buy? / End the Guessing' is not in the app.",
+      "Hero: web is dynamic with 'Learn more ›' and feature chips; app hero is static."
+    ]
+  }
+}
