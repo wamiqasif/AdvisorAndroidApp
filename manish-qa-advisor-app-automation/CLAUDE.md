@@ -19,7 +19,8 @@ Project rules for `manish-qa-advisor-app-automation/`. They apply to every file 
 
 ### Requirements for new code
 
-- Extend `BasePage`, but do not call its helpers that catch broad exceptions or silently fall back (e.g. isDisplayed/safeClick) from new code; use `WaitUtils` or the strict helpers once they exist.
+- New page classes extend `com.valueresearch.pages.BasePage` and use its helpers where applicable; do not add broad-catch fallbacks to it.
+- Do not use `WaitUtils.isVisibleQuickly` in new code (it catches broad Exception); use `BasePage.isVisible(By, int)`.
 - Use `WaitUtils`: no `Thread.sleep`, no `implicitlyWait` changes.
 - Locator priority: accessibility id > resource-id > UiAutomator > XPath (last resort).
 - Catch only `TimeoutException` / `NoSuchElementException` (and `StaleElementReferenceException` inside a bounded retry). Never catch `Exception` and return `false`/`null`.
