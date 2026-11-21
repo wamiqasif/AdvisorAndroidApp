@@ -1,1 +1,14 @@
-/target/
+target/
+test-output/
+allure-results/
+allure-report/
+/screenshots/
+*.log
+.metadata/
+.settings/
+.classpath
+.project
+.factorypath
+*.before-*
+src/test/resources/config.properties
+src/test/resources/*api-config.properties
