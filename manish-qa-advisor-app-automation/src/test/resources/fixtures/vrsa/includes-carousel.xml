@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reconstructed from Appium Inspector screenshots (2026-11-21). Structure and content-desc values match the device; bounds are approximate. Replace with a real downloaded page source when available. -->
+<hierarchy rotation="0">
+<android.widget.FrameLayout class="android.widget.FrameLayout" package="com.valueresearch.advisor.qa" bounds="[0,0][1280,2800]">
+<android.widget.LinearLayout class="android.widget.LinearLayout" bounds="[0,0][1280,2800]">
+<android.widget.FrameLayout class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,0][1280,2800]">
+<android.view.View class="android.view.View" bounds="[0,0][1280,2800]">
+<android.widget.ScrollView class="android.widget.ScrollView" scrollable="true" bounds="[0,0][1280,2700]">
+<android.view.View class="android.view.View" content-desc="Why did we buy? Why are we still holding? Should I worry? The team takes your questions live, unscripted. The kind of access you'd expect from a private wealth manager. Except it costs ₹9,990 a year." bounds="[126,200][1154,420]"/>
+<android.view.View class="android.view.View" content-desc="WHAT YOUR SUBSCRIPTION INCLUDES" bounds="[70,560][1210,600]"/>
+<android.view.View class="android.view.View" content-desc="Six things you get. Nothing you don't." bounds="[70,640][1210,800]"/>
+<android.view.View class="android.view.View" content-desc="One subscription. Three portfolios. Complete research on every recommendation." bounds="[70,830][1210,960]"/>
+<android.view.View class="android.view.View" bounds="[70,1185][1210,2095]">
+<android.view.View class="android.view.View" bounds="[70,1185][1210,2095]">
+<android.widget.ImageView class="android.widget.ImageView" content-desc="Three Ready-to-Invest Portfolios&#10;Long-term Growth for patient capital appreciation. Aggressive Growth for those who accept higher risk. All-weather for capital preservation and regular income. Pick one. Or build your own from the full list." bounds="[70,1185][1210,2095]"/>
+<android.widget.ImageView class="android.widget.ImageView" content-desc="Full Research on Every Recommendation&#10;No tips. No targets. Every stock comes with a detailed thesis — the business model, the competitive strengths, the financial track record, the management, the risks, and the price we think is sensible. If you can't understand why we recommend it, we haven't done our job." bounds="[1250,1185][2390,2095]"/>
+</android.view.View>
+</android.view.View>
+<android.view.View class="android.view.View" content-desc="OUR RESEARCH PROCESS" bounds="[70,2200][1210,2240]"/>
+<android.view.View class="android.view.View" content-desc="From 4,500 companies to a handful of convictions." bounds="[70,2280][1210,2440]"/>
+</android.widget.ScrollView>
+</android.view.View>
+</android.widget.FrameLayout>
+</android.widget.LinearLayout>
+</android.widget.FrameLayout>
+<android.view.View class="android.view.View" resource-id="android:id/navigationBarBackground" bounds="[0,2700][1280,2800]"/>
+</hierarchy>

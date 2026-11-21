@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reconstructed from Appium Inspector screenshots (2026-11-21). Structure and content-desc values match the device; bounds are approximate. Replace with a real downloaded page source when available. -->
+<hierarchy rotation="0">
+<android.widget.FrameLayout class="android.widget.FrameLayout" package="com.valueresearch.advisor.qa" bounds="[0,0][1280,2800]">
+<android.widget.LinearLayout class="android.widget.LinearLayout" bounds="[0,0][1280,2800]">
+<android.widget.FrameLayout class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,0][1280,2800]">
+<android.view.View class="android.view.View" bounds="[0,0][1280,2800]">
+<android.widget.ScrollView class="android.widget.ScrollView" scrollable="true" bounds="[0,0][1280,2700]">
+<android.view.View class="android.view.View" content-desc="Dhirendra buys every stock we recommend. His entire equity portfolio is Stock Advisor picks and mutual funds — nothing else. By regulation, he cannot buy before making a recommendation and cannot sell before making the sell call. His complete holdings are published in our disclosure section. Every analyst's are too — not because regulation demands it, but because we do." bounds="[126,200][1154,600]"/>
+<android.view.View class="android.view.View" content-desc="WHAT SUBSCRIBERS SAY" bounds="[70,960][1210,1000]"/>
+<android.view.View class="android.view.View" content-desc="They stay because we admit when we're wrong." bounds="[70,1040][1210,1200]"/>
+<android.view.View class="android.view.View" bounds="[70,1268][1210,1863]">
+<android.view.View class="android.view.View" bounds="[70,1268][1210,1863]">
+<android.view.View class="android.view.View" content-desc="“I've read multiple research reports and invested based on these with good results. I respect both the judgement and the character.”&#10;Krishnakumar Subramanian&#10;Subscriber since January 2020" bounds="[70,1268][1210,1863]"/>
+<android.view.View class="android.view.View" content-desc="“You accept your mistakes. That's the reason I continue.”&#10;Dr. Vishalgiri Goswami&#10;Subscriber since August 2023" bounds="[1250,1268][2390,1863]"/>
+</android.view.View>
+</android.view.View>
+<android.view.View class="android.view.View" content-desc="Verified subscriber feedback, shown with original text. Individual investment outcomes vary." bounds="[70,1900][1210,2000]"/>
+<android.view.View class="android.view.View" content-desc="EVERY MONTH, LIVE" bounds="[70,2100][1210,2140]"/>
+<android.view.View class="android.view.View" content-desc="Stock Advisor Live." bounds="[70,2180][1210,2300]"/>
+</android.widget.ScrollView>
+</android.view.View>
+</android.widget.FrameLayout>
+</android.widget.LinearLayout>
+</android.widget.FrameLayout>
+<android.view.View class="android.view.View" resource-id="android:id/navigationBarBackground" bounds="[0,2700][1280,2800]"/>
+</hierarchy>

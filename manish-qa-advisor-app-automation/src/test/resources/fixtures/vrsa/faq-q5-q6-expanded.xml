@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reconstructed from Appium Inspector screenshots (2026-11-21). Structure and content-desc values match the device; bounds are approximate. Replace with a real downloaded page source when available. -->
+<hierarchy rotation="0">
+<android.widget.FrameLayout class="android.widget.FrameLayout" package="com.valueresearch.advisor.qa" bounds="[0,0][1280,2800]">
+<android.widget.LinearLayout class="android.widget.LinearLayout" bounds="[0,0][1280,2800]">
+<android.widget.FrameLayout class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,0][1280,2800]">
+<android.view.View class="android.view.View" bounds="[0,0][1280,2800]">
+<android.widget.ScrollView class="android.widget.ScrollView" scrollable="true" bounds="[0,0][1280,2700]">
+<android.widget.ImageView class="android.widget.ImageView" content-desc="Will you tell me when to sell?&#10;Yes. We issue sell recommendations when fundamentals change or valuations become unreasonably expensive, with clear reasoning every time." clickable="true" bounds="[74,650][1207,1000]"/>
+<android.widget.ImageView class="android.widget.ImageView" content-desc="Can I see a sample report?" clickable="true" bounds="[74,1040][1207,1360]">
+<android.view.View class="android.view.View" bounds="[116,1110][1089,1319]">
+<android.view.View class="android.view.View" content-desc="We offer a sample report on a previously recommended company so you can see the depth and structure of our analysis. " bounds="[116,1110][1089,1250]"/>
+<android.widget.Button class="android.widget.Button" content-desc="sample report." clickable="true" bounds="[116,1175][1089,1319]"/>
+</android.view.View>
+</android.widget.ImageView>
+<android.widget.ImageView class="android.widget.ImageView" content-desc="What if I'm not satisfied?" clickable="true" bounds="[74,1400][1207,1640]">
+<android.view.View class="android.view.View" bounds="[116,1470][1089,1600]">
+<android.view.View class="android.view.View" content-desc="Write to " bounds="[116,1470][300,1530]"/>
+<android.widget.Button class="android.widget.Button" content-desc="stockadvisor@valueresearch.in" clickable="true" bounds="[300,1470][900,1530]"/>
+<android.view.View class="android.view.View" content-desc=" within 30 days and we'll process a full refund." bounds="[116,1530][1089,1600]"/>
+</android.view.View>
+</android.widget.ImageView>
+<android.widget.ImageView class="android.widget.ImageView" content-desc="Wealth Insight vs. Stock Advisor?&#10;Wealth Insight is a magazine with educational content. Stock Advisor provides specific stock recommendations with buy/hold/sell guidance." clickable="true" bounds="[74,1680][1207,1960]"/>
+<android.view.View class="android.view.View" content-desc="Ad approved by BSE vide Ref No.: 10032026-1201-694 dated 10/03/2026" bounds="[70,2080][1210,2160]"/>
+</android.widget.ScrollView>
+</android.view.View>
+</android.widget.FrameLayout>
+</android.widget.LinearLayout>
+</android.widget.FrameLayout>
+<android.view.View class="android.view.View" resource-id="android:id/navigationBarBackground" bounds="[0,2700][1280,2800]"/>
+</hierarchy>
