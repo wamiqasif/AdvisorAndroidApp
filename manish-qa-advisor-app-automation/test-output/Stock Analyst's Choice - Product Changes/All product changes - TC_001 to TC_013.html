@@ -1,0 +1,646 @@
+<html>
+<head>
+<title>TestNG:  All product changes - TC_001 to TC_013</title>
+<link href="../testng.css" rel="stylesheet" type="text/css" />
+<link href="../my-testng.css" rel="stylesheet" type="text/css" />
+
+<style type="text/css">
+.log { display: none;} 
+.stack-trace { display: none;} 
+</style>
+<script type="text/javascript">
+<!--
+function flip(e) {
+  current = e.style.display;
+  if (current == 'block') {
+    e.style.display = 'none';
+    return 0;
+  }
+  else {
+    e.style.display = 'block';
+    return 1;
+  }
+}
+
+function toggleBox(szDivId, elem, msg1, msg2)
+{
+  var res = -1;  if (document.getElementById) {
+    res = flip(document.getElementById(szDivId));
+  }
+  else if (document.all) {
+    // this is the way old msie versions work
+    res = flip(document.all[szDivId]);
+  }
+  if(elem) {
+    if(res == 0) elem.innerHTML = msg1; else elem.innerHTML = msg2;
+  }
+
+}
+
+function toggleAllBoxes() {
+  if (document.getElementsByTagName) {
+    d = document.getElementsByTagName('div');
+    for (i = 0; i < d.length; i++) {
+      if (d[i].className == 'log') {
+        flip(d[i]);
+      }
+    }
+  }
+}
+
+// -->
+</script>
+
+</head>
+<body>
+<h2 align='center'>All product changes - TC_001 to TC_013</h2><table border='1' align="center">
+<tr>
+<td>Tests passed/Failed/Skipped:</td><td>13/0/2</td>
+</tr><tr>
+<td>Started on:</td><td>Wed Oct 21 17:49:03 IST 2026</td>
+</tr>
+<tr><td>Total time:</td><td>2317 seconds (2317224 ms)</td>
+</tr><tr>
+<td>Included groups:</td><td></td>
+</tr><tr>
+<td>Excluded groups:</td><td></td>
+</tr>
+</table><p/>
+<small><i>(Hover the method name to see the test class name)</i></small><p/>
+<table width='100%' border='1' class='invocation-passed'>
+<tr><td colspan='4' align='center'><b>PASSED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_008_VerifyNavigationAndCreateWatchlist()'><b>TC_008_VerifyNavigationAndCreateWatchlist</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify Customise, Investment Planner and creation of a unique watchlist containing one selected stock</td>
+<td></td>
+<td>109</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_002_VerifyTopBackButtonAndReturnToHub()'><b>TC_002_VerifyTopBackButtonAndReturnToHub</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify the top Back button returns to Hub</td>
+<td></td>
+<td>32</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_001_VerifyActiveUserNavigation()'><b>TC_001_VerifyActiveUserNavigation</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify active-user navigation and Analyst's Choice landing</td>
+<td></td>
+<td>29</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_006_VerifyStockDrawerExpansionAndDismissal()'><b>TC_006_VerifyStockDrawerExpansionAndDismissal</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify stock drawer expands to full screen and dismisses by dragging its top down</td>
+<td></td>
+<td>90</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_007_VerifyEndOfListWidgetOnAllTabs()'><b>TC_007_VerifyEndOfListWidgetOnAllTabs</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify the updated end-of-list widget on Buy, Hold and Sell without selecting stocks</td>
+<td></td>
+<td>72</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_013_VerifyLapsedHorizontalScrollingOnAllTabs()'><b>TC_013_VerifyLapsedHorizontalScrollingOnAllTabs</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify actual lapsed-user table movement to the horizontal end and back on Buy, Hold and Sell</td>
+<td></td>
+<td>257</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_003_VerifyAnalystsChoiceHeading()'><b>TC_003_VerifyAnalystsChoiceHeading</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify the exact Analyst's Choice heading</td>
+<td></td>
+<td>22</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_010_VerifyLastColumnHeadingOnAllTabs()'><b>TC_010_VerifyLastColumnHeadingOnAllTabs</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify the last column is exactly Vs BSE 500 TRI Return on Buy, Hold and Sell</td>
+<td></td>
+<td>154</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_012_VerifyLapsedSubscriptionPitchOnAllTabs()'><b>TC_012_VerifyLapsedSubscriptionPitchOnAllTabs</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify lapsed-user subscription pitch presence on Buy, Hold and Sell</td>
+<td></td>
+<td>24</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_004_VerifyBuyHasNoDividendDefinition()'><b>TC_004_VerifyBuyHasNoDividendDefinition</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify Dividend definition is absent from Buy</td>
+<td></td>
+<td>33</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_009_VerifyDateSortingOnAllTabs()'><b>TC_009_VerifyDateSortingOnAllTabs</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify ascending and descending Reco Date sorting on Buy/Hold and Exit Date sorting on Sell</td>
+<td></td>
+<td>1028</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_005_VerifyNewHoldDefinitions()'><b>TC_005_VerifyNewHoldDefinitions</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify both new Hold definitions after closing Buy</td>
+<td></td>
+<td>26</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_011_VerifyWatchlistNameHelperText()'><b>TC_011_VerifyWatchlistNameHelperText</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify the watchlist Name helper includes Watchlist 1 before any additional examples</td>
+<td></td>
+<td>48</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+</table><p>
+<table width='100%' border='1' class='invocation-skipped'>
+<tr><td colspan='4' align='center'><b>SKIPPED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_008_VerifyNavigationAndCreateWatchlist()'><b>TC_008_VerifyNavigationAndCreateWatchlist</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify Customise, Investment Planner and creation of a unique watchlist containing one selected stock</td>
+<td><div><pre>org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, findElements {using=-android uiautomator, value=new UiSelector().className(&quot;android.widget.Button&quot;).description(&quot;Go back&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+	at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.lambda$68(StockAnalystsChoiceChangebyProPage.java:2424)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.tapNativeControl(StockAnalystsChoiceChangebyProPage.java:2423)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.tapBack(StockAnalystsChoiceChangebyProPage.java:2415)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyToolAndReturn(StockAnalystsChoiceChangebyProPage.java:1360)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyNavigationAndCreateWatchlist(StockAnalystsChoiceChangebyProPage.java:460)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.lambda$7(StockAnalystsChoiceChangebyProTest.java:146)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:187)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runModuleCase(StockAnalystsChoiceChangebyProTest.java:177)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_008_VerifyNavigationAndCreateWatchlist(StockAnalystsChoiceChangebyProTest.java:146)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, findElements {using=accessibility id, value=Hub}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+		at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.visible(StockAnalystsChoiceChangebyProPage.java:2475)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.isHubScreenVisible(StockAnalystsChoiceChangebyProPage.java:1982)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.returnToHub(StockAnalystsChoiceChangebyProPage.java:2003)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:198)
+		... 30 more
+		Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+			at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+			at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+			at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+			at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+			at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+			at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+			at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:205)
+			... 30 more
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+		at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+		at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+		at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.restoreSettingsAfterUnexpectedFailure(StockAnalystsChoiceChangebyProTest.java:275)
+		... 22 more
+... Removed 58 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace924931051", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace924931051'><pre>org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, findElements {using=-android uiautomator, value=new UiSelector().className(&quot;android.widget.Button&quot;).description(&quot;Go back&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+	at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.lambda$68(StockAnalystsChoiceChangebyProPage.java:2424)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.tapNativeControl(StockAnalystsChoiceChangebyProPage.java:2423)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.tapBack(StockAnalystsChoiceChangebyProPage.java:2415)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyToolAndReturn(StockAnalystsChoiceChangebyProPage.java:1360)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyNavigationAndCreateWatchlist(StockAnalystsChoiceChangebyProPage.java:460)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.lambda$7(StockAnalystsChoiceChangebyProTest.java:146)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:187)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runModuleCase(StockAnalystsChoiceChangebyProTest.java:177)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_008_VerifyNavigationAndCreateWatchlist(StockAnalystsChoiceChangebyProTest.java:146)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, findElements {using=accessibility id, value=Hub}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+		at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+		at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+		at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.visible(StockAnalystsChoiceChangebyProPage.java:2475)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.isHubScreenVisible(StockAnalystsChoiceChangebyProPage.java:1982)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.returnToHub(StockAnalystsChoiceChangebyProPage.java:2003)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:198)
+		... 30 more
+		Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+			at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+			at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+			at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+			at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+			at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+			at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+			at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+			at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+			at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+			at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+			at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+			at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:205)
+			... 30 more
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [a1d55242-0983-4db2-bfa8-fa524441d49e, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: a1d55242-0983-4db2-bfa8-fa524441d49e
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+		at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+		at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+		at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+		at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+		at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.restoreSettingsAfterUnexpectedFailure(StockAnalystsChoiceChangebyProTest.java:275)
+		at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+		at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+		at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+		at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+		at org.testng.internal.invokers.MethodInvocationHelper.invokeMethodConsideringTimeout(MethodInvocationHelper.java:71)
+		at org.testng.internal.invokers.ConfigInvoker.invokeConfigurationMethod(ConfigInvoker.java:400)
+		at org.testng.internal.invokers.ConfigInvoker.invokeConfigurations(ConfigInvoker.java:333)
+		at org.testng.internal.invokers.TestInvoker.runConfigMethods(TestInvoker.java:833)
+		at org.testng.internal.invokers.TestInvoker.runAfterConfigurations(TestInvoker.java:802)
+		at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:778)
+		... 22 more
+</pre></div></td>
+<td>74</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+<tr>
+<td title='com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_004_VerifyBuyHasNoDividendDefinition()'><b>TC_004_VerifyBuyHasNoDividendDefinition</b><br>Test class: com.valueresearch.tests.StockAnalystsChoiceChangebyProTest<br>Test method: Verify Dividend definition is absent from Buy</td>
+<td><div><pre>org.openqa.selenium.WebDriverException: Could not proxy command to the remote server. Original error: socket hang up
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, findElements {using=-android uiautomator, value=new UiSelector().className(&quot;android.widget.ImageView&quot;).description(&quot;Buy&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+	at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.lambda$58(StockAnalystsChoiceChangebyProPage.java:2141)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.waitForStableBuyContent(StockAnalystsChoiceChangebyProPage.java:2140)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyBuyHasNoDividendDefinition(StockAnalystsChoiceChangebyProPage.java:304)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.lambda$3(StockAnalystsChoiceChangebyProTest.java:124)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:187)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runModuleCase(StockAnalystsChoiceChangebyProTest.java:177)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_004_VerifyBuyHasNoDividendDefinition(StockAnalystsChoiceChangebyProTest.java:124)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, findElements {using=accessibility id, value=Hub}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+		at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.visible(StockAnalystsChoiceChangebyProPage.java:2475)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.isHubScreenVisible(StockAnalystsChoiceChangebyProPage.java:1982)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.returnToHub(StockAnalystsChoiceChangebyProPage.java:2003)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:198)
+		... 30 more
+		Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+			at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+			at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+			at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+			at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+			at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+			at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+			at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:205)
+			... 30 more
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+		at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+		at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+		at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.restoreSettingsAfterUnexpectedFailure(StockAnalystsChoiceChangebyProTest.java:275)
+		... 22 more
+... Removed 58 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace2121754508", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace2121754508'><pre>org.openqa.selenium.WebDriverException: Could not proxy command to the remote server. Original error: socket hang up
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, findElements {using=-android uiautomator, value=new UiSelector().className(&quot;android.widget.ImageView&quot;).description(&quot;Buy&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+	at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.lambda$58(StockAnalystsChoiceChangebyProPage.java:2141)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.waitForStableBuyContent(StockAnalystsChoiceChangebyProPage.java:2140)
+	at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.verifyBuyHasNoDividendDefinition(StockAnalystsChoiceChangebyProPage.java:304)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.lambda$3(StockAnalystsChoiceChangebyProTest.java:124)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:187)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runModuleCase(StockAnalystsChoiceChangebyProTest.java:177)
+	at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.TC_004_VerifyBuyHasNoDividendDefinition(StockAnalystsChoiceChangebyProTest.java:124)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /elements&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, findElements {using=accessibility id, value=Hub}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+		at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+		at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElements(ElementLocation.java:182)
+		at org.openqa.selenium.remote.ElementLocation.findElements(ElementLocation.java:103)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:372)
+		at org.openqa.selenium.remote.RemoteWebDriver.findElements(RemoteWebDriver.java:366)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.firstVisible(StockAnalystsChoiceChangebyProPage.java:2465)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.visible(StockAnalystsChoiceChangebyProPage.java:2475)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.isHubScreenVisible(StockAnalystsChoiceChangebyProPage.java:1982)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.returnToHub(StockAnalystsChoiceChangebyProPage.java:2003)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:198)
+		... 30 more
+		Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+			at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+			at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+			at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+			at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+			at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+			at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+			at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+			at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+			at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+			at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+			at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+			at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+			at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+			at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.runCase(StockAnalystsChoiceChangebyProTest.java:205)
+			... 30 more
+	Suppressed: org.openqa.selenium.WebDriverException: &apos;POST /appium/settings&apos; cannot be proxied to UiAutomator2 server because the instrumentation process is not running (probably crashed). Check the server log and/or the logcat output for more details
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [023728c2-180e-4ef3-a0d4-55fde9450dc7, setSettings {settings={waitForIdleTimeout=750}}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 023728c2-180e-4ef3-a0d4-55fde9450dc7
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+		at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+		at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+		at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+		at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+		at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+		at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+		at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:675)
+		at io.appium.java_client.AppiumDriver.execute(AppiumDriver.java:308)
+		at io.appium.java_client.CommandExecutionHelper.execute(CommandExecutionHelper.java:38)
+		at io.appium.java_client.HasSettings.setSetting(HasSettings.java:54)
+		at com.valueresearch.pages.StockAnalystsChoiceChangebyProPage.restoreTimingSettings(StockAnalystsChoiceChangebyProPage.java:2059)
+		at com.valueresearch.tests.StockAnalystsChoiceChangebyProTest.restoreSettingsAfterUnexpectedFailure(StockAnalystsChoiceChangebyProTest.java:275)
+		at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+		at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+		at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+		at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+		at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+		at org.testng.internal.invokers.MethodInvocationHelper.invokeMethodConsideringTimeout(MethodInvocationHelper.java:71)
+		at org.testng.internal.invokers.ConfigInvoker.invokeConfigurationMethod(ConfigInvoker.java:400)
+		at org.testng.internal.invokers.ConfigInvoker.invokeConfigurations(ConfigInvoker.java:333)
+		at org.testng.internal.invokers.TestInvoker.runConfigMethods(TestInvoker.java:833)
+		at org.testng.internal.invokers.TestInvoker.runAfterConfigurations(TestInvoker.java:802)
+		at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:778)
+		... 22 more
+</pre></div></td>
+<td>25</td>
+<td>com.valueresearch.tests.StockAnalystsChoiceChangebyProTest@3c19aaa5</td></tr>
+</table><p>
+</body>
+</html>

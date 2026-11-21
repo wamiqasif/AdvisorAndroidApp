@@ -1,0 +1,138 @@
+[1mdiff --git a/manish-qa-advisor-app-automation/src/test/resources/config.properties b/manish-qa-advisor-app-automation/src/test/resources/config.properties[m
+[1mindex 176c527..8c01b1a 100644[m
+[1m--- a/manish-qa-advisor-app-automation/src/test/resources/config.properties[m
+[1m+++ b/manish-qa-advisor-app-automation/src/test/resources/config.properties[m
+[36m@@ -1,40 +1,117 @@[m
+ appiumServerUrl=http://127.0.0.1:4723[m
+[31m-deviceName=emulator-5554[m
+[32m+[m[32m# deviceName=emulator-5554[m
+ [m
+ # ============================================================[m
+ # Automatic emulator + UiAutomator2 recovery[m
+ # ============================================================[m
+ # false = visible/headed emulator window[m
+ # true  = background/headless emulator without a window[m
+[31m-emulatorHeadless=false[m
+ [m
+[31m-# AVD restarted automatically when emulator-5554 disappears.[m
+[31m-avdName=Pixel_9a[m
+[32m+[m[32m # emulatorHeadless=false[m
+[32m+[m
+[32m+[m[32m# ============================================================[m
+[32m+[m[32m# Physical Android device - Wireless ADB[m
+[32m+[m[32m# ============================================================[m
+[32m+[m
+[32m+[m[32m# Physical phone connected through Wireless Debugging[m
+[32m+[m[32mdeviceName=adb-DI55OB858T45UWYX-DLg25I._adb-tls-connect._tcp[m
+[32m+[m[32mudid=adb-DI55OB858T45UWYX-DLg25I._adb-tls-connect._tcp[m
+[32m+[m
+[32m+[m[32m# Physical phone - USB debugging[m
+[32m+[m[32m# deviceName=realme RMX5085[m
+[32m+[m[32m# udid=DI55OB858T45UWYX[m
+[32m+[m
+[32m+[m[32m# Android Studio AVD name[m
+[32m+[m[32m# Restart this AVD automatically when emulator-5554 disappears.[m
+[32m+[m
+[32m+[m[32m# avdName=Small Phone[m
+ [m
+ # Software GPU is more stable for this API 36 emulator on this machine.[m
+[31m-emulatorGpuMode=swiftshader[m
+ [m
+[31m-appPackage=com.valueresearch.advisor[m
+[31m-appActivity=.MainActivity[m
+[32m+[m[32m# emulatorGpuMode=swiftshader[m
+ [m
+[31m-appPin=1975[m
+[32m+[m[32mappPackage=com.valueresearch.advisor.qa[m
+[32m+[m[32mappActivity=com.valueresearch.advisor.MainActivity[m
+ [m
+[31m-#testEmail=lalitkhatri120@gmail.com[m
+[31m-testEmail=manishkhatri@valueresearch.in[m
+[32m+[m[32m# VRO app launch settings[m
+[32m+[m[32mVROappPackage=com.valueresearch.vro[m
+[32m+[m[32mVROappActivity=com.valueresearch.vro.MainActivity.Celebration[m
+ [m
+[31m-otpAutoFetchEnabled=true[m
+[31m-otpAutoFetch=true[m
+[32m+[m[32mVRO_TEST_USER=wamiqasif+spqa@valueresearch.in[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# TC_006 \u2014 PayU sandbox test data[m
+[32m+[m[32mMFIpayuEnvironment=sandbox[m
+[32m+[m[32mMFIpayuCardNumber=5123456789012346[m
+[32m+[m[32mMFIpayuExpiry=05/30[m
+[32m+[m[32mMFIpayuCvv=123[m
+[32m+[m[32mMFIpayuOtp=123456[m
+[32m+[m[32mMFIpaymentTimeoutSeconds=120[m
+ [m
+[31m-#otpEmail=lalitkhatri120@gmail.com[m
+[31m-#otpEmailAppPassword=ygqinifvglbwsmwc[m
+ [m
+[32m+[m[32m# for MFI tests only[m
+[32m+[m[32mMFIprintDeliveryAddress=Wamiq Azeem Asif, 78/20 H block jamia Nagar new Delhi, Moradabad, Bihar - 244225 India. Phone: 7838197642[m
+[32m+[m[32mMFIprintBillingAddress=Wamiq Azeem Asif, 78/20 H block jamia Nagar new Delhi, Moradabad, Bihar - 244225 India. Phone: 7838197642[m
+ [m
+[31m-otpEmail=manishkhatri@valueresearch.in[m
+[31m-otpEmailAppPassword=aqjropclogymqnfy[m
+[32m+[m
+[32m+[m[32m# Minimum distinct stories checked across the scanned batches[m
+[32m+[m[32mMFIstoryMinimumCount=20[m
+[32m+[m
+[32m+[m[32m# Number of Load more clicks; 1 checks initial and newly loaded stories[m
+[32m+[m[32mMFIstoryLoadMoreCycles=1[m
+[32m+[m
+[32m+[m[32mappPin=2580[m
+[32m+[m
+[32m+[m[32m#testEmail for PortfolioAnalysisFa module[m[41m [m
+[32m+[m[32m#testEmail for regression and all the modules created by Manish: wamiqasif+manishkhatri@valueresearch.in[m
+[32m+[m[32m#testEmail for old modules[m
+[32m+[m[32mtestEmailRegression=wamiqasif+manishkhatri@valueresearch.in[m[41m  [m
+[32m+[m[32mtestEmailPassRegression=Mk@123456789[m
+[32m+[m
+[32m+[m[32mtestEmail=wamiqasif+spqa@valueresearch.in[m
+[32m+[m[32mtestEmailPass=Wamiq@123[m
+[32m+[m
+[32m+[m[32motpAutoFetchEnabled=true[m
+[32m+[m[32motpAutoFetch=true[m
+[32m+[m
+[32m+[m[32m#otpEmail=prathamkumar@valueresearch.in[m
+[32m+[m[32m#otpEmailAppPassword=aqjropclogymqnfy[m
+ [m
+ otpEmailSubjectKeyword=One Time Password for Login[m
+ [m
+ [m
+[32m+[m[32m# batch 1 changes by product test[m[41m [m
+[32m+[m[32mActiveSubscriberEmail=prathamkumar+108@valueresearch.in[m
+[32m+[m[32mActiveUserPass=Pratham@12345[m
+[32m+[m[32mLapsedUserEmail=prathamkumar+105@valueresearch.in[m
+[32m+[m[32mLapsedUserPass=Pratham@1234[m
+[32m+[m[32mNonSubscriberEmail=prathamkumar+109@valueresearch.in[m
+[32m+[m[32mNonSubscriberPass=Pratham@789[m
+[32m+[m
+[32m+[m[32m# Bounded action/scroll recovery. Existing ExecutionProfile controls UI timeouts/polling.[m
+[32m+[m[32mbatch1MaxScrolls=12[m
+[32m+[m[32mbatch1ClickAttempts=3[m
+[32m+[m[32mbatch1MaxRecoveryBacks=5[m
+[32m+[m[32mbatch1OtpTimeoutSeconds=90[m
+[32m+[m[32mbatch1OtpPollingMillis=2000[m
+[32m+[m
+[32m+[m[32m# Already present in the supplied project: keep one definition of each setting.[m
+[32m+[m[32mOtpEmail=prathamkumar@valueresearch.in[m
+[32m+[m[32mOtpEmailAppPassword=ypkttqfeplcxktst[m
+[32m+[m[32mOtpEmailSubjectKeyword=One Time Password for Login[m
+[32m+[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# otpAutoFetchEnabled=true[m
+[32m+[m[32m# otpAutoFetch=true[m
+[32m+[m[32m# otpEmailSubjectKeyword=One Time Password for Login[m
+[32m+[m[32m# waitShortSeconds=8[m
+[32m+[m[32m# waitDefaultSeconds=35[m
+[32m+[m[32m# waitLongSeconds=60[m
+[32m+[m[32m# waitPollingMillis=300[m
+[32m+[m[32m# Use the OTP_EMAIL_APP_PASSWORD environment variable for the mailbox secret.[m
+[32m+[m[32m# Leave testEmail, appPackage, appActivity and other existing suite settings unchanged.[m
+[32m+[m
+ # =========================[m
+ # Onboarding automation data[m
+ # =========================[m

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite configfailurepolicy="continue" name="Failed suite [VRSA Sell Planner Complete Regression Suite]" guice-stage="DEVELOPMENT">
+  <listeners>
+    <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+  </listeners>
+  <test thread-count="5" name="Sell Planner Complete Functional Regression(failed)">
+    <classes>
+      <class name="com.valueresearch.tests.SellPlannerTest">
+        <methods>
+          <include name="SP_006_PrimaryPartialSalePortfolioPreview"/>
+          <include name="SP_007_PrimaryFullSalePortfolioPreview"/>
+          <include name="SP_011_DualPartialMarketCapPreview"/>
+          <include name="SP_008_PrimaryPartialSecondaryPartialHoldingsPreview"/>
+          <include name="SP_004_SelectHoldingAndValidateSummary"/>
+          <include name="SP_005_PrimarySellOneShare"/>
+          <include name="SP_009_PrimaryFullSecondaryPartialSectorPreview"/>
+          <include name="SP_010_PrimaryFullSecondaryFullSectorPreview"/>
+          <include name="SP_012_ValidateMailMyOrderAvailability"/>
+          <include name="createSellPlannerPage"/>
+          <include name="ensureHealthyDriverBeforeEveryTest"/>
+          <include name="setUp"/>
+          <include name="tearDown"/>
+        </methods>
+      </class> <!-- com.valueresearch.tests.SellPlannerTest -->
+    </classes>
+  </test> <!-- Sell Planner Complete Functional Regression(failed) -->
+</suite> <!-- Failed suite [VRSA Sell Planner Complete Regression Suite] -->

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - Both active + Upcoming" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - Both active (testEmail) (MS_001 to MS_006, 6 cases) -->
+    <test name="My Subscription - Both active (testEmail)" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_001_BothActive_PageOpensAndCardOrder"/>
+                    <include name="MS_002_BothActive_FundAdvisorActiveCard"/>
+                    <include name="MS_003_BothActive_StockAdvisorActiveCard"/>
+                    <include name="MS_004_BothActive_FundAdvisorInvoiceList"/>
+                    <include name="MS_005_BothActive_StockAdvisorInvoiceList"/>
+                    <include name="MS_006_BothActive_PastSectionStructure"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

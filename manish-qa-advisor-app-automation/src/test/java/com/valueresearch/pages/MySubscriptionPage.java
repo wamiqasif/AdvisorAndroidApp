@@ -15,6 +15,9 @@ import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.io.IOException;
@@ -59,8 +62,6 @@ public class MySubscriptionPage {
     private static final By BACK_BUTTON = AppiumBy.accessibilityId("Go back");
     // Hub > Profile > "Subscription Details" tile (Appium Inspector: android.widget.Button, content-desc below).
     private static final By HUB_TILE = AppiumBy.accessibilityId("View your subscription details");
-    private static final By DOWNLOAD_CONTROL = AppiumBy.androidUIAutomator(
-            "new UiSelector().descriptionContains(\"ownload\")");
 
     // ------------------------------------------------------------------------------------------------
     // Expected copy / formats (PRD: Subscription details and Invoice)
@@ -702,13 +703,17 @@ public class MySubscriptionPage {
                 "Free card has no subscription details", c.summary());
     }
 
-    /** One card of the Other / Past Subscriptions list. */
+    /** One card of the Other Subscriptions list: a Past card (Expired on) or an Upcoming card (Starts on). */
     private static final class PastCard {
         private final String product;
-        private String purchase, expired, amount, frequency;
+        private final boolean upcoming;
+        private String purchase, expired, amount, frequency; // for Upcoming cards 'expired' holds the Starts on date
         private Line invoiceLine;
-        private PastCard(String product) { this.product = product; }
-        private String label() { return product + " past card [" + purchase + " to " + expired + "]"; }
+        private PastCard(String product, boolean upcoming) { this.product = product; this.upcoming = upcoming; }
+        private String label() {
+            return upcoming ? product + " upcoming card [starts " + expired + "]"
+                    : product + " past card [" + purchase + " to " + expired + "]";
+        }
         private int completeness() {
             int n = 0;
             for (String v : new String[]{purchase, expired, amount, frequency}) if (v != null) n++;
@@ -777,13 +782,17 @@ public class MySubscriptionPage {
         inventory.append(upcoming.summary);
         ReportLogger.info("[OBSERVED] " + caseId + " | " + m.sectionHeading + " content: " + inventory);
 
+        boolean unreadTab = m.tabsShown() && tabs.size() < 2;
+        if (unreadTab) {
+            note("A tab could not be opened, so the section's emptiness is not asserted (see the tab failure above)");
+        }
         // 2) Section-level rule: no past and no upcoming entry anywhere => the section must not be shown at all.
-        expect(anyPast || upcoming.hasData,
+        expect(unreadTab || anyPast || upcoming.hasData,
                 "'" + m.sectionHeading + "' section is shown only when a past or upcoming subscription exists",
                 "p.6 (section appears ONLY if past tenures exist) / p.4 (Upcoming)",
                 "Section hidden when Fund Advisor and Stock Advisor have no past or upcoming subscriptions",
                 "Section shown with no entries: " + inventory);
-        if (!anyPast && !upcoming.hasData) {
+        if (!unreadTab && !anyPast && !upcoming.hasData) {
             scrollToTop(driver.manage().window().getSize());
             return; // the section itself is the defect; per-tab failures would only repeat it
         }
@@ -830,11 +839,12 @@ public class MySubscriptionPage {
         private boolean pill, hasData;
         private String emptyText;
         private String summary = "Upcoming pill not shown";
+        private final List<PastCard> cards = new ArrayList<>();
     }
 
-    private UpcomingInfo readUpcoming() {
-        UpcomingInfo u = new UpcomingInfo();
-        if (!scrollToHeading()) return u;
+    /** Opens Stock Advisor > Upcoming (when tabs are shown) and returns the pill line, or null if there is no pill. */
+    private Line openUpcomingPill() {
+        if (!scrollToHeading()) return null;
         List<Line> lines = lines();
         Line heading = findHeading(lines);
         boolean fundTab = false, stockTab = false;
@@ -848,38 +858,102 @@ public class MySubscriptionPage {
             lines = lines();
             heading = findHeading(lines);
         }
-        Line pill = null;
         for (Line l : lines) {
-            if ((heading == null || l.cy > heading.cy) && norm(l.text).equals("upcoming")) { pill = l; break; }
-        }
-        if (pill == null) return u;
-        u.pill = true;
-        ReportLogger.step("Selecting the Upcoming pill");
-        tapLine(pill);
-        waitForStable();
-        List<Line> after = lines();
-        Line pillNow = null;
-        for (Line l : after) if (norm(l.text).equals("upcoming")) { pillNow = l; break; }
-        int minY = pillNow != null ? pillNow.cy + 10 : 0;
-        List<String> content = new ArrayList<>();
-        boolean dated = false;
-        for (Line l : after) {
-            if (l.cy <= minY) continue;
-            String n = norm(l.text);
-            if (n.contains("data is unavailable") || n.contains("no upcoming") || n.contains("no subscription")) {
-                u.emptyText = l.text;
-                continue;
+            if ((heading == null || l.cy > heading.cy) && norm(l.text).equals("upcoming")) {
+                ReportLogger.step("Selecting the Upcoming pill");
+                tapLine(l);
+                waitForStable();
+                return l;
             }
-            content.add(l.text);
-            if (parseDate(l.text) != null) dated = true;
         }
-        u.hasData = dated && u.emptyText == null;
-        u.summary = u.hasData ? "Stock Advisor upcoming: " + trim(content.toString(), 200)
+        return null;
+    }
+
+    private UpcomingInfo readUpcoming() {
+        UpcomingInfo u = new UpcomingInfo();
+        if (openUpcomingPill() == null) return u;
+        u.pill = true;
+        PastTab tab = collectCards(STOCK, "starts on", true);
+        u.cards.addAll(tab.cards);
+        u.emptyText = tab.emptyText;
+        u.hasData = !u.cards.isEmpty();
+        StringBuilder sb = new StringBuilder();
+        for (PastCard c : u.cards) sb.append(c.label()).append("; ");
+        u.summary = u.hasData ? "Stock Advisor upcoming: " + sb.toString().trim()
                 : "Stock Advisor upcoming: empty" + (u.emptyText == null ? "" : " ('" + u.emptyText + "')");
-        for (Line l : after) { // leave the list on its default Past pill
-            if (norm(l.text).equals("past")) { tapLine(l); waitForStable(); break; }
+        if (scrollToHeading()) { // leave the list on its default Past pill
+            List<Line> lines = lines();
+            Line heading = findHeading(lines);
+            for (Line l : lines) {
+                if (heading != null && l.cy > heading.cy && norm(l.text).equals("past")) { tapLine(l); waitForStable(); break; }
+            }
         }
         return u;
+    }
+
+    /**
+     * Stock Advisor > Upcoming list (PRD p.4 only names the category, so field rules are the card's own labels):
+     * header date, Starts on (in the future, after the current subscription ends), Amount, Frequency, Invoice.
+     */
+    public void verifyUpcoming(PageModel m, boolean expected) {
+        UpcomingInfo u = readUpcoming();
+        ReportLogger.info("[OBSERVED] " + caseId + " | " + u.summary);
+        if (expected) {
+            expect(u.pill, "Upcoming pill is shown (Stock Advisor listing: Active / Past / Upcoming)", "p.4",
+                    "Past and Upcoming pills", "No Upcoming pill");
+            expect(u.hasData, "Upcoming subscription is listed under Upcoming", "p.4", "At least one upcoming card",
+                    u.summary);
+        }
+        LocalDate today = LocalDate.now(IST);
+        Card active = m.card(STOCK);
+        LocalDate activeEnd = null;
+        if (active != null && "ACTIVE".equals(active.state)) {
+            activeEnd = parseDate(active.valueOf(active.firstPresent(RENEWAL_LABELS)));
+        }
+        for (PastCard c : u.cards) {
+            String pre = c.label() + ": ";
+            LocalDate starts = parseDate(c.expired);
+            expect(parseDate(c.purchase) != null, pre + "header shows a date", "p.4", "A date at the top of the card",
+                    "'" + c.purchase + "'");
+            expect(starts != null && starts.isAfter(today), pre + "'Starts on' is a future date", "p.4",
+                    "Date after " + today, "'" + c.expired + "'");
+            if (starts != null && activeEnd != null) {
+                expect(!starts.isBefore(activeEnd),
+                        pre + "starts when the current Stock Advisor subscription ends (no overlap)", "p.4 (logical check)",
+                        "Starts on >= current end " + activeEnd, starts.toString());
+            }
+            expect(c.amount != null && AMOUNT.matcher(c.amount.trim()).matches(), pre + "'Amount' is shown", "p.4",
+                    "Rupee amount", "'" + c.amount + "'");
+            expect(c.frequency != null && !c.frequency.trim().isEmpty(), pre + "'Frequency' is shown", "p.4",
+                    "Plan frequency", "'" + c.frequency + "'");
+            note(pre + "Invoice link " + (c.invoiceLine != null ? "present" : "absent")
+                    + "; amount=" + c.amount + ", frequency=" + c.frequency);
+        }
+        scrollToTop(driver.manage().window().getSize());
+    }
+
+    public boolean openInvoiceFromUpcomingCard() {
+        Dimension screen = driver.manage().window().getSize();
+        if (openUpcomingPill() == null) {
+            expect(false, "Upcoming pill can be opened", "p.4", "Upcoming pill under Stock Advisor", "Not found");
+            return false;
+        }
+        for (int i = 0; i < 6; i++) {
+            List<Line> lines = lines();
+            for (Line l : lines) {
+                if (!norm(l.text).equals("starts on") || l.cy > screen.height - 250 || l.cy < screen.height * 0.15) continue;
+                PastCard c = parsePastCard(lines, l, STOCK, true);
+                expect(c.invoiceLine != null, c.label() + ": 'Invoice' CTA to open", "p.3 / p.4",
+                        "Invoice link on the upcoming card", c.invoiceLine == null ? "(none)" : "present");
+                if (c.invoiceLine == null) return false;
+                ReportLogger.step("Tapping Invoice on " + c.label());
+                tapLine(c.invoiceLine);
+                return true;
+            }
+            swipeUp(screen, 0.4);
+        }
+        expect(false, "An upcoming card is reachable", "p.4", "Upcoming card with Starts on", "not found while scrolling");
+        return false;
     }
 
     private void verifyPastCardFields(PageModel m, PastCard c) {
@@ -947,7 +1021,10 @@ public class MySubscriptionPage {
         for (int i = 0; i < MAX_VIEWPORTS + 2; i++) {
             List<Line> lines = lines();
             Line heading = findHeading(lines);
-            if (heading != null && heading.cy < s.height * 0.55) return true;
+            if (heading != null && heading.cy < s.height * 0.55) {
+                waitForStable();
+                return true;
+            }
             String signature = signature(lines);
             if (signature.equals(previous)) return heading != null;
             previous = signature;
@@ -980,9 +1057,13 @@ public class MySubscriptionPage {
 
     /** Reads every past card of the selected tab, scrolling down; cards are merged by their Expired on date. */
     private PastTab collectPastCards(String product) {
+        return collectCards(product, "expired on", false);
+    }
+
+    private PastTab collectCards(String product, String anchorLabel, boolean upcoming) {
         PastTab tab = new PastTab(product);
         Dimension s = driver.manage().window().getSize();
-        Map<String, PastCard> byExpiry = new java.util.LinkedHashMap<>();
+        Map<String, PastCard> byAnchor = new java.util.LinkedHashMap<>();
         String previous = null;
         for (int viewport = 0; viewport < 6; viewport++) {
             List<Line> lines = lines();
@@ -993,25 +1074,30 @@ public class MySubscriptionPage {
             int minY = heading != null ? heading.cy : 0;
             for (Line l : lines) {
                 String n = norm(l.text);
-                if (l.cy > minY && (n.contains("data is unavailable") || n.contains("no past") || n.contains("no subscription"))) {
+                if (l.cy > minY && (n.contains("data is unavailable") || n.contains("no past") || n.contains("no upcoming")
+                        || n.contains("no subscription"))) {
                     tab.emptyText = l.text;
                 }
-                if (l.cy > minY && n.equals("expired on")) {
-                    PastCard c = parsePastCard(lines, l, product);
+                if (l.cy > minY && n.equals(anchorLabel)) {
+                    PastCard c = parsePastCard(lines, l, product, upcoming);
                     String key = String.valueOf(c.expired);
-                    PastCard known = byExpiry.get(key);
-                    if (known == null || c.completeness() > known.completeness()) byExpiry.put(key, c);
+                    PastCard known = byAnchor.get(key);
+                    if (known == null || c.completeness() > known.completeness()) byAnchor.put(key, c);
                 }
             }
             swipeUp(s, 0.5);
         }
-        tab.cards.addAll(byExpiry.values());
+        tab.cards.addAll(byAnchor.values());
         if (!tab.cards.isEmpty()) tab.emptyText = null;
         return tab;
     }
 
     private PastCard parsePastCard(List<Line> lines, Line expiredLabel, String product) {
-        PastCard c = new PastCard(product);
+        return parsePastCard(lines, expiredLabel, product, false);
+    }
+
+    private PastCard parsePastCard(List<Line> lines, Line expiredLabel, String product, boolean upcoming) {
+        PastCard c = new PastCard(product, upcoming);
         c.expired = valueOfLine(expiredLabel, lines);
         Line header = null;
         for (Line l : lines) {
@@ -1099,75 +1185,180 @@ public class MySubscriptionPage {
         return false;
     }
 
+    private static final class InvoiceRow {
+        private Line date;
+        private String invoiceNo, amount;
+        private boolean dash;
+        private Box icon;
+    }
+
     public void verifyInvoicePage(String context) {
         List<Line> lines;
         try {
             new WebDriverWait(driver, ExecutionProfile.defaultWait()).pollingEvery(ExecutionProfile.pollingInterval())
                     .until(d -> isInvoicePage());
+            try { // the title renders first; rows arrive with the API response
+                new WebDriverWait(driver, ExecutionProfile.defaultWait()).pollingEvery(ExecutionProfile.pollingInterval())
+                        .until(d -> invoiceContentLoaded());
+            } catch (TimeoutException stillLoading) {
+                ReportLogger.debug("Invoice rows did not render within " + ExecutionProfile.defaultWait().getSeconds() + "s");
+            }
             lines = lines();
         } catch (TimeoutException notOpened) {
-            expect(false, context + ": Invoice page opens", "p.3 / p.4", "Invoice page with Date, Invoice # and Amount columns",
+            expect(false, context + ": Invoice page opens", "p.3 / p.4", "Invoice page with Date, Invoice # and Amount",
                     "Not detected within " + ExecutionProfile.defaultWait().getSeconds() + "s. Visible: " + brief(lines()));
             return;
         }
         Line dateHeader = null;
-        boolean invoiceColumn = false, amountColumn = false;
+        boolean invoiceHeader = false, amountHeader = false;
+        String title = null;
         for (Line l : lines) {
             String n = norm(l.text);
             if (dateHeader == null && (n.equals("date") || n.startsWith("date "))) dateHeader = l;
-            if (n.matches("invoice ?(#|no|number).*")) invoiceColumn = true;
-            if (n.equals("amount")) amountColumn = true;
+            if (n.matches("invoice ?(#|no|number).*")) invoiceHeader = true;
+            if (n.equals("amount")) amountHeader = true;
+            if (title == null && (n.equals("invoice") || n.equals("invoices"))) title = l.text;
         }
-        expect(dateHeader != null && invoiceColumn && amountColumn, context + ": table columns are Date, Invoice # and Amount",
-                "p.4", "Date | Invoice # | Amount",
-                "Date=" + (dateHeader != null) + ", Invoice #=" + invoiceColumn + ", Amount=" + amountColumn);
-        String title = null;
-        for (Line l : lines) if (norm(l.text).equals("invoice") || norm(l.text).equals("invoices")) title = l.text;
-        note("Invoice page title observed: " + (title == null ? "(none exposed)" : "'" + title + "'") + " (PRD p.4 shows 'Invoice')");
+        expect(title != null, context + ": page title is 'Invoice'", "p.4", "Invoice", title == null ? "(none)" : "'" + title + "'");
+        String emptyText = null;
+        for (Line l : lines) {
+            String n = norm(l.text);
+            if (n.contains("data is unavailable") || n.contains("no invoice")) emptyText = l.text;
+        }
+        if (dateHeader == null && emptyText != null) {
+            expect(false, context + ": invoice list shows the invoices of this subscription", "p.3 / p.4",
+                    "Invoice rows (Date, Invoice #, Amount) or, for a Rs 0 tenure, no Invoice CTA / a clear 'no invoices' message",
+                    "Empty page with '" + emptyText + "'. If this tenure's Amount is Rs 0, raise it as a query: hide the CTA "
+                            + "or show a clear message (another Rs 0 tenure shows a '-' row instead)");
+            return;
+        }
         int headerY = dateHeader == null ? 0 : dateHeader.cy;
-        List<Line> rowsDates = new ArrayList<>();
-        for (Line l : lines) if (l.cy > headerY && parseDate(l.text) != null) rowsDates.add(l);
-        expect(!rowsDates.isEmpty(), context + ": at least one invoice row is listed", "p.3 / p.4",
-                "One invoice per billing cycle of the current subscription", rowsDates.size() + " dated row(s)");
-        for (int i = 0; i < rowsDates.size(); i++) {
-            Line d = rowsDates.get(i);
-            String invoiceNo = null, amount = null;
+        List<Box> icons = clickableImages();
+        List<InvoiceRow> rows = new ArrayList<>();
+        for (Line d : lines) {
+            if (d.cy <= headerY || parseDate(d.text) == null) continue;
+            InvoiceRow row = new InvoiceRow();
+            row.date = d;
             for (Line l : lines) {
-                if (Math.abs(l.cy - d.cy) > 45 || l == d) continue;
+                if (l == d || Math.abs(l.cy - d.cy) > 45) continue;
                 String t = l.text.trim();
-                if (AMOUNT.matcher(t).matches()) amount = t;
-                else if (parseDate(t) == null && INVOICE_NUMBER.matcher(t).matches() && t.matches(".*\\d.*")) invoiceNo = t;
+                if (AMOUNT.matcher(t).matches()) row.amount = t;
+                else if (t.equals("-")) row.dash = true;
+                else if (parseDate(t) == null && INVOICE_NUMBER.matcher(t).matches() && t.matches(".*\\d.*")) row.invoiceNo = t;
             }
-            ReportLogger.info("[OBSERVED] " + caseId + " | invoice row " + (i + 1) + ": date=" + d.text
-                    + " | invoice#=" + invoiceNo + " | amount=" + amount);
-            expect(invoiceNo != null && amount != null, context + ": invoice row " + (i + 1) + " has Invoice # and Amount", "p.4",
-                    "Date, Invoice # and Amount on every row", "date=" + d.text + ", invoice#=" + invoiceNo + ", amount=" + amount);
+            for (Box b : icons) if (Math.abs(b.cy() - d.cy) <= 45) row.icon = b;
+            rows.add(row);
         }
-        int downloads = driver.findElements(DOWNLOAD_CONTROL).size();
-        if (downloads > 0) {
-            expect(downloads >= rowsDates.size(), context + ": each invoice row has a download control", "p.3 / p.4",
-                    rowsDates.size() + " download control(s)", downloads + " found");
+        boolean anyNo = false, anyAmount = false;
+        for (InvoiceRow r : rows) { anyNo |= r.invoiceNo != null; anyAmount |= r.amount != null; }
+        expect(dateHeader != null && (invoiceHeader || anyNo) && (amountHeader || anyAmount),
+                context + ": table has Date, Invoice # and Amount columns", "p.4", "Date | Invoice # | Amount",
+                "Date header=" + (dateHeader != null) + ", Invoice # header/values=" + (invoiceHeader || anyNo)
+                        + ", Amount header/values=" + (amountHeader || anyAmount));
+        if (!invoiceHeader || !amountHeader) {
+            note("Column header text 'Invoice #' / 'Amount' is not exposed to accessibility; columns verified from row values");
+        }
+        expect(!rows.isEmpty(), context + ": at least one invoice row is listed", "p.3 / p.4",
+                "One invoice per billing cycle of the subscription", rows.size() + " row(s)");
+        InvoiceRow downloadable = null;
+        for (int i = 0; i < rows.size(); i++) {
+            InvoiceRow r = rows.get(i);
+            String where = context + ": invoice row " + (i + 1) + " (" + r.date.text + ")";
+            ReportLogger.info("[OBSERVED] " + caseId + " | invoice row " + (i + 1) + ": date=" + r.date.text + " | invoice#="
+                    + (r.dash ? "-" : r.invoiceNo) + " | amount=" + r.amount + " | download icon=" + (r.icon != null));
+            expect(r.invoiceNo != null, where + " has an invoice number", "p.3 / p.4", "Invoice number such as 2026-2027/85",
+                    r.dash ? "'-' (no invoice number)" : "(none)");
+            expect(r.amount != null, where + " has an amount", "p.4", "Rupee amount", String.valueOf(r.amount));
+            if (r.invoiceNo != null) {
+                expect(r.icon != null, where + " has a download icon", "p.3 (option to download the pdf)",
+                        "Download icon next to the invoice number", "(none)");
+                if (r.icon != null && downloadable == null) downloadable = r;
+            }
+        }
+        if (downloadable != null) verifyDownload(context, downloadable);
+        note("MANUAL CHECK: invoice count vs plan frequency, and that only this product's invoices are listed (PRD p.3)");
+    }
+
+    /** Taps the row's download icon and expects the app dialog '<file>.pdf / <size> downloaded / Cancel / Open'. */
+    private void verifyDownload(String context, InvoiceRow row) {
+        ReportLogger.step("Tapping the download icon of invoice " + row.invoiceNo);
+        tapXY(row.icon.cx(), row.icon.cy());
+        final String[] found = new String[2];
+        try {
+            new WebDriverWait(driver, ExecutionProfile.defaultWait()).pollingEvery(ExecutionProfile.pollingInterval())
+                    .until(d -> {
+                        for (Line l : lines()) {
+                            String t = l.text.trim();
+                            if (t.toLowerCase(Locale.ROOT).endsWith(".pdf")) found[0] = t;
+                            if (norm(t).contains("downloaded")) found[1] = t;
+                        }
+                        return found[0] != null;
+                    });
+        } catch (TimeoutException noDialog) {
+            ReportLogger.debug("No download dialog appeared");
+        }
+        expect(found[0] != null, context + ": download icon saves the invoice PDF", "p.3 / p.4",
+                "Dialog '<name>.pdf' + '<size> downloaded' with Cancel / Open",
+                found[0] == null ? "No download dialog. Visible: " + brief(lines()) : found[0] + " | " + found[1]);
+        if (found[0] == null) return;
+        expect(found[1] != null, context + ": download dialog confirms the file was downloaded", "p.3",
+                "'<size> downloaded'", String.valueOf(found[1]));
+        note("Downloaded " + found[0] + " (" + found[1] + ") for invoice " + row.invoiceNo
+                + ". MANUAL: open the PDF and match invoice number, date and amount");
+        Line cancel = null;
+        for (Line l : lines()) if (norm(l.text).equals("cancel")) cancel = l;
+        if (cancel != null) {
+            tapLine(cancel);
         } else {
-            note("MANUAL CHECK: the download icon exposes no accessibility label, so it cannot be asserted; "
-                    + "verify the icon and the downloaded PDF manually (PRD p.3 / p.4)");
+            driver.navigate().back();
         }
-        note("MANUAL CHECK: invoice count vs plan frequency and that only this product's invoices are listed (PRD p.3) need backend data");
+        try {
+            new WebDriverWait(driver, ExecutionProfile.shortWait()).pollingEvery(ExecutionProfile.pollingInterval())
+                    .until(d -> {
+                        for (Line l : lines()) if (l.text.trim().toLowerCase(Locale.ROOT).endsWith(".pdf")) return false;
+                        return true;
+                    });
+        } catch (TimeoutException stillOpen) {
+            ReportLogger.debug("Download dialog still visible after Cancel");
+        }
     }
 
     private boolean isInvoicePage() {
         try {
             if (driver.findElements(BACK_BUTTON).isEmpty()) return false;
-            boolean date = false, invoice = false;
+            boolean title = false;
             for (Line l : lines()) {
                 String n = norm(l.text);
-                if (n.equals(norm(PAGE_TITLE))) return false;
-                if (n.equals("date") || n.startsWith("date ")) date = true;
-                if (n.matches("invoice ?(#|no|number).*")) invoice = true;
+                if (n.equals(norm(PAGE_TITLE))) return false; // still on My Subscriptions (its cards also say "Invoice")
+                if (n.equals("invoice") || n.equals("invoices")) title = true;
             }
-            return date && invoice;
+            return title;
         } catch (WebDriverException ignored) {
             return false;
         }
+    }
+
+    private boolean invoiceContentLoaded() {
+        try {
+            for (Line l : lines()) {
+                String n = norm(l.text);
+                if (n.equals("date") || n.startsWith("date ") || parseDate(l.text) != null
+                        || n.contains("data is unavailable") || n.contains("no invoice")) return true;
+            }
+        } catch (WebDriverException ignored) { /* screen still changing */ }
+        return false;
+    }
+
+    private List<Box> clickableImages() {
+        Document doc = Jsoup.parse(driver.getPageSource(), "", Parser.xmlParser());
+        List<Box> out = new ArrayList<>();
+        for (Element e : doc.getAllElements()) {
+            String cls = e.hasAttr("class") ? e.attr("class") : e.tagName();
+            if (!"android.widget.ImageView".equals(cls) || !"true".equals(e.attr("clickable"))) continue;
+            Box b = parseBounds(e.attr("bounds"));
+            if (b != null && b.w > 0 && b.h > 0) out.add(b);
+        }
+        return out;
     }
 
     public void backFromInvoice() {
@@ -1204,16 +1395,34 @@ public class MySubscriptionPage {
         expect(left, "Tapping '" + text + "' on the " + product + " card opens the subscription / renewal screen", "p.3 / p.5",
                 "Navigates away from My Subscriptions", left ? "Opened screen: " + brief(now) : "Stayed on My Subscriptions");
         if (left) {
-            String mine = norm(product), other = norm(FUND.equals(product) ? STOCK : FUND);
-            boolean mentionsMine = false, mentionsOther = false;
-            for (Line l : now) {
-                if (norm(l.text).contains(mine)) mentionsMine = true;
-                if (norm(l.text).contains(other)) mentionsOther = true;
+            final String[] destination = {"UNKNOWN"};
+            try {
+                new WebDriverWait(driver, ExecutionProfile.defaultWait()).pollingEvery(ExecutionProfile.pollingInterval())
+                        .until(d -> !"UNKNOWN".equals(destination[0] = destinationOf(lines())));
+            } catch (TimeoutException unknownScreen) {
+                ReportLogger.debug("Destination markers not found within " + ExecutionProfile.defaultWait().getSeconds() + "s");
             }
-            expect(!(mentionsOther && !mentionsMine), "'" + text + "' on the " + product + " card opens the SAME product's page",
-                    "p.5", product + " subscription page", "Opened screen: " + brief(now));
+            String expectedDestination = FUND.equals(product) ? "FUND" : "STOCK";
+            String screenName = FUND.equals(product) ? "Fund Advisor (VRFA) plans screen" : "Stock Advisor (VRSA) subscribe screen";
+            expect(expectedDestination.equals(destination[0]),
+                    "'" + text + "' on the " + product + " card lands on the " + screenName, "p.3 / p.5 / p.7",
+                    screenName + (FUND.equals(product) ? " ('FUND ADVISOR', 'Buy the right funds...')"
+                            : " ('SEBI-REGISTERED INVESTMENT ADVISOR', 'No tips...')"),
+                    "Landed on " + destination[0] + " | screen: " + brief(lines()));
             returnToMySubscriptions();
         }
+    }
+
+    /** Destination screens, using the same markers as CombinedLandingPage (VRFA plans page / VRSA paywall). */
+    private static String destinationOf(List<Line> lines) {
+        boolean fund = false, stock = false;
+        for (Line l : lines) {
+            String t = l.text.trim();
+            String n = norm(t);
+            if (t.equals("FUND ADVISOR") || n.startsWith("buy the right funds") || n.startsWith("a researched portfolio matched to your goals")) fund = true;
+            if (t.equals("SEBI-REGISTERED INVESTMENT ADVISOR") || n.startsWith("no tips") || n.startsWith("three portfolios built on")) stock = true;
+        }
+        return fund && stock ? "BOTH" : fund ? "FUND" : stock ? "STOCK" : "UNKNOWN";
     }
 
     // ================================================================================================
@@ -1294,9 +1503,24 @@ public class MySubscriptionPage {
         swipe(s, "down", percent);
     }
 
+    /**
+     * Drags the list by about half the screen height * percent. The finger pauses before lifting so Flutter does not
+     * fling (mobile: swipeGesture flings and kept scrolling past the section heading after the call returned).
+     */
     private void swipe(Dimension s, String direction, double percent) {
-        driver.executeScript("mobile: swipeGesture", Map.of("left", s.width / 10, "top", s.height / 4,
-                "width", s.width * 8 / 10, "height", s.height / 2, "direction", direction, "percent", percent));
+        int x = s.width / 2;
+        int distance = (int) (s.height * 0.5 * percent);
+        int startY = "up".equals(direction) ? (int) (s.height * 0.72) : (int) (s.height * 0.28);
+        int endY = "up".equals(direction) ? startY - distance : startY + distance;
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "my-subscription-drag");
+        Sequence drag = new Sequence(finger, 0);
+        drag.addAction(finger.createPointerMove(java.time.Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+        drag.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+        drag.addAction(new Pause(finger, java.time.Duration.ofMillis(150)));
+        drag.addAction(finger.createPointerMove(java.time.Duration.ofMillis(700), PointerInput.Origin.viewport(), x, endY));
+        drag.addAction(new Pause(finger, java.time.Duration.ofMillis(350)));
+        drag.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(List.of(drag));
     }
 
     private void scrollToTop(Dimension s) {

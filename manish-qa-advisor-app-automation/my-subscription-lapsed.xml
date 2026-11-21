@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - Lapsed, other product free" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - VRFA lapsed, VRSA free (MS_031 to MS_035, 5 cases) -->
+    <test name="My Subscription - VRFA lapsed, VRSA free" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_031_VrfaLapsed_CardOrder"/>
+                    <include name="MS_032_VrfaLapsed_ExpiredAndFreeCardContent"/>
+                    <include name="MS_033_VrfaLapsed_PastSubscriptions"/>
+                    <include name="MS_034_VrfaLapsed_PastCardInvoiceList"/>
+                    <include name="MS_035_VrfaLapsed_FundAdvisorRenewNavigation"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+    <!-- My Subscription - VRSA lapsed, VRFA free (MS_041 to MS_045, 5 cases) -->
+    <test name="My Subscription - VRSA lapsed, VRFA free" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_041_VrsaLapsed_CardOrder"/>
+                    <include name="MS_042_VrsaLapsed_ExpiredAndFreeCardContent"/>
+                    <include name="MS_043_VrsaLapsed_PastSubscriptions"/>
+                    <include name="MS_044_VrsaLapsed_PastCardInvoiceList"/>
+                    <include name="MS_045_VrsaLapsed_StockAdvisorRenewNavigation"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

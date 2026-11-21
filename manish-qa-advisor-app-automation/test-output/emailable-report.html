@@ -1,0 +1,38 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "https://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="https://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+<title>TestNG Report</title>
+<style type="text/css">table {margin-bottom:10px;border-collapse:collapse;empty-cells:show}th,td {border:1px solid #009;padding:.25em .5em}th {vertical-align:bottom}td {vertical-align:top}table a {font-weight:bold}.stripe td {background-color: #E6EBF9}.num {text-align:right}.passedodd td {background-color: #3F3}.passedeven td {background-color: #0A0}.skippedodd td {background-color: #DDD}.skippedeven td {background-color: #CCC}.failedodd td,.attn {background-color: #F33}.failedeven td,.stripe .attn {background-color: #D00}.stacktrace {white-space:pre;font-family:monospace}.totop {font-size:85%;text-align:center;border-bottom:2px solid #000}.invisible {display:none}</style>
+</head>
+<body>
+<table>
+<tr><th>Test</th><th># Passed</th><th># Skipped</th><th># Retried</th><th># Failed</th><th>Time (ms)</th><th>Included Groups</th><th>Excluded Groups</th></tr>
+<tr><th colspan="8">Stock Screener Module</th></tr>
+<tr><td><a href="#t0">Stock Screener - TC_001 to TC_004</a></td><td class="num">3</td><td class="num">0</td><td class="num">0</td><td class="num attn">1</td><td class="num">291,800</td><td></td><td></td></tr>
+</table>
+<table id='summary'><thead><tr><th>Class</th><th>Method</th><th>Start</th><th>Time (ms)</th></tr></thead><tbody><tr><th colspan="4">Stock Screener Module</th></tr></tbody><tbody id="t0"><tr><th colspan="4">Stock Screener - TC_001 to TC_004 &#8212; failed</th></tr><tr class="failedeven"><td rowspan="1">com.valueresearch.tests.StockScreenerTest</td><td><a href="#m0">SS_004_VerifyAttractiveBluechipsTabsAndFilters</a></td><td rowspan="1">1792764356316</td><td rowspan="1">31969</td></tr><tr><th colspan="4">Stock Screener - TC_001 to TC_004 &#8212; passed</th></tr><tr class="passedeven"><td rowspan="3">com.valueresearch.tests.StockScreenerTest</td><td><a href="#m1">SS_001_OpenStockScreenerAndVerifyHeading</a></td><td rowspan="1">1792764201208</td><td rowspan="1">42341</td></tr><tr class="passedeven"><td><a href="#m2">SS_002_VerifyPredefinedSavedTabsAndCreateScreen</a></td><td rowspan="1">1792764249025</td><td rowspan="1">44151</td></tr><tr class="passedeven"><td><a href="#m3">SS_003_VerifyAllPredefinedScreenHeadings</a></td><td rowspan="1">1792764298347</td><td rowspan="1">52696</td></tr></tbody>
+</table>
+<h2>Stock Screener - TC_001 to TC_004</h2><h3 id="m0">com.valueresearch.tests.StockScreenerTest#SS_004_VerifyAttractiveBluechipsTabsAndFilters</h3><table class="result"><tr><th>Exception</th></tr><tr><td><div class="stacktrace">java.lang.AssertionError: Tab not visible: Stock Rating
+	at com.valueresearch.pages.StockScreenerPage.verifyTabVisible(StockScreenerPage.java:347)
+	at com.valueresearch.pages.StockScreenerPage.verifyAttractiveBluechipsTabsAndFilters(StockScreenerPage.java:331)
+	at com.valueresearch.tests.StockScreenerTest.SS_004_VerifyAttractiveBluechipsTabsAndFilters(StockScreenerTest.java:144)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	Suppressed: org.openqa.selenium.TimeoutException: Expected condition failed: Expected the Hub screen (tried for 35 second(s) with 300 milliseconds interval)
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 80c7ffc5-8322-4a96-b6cf-a7639559c0a0
+		at org.openqa.selenium.support.ui.WebDriverWait.timeoutException(WebDriverWait.java:84)
+		at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:230)
+		at com.valueresearch.utils.AdvisorAccountSession.waitUntil(AdvisorAccountSession.java:430)
+		at com.valueresearch.utils.AdvisorAccountSession.assertHubVisible(AdvisorAccountSession.java:181)
+		at com.valueresearch.tests.StockScreenerTest.cleanupStockScreenerCase(StockScreenerTest.java:159)
+		... 22 more
+... Removed 38 stack frames</div></td></tr></table><p class="totop"><a href="#summary">back to summary</a></p>
+<h3 id="m1">com.valueresearch.tests.StockScreenerTest#SS_001_OpenStockScreenerAndVerifyHeading</h3><table class="result"><tr><th class="invisible"/></tr></table><p class="totop"><a href="#summary">back to summary</a></p>
+<h3 id="m2">com.valueresearch.tests.StockScreenerTest#SS_002_VerifyPredefinedSavedTabsAndCreateScreen</h3><table class="result"><tr><th class="invisible"/></tr></table><p class="totop"><a href="#summary">back to summary</a></p>
+<h3 id="m3">com.valueresearch.tests.StockScreenerTest#SS_003_VerifyAllPredefinedScreenHeadings</h3><table class="result"><tr><th class="invisible"/></tr></table><p class="totop"><a href="#summary">back to summary</a></p>
+</body>
+</html>

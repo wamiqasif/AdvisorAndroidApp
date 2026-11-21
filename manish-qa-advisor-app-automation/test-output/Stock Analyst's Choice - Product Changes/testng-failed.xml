@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite configfailurepolicy="continue" name="Failed suite [Stock Analyst&#039;s Choice - Product Changes]" guice-stage="DEVELOPMENT">
+  <parameter name="loginMethod" value="PASSWORD"/>
+  <listeners>
+    <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+  </listeners>
+  <test thread-count="5" name="All product changes - TC_001 to TC_013(failed)">
+    <classes>
+      <class name="com.valueresearch.tests.StockAnalystsChoiceChangebyProTest">
+        <methods>
+          <include name="prepareReportAndPage"/>
+          <include name="resetVerifiedAccountCache"/>
+          <include name="TC_008_VerifyNavigationAndCreateWatchlist"/>
+          <include name="restoreSettingsAfterUnexpectedFailure"/>
+          <include name="TC_004_VerifyBuyHasNoDividendDefinition"/>
+          <include name="ensureHealthyDriverBeforeEveryTest"/>
+          <include name="setUp"/>
+          <include name="tearDown"/>
+        </methods>
+      </class> <!-- com.valueresearch.tests.StockAnalystsChoiceChangebyProTest -->
+    </classes>
+  </test> <!-- All product changes - TC_001 to TC_013(failed) -->
+</suite> <!-- Failed suite [Stock Analyst's Choice - Product Changes] -->

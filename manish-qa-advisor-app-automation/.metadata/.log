@@ -1,0 +1,26 @@
+!SESSION 2026-09-19 02:34:21.224 -----------------------------------------------
+eclipse.buildId=4.41.0.20260903-0719
+java.version=25.0.4.1
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_IN
+Framework arguments:  -product org.eclipse.epp.package.java.product
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -product org.eclipse.epp.package.java.product -clean
+
+!ENTRY ch.qos.logback.classic 1 0 2026-09-19 02:34:26.507
+!MESSAGE Activated before the state location was initialized. Retry after the state location is initialized.
+
+!ENTRY ch.qos.logback.classic 1 0 2026-09-19 02:34:58.628
+!MESSAGE Logback config file: /home/manishkhatri/qa-projects/AdvisorAndroidApp/manish-qa-advisor-app-automation/.metadata/.plugins/org.eclipse.m2e.logback/logback.2.7.201.20260831-2044.xml
+!SESSION 2026-09-19 09:41:55.346 -----------------------------------------------
+eclipse.buildId=4.41.0.20260903-0719
+java.version=25.0.4.1
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_IN
+Framework arguments:  -product org.eclipse.epp.package.java.product
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -product org.eclipse.epp.package.java.product
+
+!ENTRY ch.qos.logback.classic 1 0 2026-09-19 09:42:04.020
+!MESSAGE Activated before the state location was initialized. Retry after the state location is initialized.
+
+!ENTRY ch.qos.logback.classic 1 0 2026-09-19 09:42:31.678
+!MESSAGE Logback config file: /home/manishkhatri/qa-projects/AdvisorAndroidApp/manish-qa-advisor-app-automation/.metadata/.plugins/org.eclipse.m2e.logback/logback.2.7.201.20260831-2044.xml

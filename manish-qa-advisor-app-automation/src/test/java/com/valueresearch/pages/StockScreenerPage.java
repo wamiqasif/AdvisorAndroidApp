@@ -53,7 +53,7 @@ import java.util.regex.Pattern;
 
 public class StockScreenerPage {
 
-    public static final String BUILD_VERSION = "STOCK_SCREENER_V29_20261113";
+    public static final String BUILD_VERSION = "STOCK_SCREENER_V32_20261118";
 
     private static final long SHORT_WAIT_MS = 12_000L;
     private static final long PAGE_READY_WAIT_MS = 25_000L;
@@ -187,8 +187,9 @@ public class StockScreenerPage {
     private static final long SAVED_TAB_MAX_WAIT_MS = 180_000L;
     private static final int SAVED_LIST_MAX_SWIPES = 10;
     // The app's generic error page ("... spilled everything. We're picking up the pieces ...").
+    // ... and "The underlying data is not available." with a Retry button.
     private static final By APP_ERROR_PAGE = AppiumBy.androidUIAutomator(
-            "new UiSelector().descriptionContains(\"picking up the pieces\")");
+            "new UiSelector().descriptionMatches(\"(?s).*(picking up the pieces|underlying data is not available).*\")");
     private static final Set<String> BOTTOM_NAV_LABELS = Set.of("Portfolio", "Funds", "Stocks", "Hub");
 
     // SS_036: Review Filters "Reset all" (works only before Update Screen).
@@ -197,8 +198,9 @@ public class StockScreenerPage {
             "new UiSelector().descriptionStartsWith(\"Stock Rating\")");
 
     // SS_038: Export dialog ("<file>.xlsx", "22.9 KB downloaded", Cancel, Open).
+    // "[.]" instead of "\\." : UiSelector strings do not reliably pass backslash escapes through.
     private static final By EXPORT_FILE_NAME = AppiumBy.androidUIAutomator(
-            "new UiSelector().descriptionMatches(\"(?i).+\\\\.xlsx?$\")");
+            "new UiSelector().descriptionMatches(\"(?i).+[.]xlsx?$\")");
     private static final By EXPORT_DOWNLOADED_LABEL = AppiumBy.androidUIAutomator(
             "new UiSelector().descriptionContains(\"downloaded\")");
     private static final By EXPORT_CANCEL = AppiumBy.accessibilityId("Cancel");
@@ -296,14 +298,14 @@ public class StockScreenerPage {
             // Seasonal is excluded from every check until its app issues are fixed;
             // set the flag to true to bring it back into SS_003 and the section tests.
             new PredefinedSection("Seasonal", SEASONAL_ENABLED, List.of(
-                    card("at 52 Week High", "Stocks that have touched their 52 week Highs"),
-                    card("at 3 Year High", "Stocks within 5 percent of their 3 year high"),
-                    card("at 5 Year High", "Stocks within 5 percent of their 5 year high"),
-                    card("at All Time High", "Stocks within 5 percent of their all time high"),
-                    card("at 52 Week Low", "Stocks within 5 percent of their 52 week low"),
-                    card("at 3 Year Low", "Stocks within 5 percent of their 3 year low"),
-                    card("at 5 Year Low", "Stocks within 5 percent of their 5 year low"),
-                    card("at All Time Low", "Stocks within 5 percent of their all time low")
+                    card("Stocks at 52 Week High", "At 52W High", "Stocks that have touched their 52 week Highs", OVERVIEW_TAB),
+                    card("Stocks at 3 Year High", "At 3Y High", "Stocks within 5 percent of their 3 year high", OVERVIEW_TAB),
+                    card("Stocks at 5 Year High", "At 5Y High", "Stocks within 5 percent of their 5 year high", OVERVIEW_TAB),
+                    card("Stocks at All Time High", "At All Time High", "Stocks within 5 percent of their all time high", OVERVIEW_TAB),
+                    card("Stocks at 52 Week Low", "At 52W Low", "Stocks within 5 percent of their 52 week low", OVERVIEW_TAB),
+                    card("Stocks at 3 Year Low", "At 3Y Low", "Stocks within 5 percent of their 3 year low", OVERVIEW_TAB),
+                    card("Stocks at 5 Year Low", "At 5Y Low", "Stocks within 5 percent of their 5 year low", OVERVIEW_TAB),
+                    card("Stocks at All Time Low", "At All Time Low", "Stocks within 5 percent of their all time low", OVERVIEW_TAB)
             ))
     );
 
@@ -949,7 +951,7 @@ public class StockScreenerPage {
             }
             openPredefinedScreen(screen);
             try {
-                verifyDetailHeading(screen.title);
+                verifyDetailHeading(screen.heading);
                 verifyOpeningTab(screen.title, screen.openingTab);
             } catch (AssertionError mismatch) {
                 failures.add(screen.title + ": " + clean(mismatch.getMessage()));
@@ -988,7 +990,8 @@ public class StockScreenerPage {
         // the Predefined list, so it proves navigation happened.
         waitUntil(() -> isVisible(STOCKS_FILTERED_LABEL) || isVisible(APP_ERROR_PAGE), PAGE_READY_WAIT_MS);
         if (isVisible(APP_ERROR_PAGE)) {
-            throw new AssertionError("App showed its error page (\"...We're picking up the pieces...\") when opening '"
+            throw new AssertionError("App showed an error instead of the screen (\"" + safeAttribute(
+                    firstDisplayed(APP_ERROR_PAGE), "content-desc") + "\") when opening '"
                     + screen.title + "' - app/backend error, not a test step");
         }
         requireVisible(STOCKS_FILTERED_LABEL, "'<N> Stocks Filtered' label after opening '" + screen.title + "'",
@@ -1136,7 +1139,7 @@ public class StockScreenerPage {
         ReportLogger.step("Opening a stock's detail page from '" + screen.title + "' / Stock Rating");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         openDetailTab(STOCK_RATING_TAB, isTabSelectionStateSupported(), false);
 
         WebElement securities = requireVisible(SECURITIES_HEADER, "'Securities' table header", PAGE_READY_WAIT_MS);
@@ -1166,7 +1169,7 @@ public class StockScreenerPage {
         safeClick(back, "Go back from stock detail");
         requireVisible(STOCKS_FILTERED_LABEL, "'" + screen.title + "' after Go back from the stock detail page",
                 PAGE_READY_WAIT_MS);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         ReportLogger.pass("Returned to '" + screen.title + "' from the stock detail page");
         navigateBackToStockScreener(screen.title);
     }
@@ -1317,7 +1320,7 @@ public class StockScreenerPage {
                 + (withEpsColumn ? " (with the EPS column added to Custom View)" : ""));
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         int countBefore = readStocksFilteredCount();
 
         // Filters sheet -> Add Filter picker
@@ -1451,7 +1454,7 @@ public class StockScreenerPage {
         ReportLogger.step("Reset all on '" + screen.title + "' must restore its default filter");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         int countBefore = readStocksFilteredCount();
 
         safeClick(requireVisible(FILTERS_BUTTON, "Filters button", SHORT_WAIT_MS), "Filters button");
@@ -1500,7 +1503,7 @@ public class StockScreenerPage {
         if (isVisible(FILTERS_APPLIED_LABEL)) {
             closeFiltersSheetWithDeviceBack(screen.title);
         }
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         int countAfter = readStocksFilteredCount();
         if (countAfter != countBefore) {
             throw new AssertionError("Stocks Filtered changed after Reset all without Update Screen: " + countBefore
@@ -1648,8 +1651,8 @@ public class StockScreenerPage {
         ReportLogger.step("Export to Excel from '" + screen.title + "'");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
-        openScreenActionsDrawer(screen.title);
+        verifyDetailHeading(screen.heading);
+        openScreenActionsDrawer(screen.heading);
         safeClick(requireVisible(DRAWER_EXPORT, "'Export' in the actions drawer", SHORT_WAIT_MS), "Export");
 
         WebElement file = requireVisible(EXPORT_FILE_NAME, "export dialog (file name)", PAGE_READY_WAIT_MS);
@@ -1954,7 +1957,7 @@ public class StockScreenerPage {
         ReportLogger.step("Looking for 'Unrated' in the Stock Rating column of '" + screen.title + "'");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         openDetailTab(STOCK_RATING_TAB, isTabSelectionStateSupported(), false);
 
         Rectangle column = safeRect(requireVisible(STOCK_RATING_HEADER, "'Stock Rating' column header", PAGE_READY_WAIT_MS));
@@ -2042,7 +2045,7 @@ public class StockScreenerPage {
         ReportLogger.step("Reading the Add Columns panel from '" + screen.title + "' / Custom View");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         openDetailTab(DETAIL_TABS.get(5), isTabSelectionStateSupported(), false);
 
         safeClick(requireVisible(COLUMNS_BUTTON, "'Columns' button on Custom View", SHORT_WAIT_MS), "Columns button");
@@ -2216,7 +2219,7 @@ public class StockScreenerPage {
             }
             openPredefinedScreen(screen);
             try {
-                verifyDetailHeading(screen.title);
+                verifyDetailHeading(screen.heading);
                 boolean selectionSupported = isTabSelectionStateSupported();
                 for (int t = 0; t < 5; t++) {
                     DetailTab tab = DETAIL_TABS.get(t);
@@ -2294,7 +2297,7 @@ public class StockScreenerPage {
             openPredefinedScreen(screen);
             checked++;
             try {
-                verifyDetailHeading(screen.title);
+                verifyDetailHeading(screen.heading);
                 openDetailTab(customView, isTabSelectionStateSupported());
                 verifySubscriptionNudge(screen.title + " / Custom View");
             } catch (AssertionError mismatch) {
@@ -2319,11 +2322,11 @@ public class StockScreenerPage {
         ReportLogger.step("Non-subscriber (lapsed / VRFA-only): Save Screen on '" + screen.title + "' should open the subscription page");
         verifyPredefinedAndSavedTabs();
         openPredefinedScreen(screen);
-        verifyDetailHeading(screen.title);
+        verifyDetailHeading(screen.heading);
         openDetailTab(DETAIL_TABS.get(2), isTabSelectionStateSupported());
 
         // For a lapsed user the drawer offers only Save Screen (no Export).
-        openScreenActionsDrawer(screen.title);
+        openScreenActionsDrawer(screen.heading);
         WebElement saveScreen = requireVisible(DRAWER_SAVE_SCREEN, "'Save Screen' in the actions drawer", SHORT_WAIT_MS);
         safeClick(saveScreen, "Save Screen in the actions drawer");
         verifySubscriptionPage("Save Screen");
@@ -2425,7 +2428,7 @@ public class StockScreenerPage {
             }
             openPredefinedScreen(screen);
             try {
-                verifyDetailHeading(screen.title);
+                verifyDetailHeading(screen.heading);
                 openFiltersSheet(screen.title);
                 FilterSheetState state = readFilterSheet(DEFAULT_FILTERS.get(screen.title));
                 List<String> problems = compareFilters(state, DEFAULT_FILTERS.get(screen.title));
@@ -2843,6 +2846,16 @@ public class StockScreenerPage {
             "to", "Low", "Mid", "High");
 
     /**
+     * Unit labels shown around a range's from/to boxes ("Mcap ₹ [500] Cr to ₹ [ ] Cr",
+     * "ROE 5Y Avg [12] % to [ ] %"). They are never filter names.
+     */
+    private static final Set<String> RANGE_UNITS = Set.of("₹", "Cr", "%", "x", "₹ Cr", "Rs", "Rs.");
+
+    private static boolean isRangeUnit(String desc) {
+        return RANGE_UNITS.contains(desc);
+    }
+
+    /**
      * A collapsed row is a named node that is not sheet chrome, is not a slider
      * hint ("Min. 0.0279..."), does not itself contain from/to boxes, and whose
      * parent holds no EditText (an expanded group always has its from/to boxes).
@@ -2850,7 +2863,7 @@ public class StockScreenerPage {
      * "Min. 0.027964264" as its own content-desc, with Mcap and the boxes inside.
      */
     private static boolean isCollapsedFilterRow(Element element, String desc) {
-        if (SHEET_CHROME.contains(desc) || FILTERS_APPLIED_TEXT.matcher(desc).matches()
+        if (SHEET_CHROME.contains(desc) || isRangeUnit(desc) || FILTERS_APPLIED_TEXT.matcher(desc).matches()
                 || desc.startsWith("Min. ") || desc.startsWith("Max. ")) {
             return false;
         }
@@ -2887,12 +2900,19 @@ public class StockScreenerPage {
      * A range-filter label is followed directly by its "from" EditText. This also
      * covers groups with an extra node in front (Small Cap Growth's
      * "Min. 0.0279..." before Mcap). "to" also precedes an EditText, so it is excluded.
+     * Unit labels may sit between the name and its box ("Mcap", "₹", [500]); they are
+     * skipped, and a unit is never a label itself.
      */
     private static boolean isRangeLabel(Element element, String desc) {
-        if (desc.isEmpty() || desc.equals("to") || desc.equals("Low") || desc.equals("Mid") || desc.equals("High")) {
+        if (desc.isEmpty() || desc.equals("to") || desc.equals("Low") || desc.equals("Mid") || desc.equals("High")
+                || isRangeUnit(desc)) {
             return false;
         }
         Element next = nextElementSibling(element);
+        while (next != null && !next.getTagName().endsWith("EditText")
+                && isRangeUnit(normalize(next.getAttribute("content-desc")))) {
+            next = nextElementSibling(next);
+        }
         return next != null && next.getTagName().endsWith("EditText");
     }
 
@@ -3019,7 +3039,7 @@ public class StockScreenerPage {
             }
             openPredefinedScreen(screen);
             try {
-                verifyDetailHeading(screen.title);
+                verifyDetailHeading(screen.heading);
                 boolean selectionSupported = isTabSelectionStateSupported();
                 for (Map.Entry<DetailTab, List<String>> entry : EXPECTED_COLUMNS.entrySet()) {
                     DetailTab tab = entry.getKey();
@@ -3066,7 +3086,7 @@ public class StockScreenerPage {
                 openPredefinedScreen(screen);
                 checked++;
                 try {
-                    verifyDetailHeading(screen.title);
+                    verifyDetailHeading(screen.heading);
                     openDetailTab(customView, isTabSelectionStateSupported(), false);
                     checkColumns(screen.title, customView.label, expected, failures);
                 } catch (AssertionError mismatch) {
@@ -3655,11 +3675,16 @@ public class StockScreenerPage {
     // =========================================================
 
     private static ScreenCard card(String title, String descriptionPrefix) {
-        return new ScreenCard(title, descriptionPrefix, OVERVIEW_TAB);
+        return new ScreenCard(title, title, descriptionPrefix, OVERVIEW_TAB);
     }
 
     private static ScreenCard card(String title, String descriptionPrefix, DetailTab openingTab) {
-        return new ScreenCard(title, descriptionPrefix, openingTab);
+        return new ScreenCard(title, title, descriptionPrefix, openingTab);
+    }
+
+    /** A card whose opened screen has a different heading (Seasonal: "Stocks at 52 Week High" -> "At 52W High"). */
+    private static ScreenCard card(String title, String heading, String descriptionPrefix, DetailTab openingTab) {
+        return new ScreenCard(title, heading, descriptionPrefix, openingTab);
     }
 
     private static Map<String, List<FilterSpec>> defaultFilters() {
@@ -3822,14 +3847,14 @@ public class StockScreenerPage {
         c.put("Peter Lynch", custom("D/E", "ROE (%)", "5Y EPS Growth (%)", "Institutional Stake (%)", "P/E"));
         c.put("Walter Schloss", custom("D/E", "ROCE 3Y Avg (%)", "Promoter's Stake (%)", "P/B"));
         // Seasonal (52 Week High / Low show the common columns only)
-        c.put("at 52 Week High", custom());
-        c.put("at 3 Year High", custom("3Y High (₹)", "3Y Low (₹)"));
-        c.put("at 5 Year High", custom("5Y High (₹)", "5Y Low (₹)"));
-        c.put("at All Time High", custom("All Time High (₹)", "All Time Low (₹)"));
-        c.put("at 52 Week Low", custom());
-        c.put("at 3 Year Low", custom("3Y High (₹)", "3Y Low (₹)"));
-        c.put("at 5 Year Low", custom("5Y High (₹)", "5Y Low (₹)"));
-        c.put("at All Time Low", custom("All Time High (₹)", "All Time Low (₹)"));
+        c.put("Stocks at 52 Week High", custom());
+        c.put("Stocks at 3 Year High", custom("3Y High (₹)", "3Y Low (₹)"));
+        c.put("Stocks at 5 Year High", custom("5Y High (₹)", "5Y Low (₹)"));
+        c.put("Stocks at All Time High", custom("All Time High (₹)", "All Time Low (₹)"));
+        c.put("Stocks at 52 Week Low", custom());
+        c.put("Stocks at 3 Year Low", custom("3Y High (₹)", "3Y Low (₹)"));
+        c.put("Stocks at 5 Year Low", custom("5Y High (₹)", "5Y Low (₹)"));
+        c.put("Stocks at All Time Low", custom("All Time High (₹)", "All Time Low (₹)"));
         return Collections.unmodifiableMap(c);
     }
 
@@ -3879,12 +3904,16 @@ public class StockScreenerPage {
     }
 
     private static final class ScreenCard {
+        /** Card title on the Predefined list. */
         private final String title;
+        /** Heading of the opened screen (usually the same as the title). */
+        private final String heading;
         private final String descriptionPrefix;
         private final DetailTab openingTab;
 
-        private ScreenCard(String title, String descriptionPrefix, DetailTab openingTab) {
+        private ScreenCard(String title, String heading, String descriptionPrefix, DetailTab openingTab) {
             this.title = title;
+            this.heading = heading;
             this.descriptionPrefix = descriptionPrefix;
             this.openingTab = openingTab;
         }

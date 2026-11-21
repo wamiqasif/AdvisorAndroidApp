@@ -1,0 +1,473 @@
+<html>
+<head>
+<title>TestNG:  Sell Planner Complete Functional Regression</title>
+<link href="../testng.css" rel="stylesheet" type="text/css" />
+<link href="../my-testng.css" rel="stylesheet" type="text/css" />
+
+<style type="text/css">
+.log { display: none;} 
+.stack-trace { display: none;} 
+</style>
+<script type="text/javascript">
+<!--
+function flip(e) {
+  current = e.style.display;
+  if (current == 'block') {
+    e.style.display = 'none';
+    return 0;
+  }
+  else {
+    e.style.display = 'block';
+    return 1;
+  }
+}
+
+function toggleBox(szDivId, elem, msg1, msg2)
+{
+  var res = -1;  if (document.getElementById) {
+    res = flip(document.getElementById(szDivId));
+  }
+  else if (document.all) {
+    // this is the way old msie versions work
+    res = flip(document.all[szDivId]);
+  }
+  if(elem) {
+    if(res == 0) elem.innerHTML = msg1; else elem.innerHTML = msg2;
+  }
+
+}
+
+function toggleAllBoxes() {
+  if (document.getElementsByTagName) {
+    d = document.getElementsByTagName('div');
+    for (i = 0; i < d.length; i++) {
+      if (d[i].className == 'log') {
+        flip(d[i]);
+      }
+    }
+  }
+}
+
+// -->
+</script>
+
+</head>
+<body>
+<h2 align='center'>Sell Planner Complete Functional Regression</h2><table border='1' align="center">
+<tr>
+<td>Tests passed/Failed/Skipped:</td><td>3/0/9</td>
+</tr><tr>
+<td>Started on:</td><td>Tue Oct 13 12:08:48 IST 2026</td>
+</tr>
+<tr><td>Total time:</td><td>331 seconds (331835 ms)</td>
+</tr><tr>
+<td>Included groups:</td><td></td>
+</tr><tr>
+<td>Excluded groups:</td><td></td>
+</tr>
+</table><p/>
+<small><i>(Hover the method name to see the test class name)</i></small><p/>
+<table width='100%' border='1' class='invocation-passed'>
+<tr><td colspan='4' align='center'><b>PASSED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_003_ValidateGuidelinesForSellingStocks()'><b>SP_003_ValidateGuidelinesForSellingStocks</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate Guidelines for selling stocks content</td>
+<td></td>
+<td>7</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_001_OpenSellPlannerAndValidateLandingPage()'><b>SP_001_OpenSellPlannerAndValidateLandingPage</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Open Sell Planner and validate populated or empty/import landing state</td>
+<td></td>
+<td>77</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_002_ValidateInvestorSelector()'><b>SP_002_ValidateInvestorSelector</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate Sell Planner investor selector</td>
+<td></td>
+<td>11</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+</table><p>
+<table width='100%' border='1' class='invocation-skipped'>
+<tr><td colspan='4' align='center'><b>SKIPPED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_006_PrimaryPartialSalePortfolioPreview()'><b>SP_006_PrimaryPartialSalePortfolioPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate partial-sale Holdings preview for the primary stock</td>
+<td><div><pre>org.testng.SkipException: SP_006 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_006_PrimaryPartialSalePortfolioPreview(SellPlannerTest.java:171)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace829239469", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace829239469'><pre>org.testng.SkipException: SP_006 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_006_PrimaryPartialSalePortfolioPreview(SellPlannerTest.java:171)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>22</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_009_PrimaryFullSecondaryPartialSectorPreview()'><b>SP_009_PrimaryFullSecondaryPartialSectorPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate primary full + secondary partial same-sector aggregation</td>
+<td><div><pre>org.testng.SkipException: SP_009 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_009_PrimaryFullSecondaryPartialSectorPreview(SellPlannerTest.java:248)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace613765444", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace613765444'><pre>org.testng.SkipException: SP_009 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_009_PrimaryFullSecondaryPartialSectorPreview(SellPlannerTest.java:248)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>28</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_011_DualPartialMarketCapPreview()'><b>SP_011_DualPartialMarketCapPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate Market Cap preview after two partial sales</td>
+<td><div><pre>org.testng.SkipException: SP_011 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_011_DualPartialMarketCapPreview(SellPlannerTest.java:296)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1340737883", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1340737883'><pre>org.testng.SkipException: SP_011 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_011_DualPartialMarketCapPreview(SellPlannerTest.java:296)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>22</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_005_PrimarySellOneShare()'><b>SP_005_PrimarySellOneShare</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Set primary holding sell quantity to 1 and validate stepper/summary</td>
+<td><div><pre>org.testng.SkipException: SP_005 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_005_PrimarySellOneShare(SellPlannerTest.java:146)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace279513068", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace279513068'><pre>org.testng.SkipException: SP_005 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_005_PrimarySellOneShare(SellPlannerTest.java:146)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>28</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_012_ValidateMailMyOrderAvailability()'><b>SP_012_ValidateMailMyOrderAvailability</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Verify Mail my order CTA becomes available after a valid sell selection without sending an email</td>
+<td><div><pre>org.testng.SkipException: SP_012 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_012_ValidateMailMyOrderAvailability(SellPlannerTest.java:323)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1009755514", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1009755514'><pre>org.testng.SkipException: SP_012 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_012_ValidateMailMyOrderAvailability(SellPlannerTest.java:323)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>22</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_007_PrimaryFullSalePortfolioPreview()'><b>SP_007_PrimaryFullSalePortfolioPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate full sale makes the primary holding net weight 0%</td>
+<td><div><pre>org.testng.SkipException: SP_007 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_007_PrimaryFullSalePortfolioPreview(SellPlannerTest.java:196)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace116512665", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace116512665'><pre>org.testng.SkipException: SP_007 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_007_PrimaryFullSalePortfolioPreview(SellPlannerTest.java:196)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>23</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_004_SelectHoldingAndValidateSummary()'><b>SP_004_SelectHoldingAndValidateSummary</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Select one holding and validate selected count, worth and Mail CTA</td>
+<td><div><pre>org.testng.SkipException: SP_004 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_004_SelectHoldingAndValidateSummary(SellPlannerTest.java:124)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace190496961", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace190496961'><pre>org.testng.SkipException: SP_004 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_004_SelectHoldingAndValidateSummary(SellPlannerTest.java:124)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>26</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_008_PrimaryPartialSecondaryPartialHoldingsPreview()'><b>SP_008_PrimaryPartialSecondaryPartialHoldingsPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate two partial sales in Holdings preview</td>
+<td><div><pre>org.testng.SkipException: SP_008 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_008_PrimaryPartialSecondaryPartialHoldingsPreview(SellPlannerTest.java:221)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace993293369", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace993293369'><pre>org.testng.SkipException: SP_008 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_008_PrimaryPartialSecondaryPartialHoldingsPreview(SellPlannerTest.java:221)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>26</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SellPlannerTest.SP_010_PrimaryFullSecondaryFullSectorPreview()'><b>SP_010_PrimaryFullSecondaryFullSectorPreview</b><br>Test class: com.valueresearch.tests.SellPlannerTest<br>Test method: Validate full sale of both same-sector holdings drives sector to 0% when no other holding belongs to it</td>
+<td><div><pre>org.testng.SkipException: SP_010 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_010_PrimaryFullSecondaryFullSectorPreview(SellPlannerTest.java:274)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 27 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1613425543", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1613425543'><pre>org.testng.SkipException: SP_010 skipped: Sell Planner test-data precondition is not met. Configured holdings not found after bounded scrolling=[Tata Power Company]. Verify the selected investor, portfolio data and exact stock accessibility IDs, then rerun.
+	at com.valueresearch.tests.SellPlannerTest.requireConfiguredHoldingsOrSkip(SellPlannerTest.java:347)
+	at com.valueresearch.tests.SellPlannerTest.SP_010_PrimaryFullSecondaryFullSectorPreview(SellPlannerTest.java:274)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>24</td>
+<td>com.valueresearch.tests.SellPlannerTest@36902638</td></tr>
+</table><p>
+</body>
+</html>

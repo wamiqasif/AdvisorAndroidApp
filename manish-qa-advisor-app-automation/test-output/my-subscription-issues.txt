@@ -1,0 +1,43 @@
+==== 2026-11-18T18:21:42.778338195 | MS-v1 ====
+2 issue(s) in MS_004 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_004 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor invoices: table has Date, Invoice # and Amount columns | PRD: p.4 | Expected: Date | Invoice # | Amount | Actual: Date header=false, Invoice # header/values=false, Amount header/values=false
+ 2) [BUG-CANDIDATE] MS_004 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor invoices: at least one invoice row is listed | PRD: p.3 / p.4 | Expected: One invoice per billing cycle of the subscription | Actual: 0 row(s)
+
+==== 2026-11-18T18:21:53.519850058 | MS-v1 ====
+2 issue(s) in MS_005 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_005 | Account: VRFA active + VRSA active (testEmail) | Check: Stock Advisor invoices: table has Date, Invoice # and Amount columns | PRD: p.4 | Expected: Date | Invoice # | Amount | Actual: Date header=false, Invoice # header/values=false, Amount header/values=false
+ 2) [BUG-CANDIDATE] MS_005 | Account: VRFA active + VRSA active (testEmail) | Check: Stock Advisor invoices: at least one invoice row is listed | PRD: p.3 / p.4 | Expected: One invoice per billing cycle of the subscription | Actual: 0 row(s)
+
+==== 2026-11-18T18:22:11.817111815 | MS-v1 ====
+4 issue(s) in MS_006 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Section heading text | PRD: p.5 / p.6 | Expected: 'Past Subscriptions' | Actual: 'Other Subscriptions'
+ 2) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor tab can be opened | PRD: p.4 / p.6 | Expected: Tab tappable under the section heading | Actual: Tab not found. Visible: [Go back | 12 Apr, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 13 Feb, 2026 | Invoice | 12 Mar, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 13 Jan, 2026 | Invoice | 12 Feb, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 10 Dec, 2025 | Invoice | 09 Jan, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency]
+ 3) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Stock Advisor tab can be opened | PRD: p.4 / p.6 | Expected: Tab tappable under the section heading | Actual: Tab not found. Visible: [Go back | 12 Apr, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 13 Feb, 2026 | Invoice | 12 Mar, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 13 Jan, 2026 | Invoice | 12 Feb, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency | 10 Dec, 2025 | Invoice | 09 Jan, 2026 | Expired on | Amount | ₹499 | Monthly | Frequency]
+ 4) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: 'Other Subscriptions' section is shown only when a past or upcoming subscription exists | PRD: p.6 (section appears ONLY if past tenures exist) / p.4 (Upcoming) | Expected: Section hidden when Fund Advisor and Stock Advisor have no past or upcoming subscriptions | Actual: Section shown with no entries: Upcoming pill not shown
+
+==== 2026-11-18T18:34:34.303223750 | MS-v1 ====
+1 issue(s) in MS_005 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_005 | Account: VRFA active + VRSA active (testEmail) | Check: Stock Advisor invoices: download icon saves the invoice PDF | PRD: p.3 / p.4 | Expected: Dialog '<name>.pdf' + '<size> downloaded' with Cancel / Open | Actual: No download dialog. Visible: [29.4 KB downloaded | Cancel | Open]
+
+==== 2026-11-18T18:35:35.633237439 | MS-v1 ====
+6 issue(s) in MS_006 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Section heading text | PRD: p.5 / p.6 | Expected: 'Past Subscriptions' | Actual: 'Other Subscriptions'
+ 2) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund/Stock tabs are shown only when BOTH products have past subscriptions: Stock Advisor tab | PRD: p.6 | Expected: Past subscription card(s) under the Stock Advisor tab, otherwise no tabs at all | Actual: Tab is empty and shows 'The underlying data is unavailable.'
+ 3) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor past card [21 Jul, 2026 to 20 Aug, 2027]: a past subscription has already ended | PRD: p.6 | Expected: Expired on <= 2026-11-18 | Actual: 2027-08-20
+ 4) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor past card [21 Jul, 2026 to 20 Aug, 2027]: past tenure ended before the current Fund Advisor subscription started (active one is excluded) | PRD: p.6 | Expected: Expired on < active Member from 2026-08-21 | Actual: 2027-08-20
+ 5) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor: continuous renewal is not split into separate past tenures | PRD: p.6 (continuous renewals count as one subscription) | Expected: A gap between Fund Advisor past card [13 Jan, 2026 to 12 Feb, 2026] and Fund Advisor past card [13 Feb, 2026 to 12 Mar, 2026] | Actual: Next tenure starts 2026-02-13, previous ended 2026-02-12
+ 6) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor: continuous renewal is not split into separate past tenures | PRD: p.6 (continuous renewals count as one subscription) | Expected: A gap between Fund Advisor past card [13 Feb, 2026 to 12 Mar, 2026] and Fund Advisor past card [13 Mar, 2026 to 12 Apr, 2026] | Actual: Next tenure starts 2026-03-13, previous ended 2026-03-12
+
+==== 2026-11-19T10:22:26.969460913 | MS-v1 ====
+1 issue(s) in MS_005 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_005 | Account: VRFA active + VRSA active (testEmail) | Check: Stock Advisor invoices: download icon saves the invoice PDF | PRD: p.3 / p.4 | Expected: Dialog '<name>.pdf' + '<size> downloaded' with Cancel / Open | Actual: No download dialog. Visible: [29.4 KB downloaded | Cancel | Open]
+
+==== 2026-11-19T10:23:27.037024457 | MS-v1 ====
+6 issue(s) in MS_006 [VRFA active + VRSA active (testEmail)]:
+ 1) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Section heading text | PRD: p.5 / p.6 | Expected: 'Past Subscriptions' | Actual: 'Other Subscriptions'
+ 2) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund/Stock tabs are shown only when BOTH products have past subscriptions: Stock Advisor tab | PRD: p.6 | Expected: Past subscription card(s) under the Stock Advisor tab, otherwise no tabs at all | Actual: Tab is empty and shows 'The underlying data is unavailable.'
+ 3) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor past card [21 Jul, 2026 to 20 Aug, 2027]: a past subscription has already ended | PRD: p.6 | Expected: Expired on <= 2026-11-19 | Actual: 2027-08-20
+ 4) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor past card [21 Jul, 2026 to 20 Aug, 2027]: past tenure ended before the current Fund Advisor subscription started (active one is excluded) | PRD: p.6 | Expected: Expired on < active Member from 2026-08-21 | Actual: 2027-08-20
+ 5) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor: continuous renewal is not split into separate past tenures | PRD: p.6 (continuous renewals count as one subscription) | Expected: A gap between Fund Advisor past card [13 Jan, 2026 to 12 Feb, 2026] and Fund Advisor past card [13 Feb, 2026 to 12 Mar, 2026] | Actual: Next tenure starts 2026-02-13, previous ended 2026-02-12
+ 6) [BUG-CANDIDATE] MS_006 | Account: VRFA active + VRSA active (testEmail) | Check: Fund Advisor: continuous renewal is not split into separate past tenures | PRD: p.6 (continuous renewals count as one subscription) | Expected: A gap between Fund Advisor past card [13 Feb, 2026 to 12 Mar, 2026] and Fund Advisor past card [13 Mar, 2026 to 12 Apr, 2026] | Actual: Next tenure starts 2026-03-13, previous ended 2026-03-12
+

@@ -35,7 +35,8 @@ public class AuthHelper {
         RENEW_WINDOW_USER("RenewWindowUser", "RENEW_WINDOW_USER"),
         VRFA_REBUY_VRSA_LAPSED("VrfaRebuyVrsaLapsed", "VRFA_REBUY_VRSA_LAPSED"),
         VRSA_ACTIVE_VRFA_LAPSED("VrsaActiveVrfaLapsed", "VRSA_ACTIVE_VRFA_LAPSED"),
-        BOTH_LAPSED("BothLapsed", "BOTH_LAPSED");
+        BOTH_LAPSED("BothLapsed", "BOTH_LAPSED"),
+        UPCOMING_USER("UpcomingUser", "UPCOMING_USER");
         private final String suffix;
         private final String environmentSuffix;
         Account(String suffix, String environmentSuffix) { this.suffix = suffix; this.environmentSuffix = environmentSuffix; }
@@ -146,6 +147,7 @@ public class AuthHelper {
             case VRFA_REBUY_VRSA_LAPSED: value = accountValue(account, false, "VrfaRebuyVrsaLapsedEmail"); break;
             case VRSA_ACTIVE_VRFA_LAPSED: value = accountValue(account, false, "VrsaActiveVrfaLapsedEmail"); break;
             case BOTH_LAPSED: value = accountValue(account, false, "BothLapsedEmail"); break;
+            case UPCOMING_USER: value = accountValue(account, false, "UpcomingUserEmail"); break;
             case REGRESSION: value = configured("TEST_EMAIL_REGRESSION", "testEmailRegression"); break;
             default: value = configured("TEST_EMAIL", "testEmail", "email", "otpEmail", "OtpEmail");
         }
@@ -168,6 +170,7 @@ public class AuthHelper {
             case VRFA_REBUY_VRSA_LAPSED: key = "VrfaRebuyVrsaLapsedPass"; value = accountValue(account, true, key); break;
             case VRSA_ACTIVE_VRFA_LAPSED: key = "VrsaActiveVrfaLapsedPass"; value = accountValue(account, true, key); break;
             case BOTH_LAPSED: key = "BothLapsedPass"; value = accountValue(account, true, key); break;
+            case UPCOMING_USER: key = "UpcomingUserPass"; value = accountValue(account, true, key); break;
             case REGRESSION: key = "testEmailPassRegression"; value = secret(new String[]{"TEST_EMAIL_PASS_REGRESSION"}, key); break;
             default: key = "testEmailPass"; value = secret(new String[]{"TEST_EMAIL_PASS"}, key);
         }

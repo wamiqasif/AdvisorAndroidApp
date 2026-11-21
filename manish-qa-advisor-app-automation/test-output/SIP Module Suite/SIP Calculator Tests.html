@@ -1,0 +1,265 @@
+<html>
+<head>
+<title>TestNG:  SIP Calculator Tests</title>
+<link href="../testng.css" rel="stylesheet" type="text/css" />
+<link href="../my-testng.css" rel="stylesheet" type="text/css" />
+
+<style type="text/css">
+.log { display: none;} 
+.stack-trace { display: none;} 
+</style>
+<script type="text/javascript">
+<!--
+function flip(e) {
+  current = e.style.display;
+  if (current == 'block') {
+    e.style.display = 'none';
+    return 0;
+  }
+  else {
+    e.style.display = 'block';
+    return 1;
+  }
+}
+
+function toggleBox(szDivId, elem, msg1, msg2)
+{
+  var res = -1;  if (document.getElementById) {
+    res = flip(document.getElementById(szDivId));
+  }
+  else if (document.all) {
+    // this is the way old msie versions work
+    res = flip(document.all[szDivId]);
+  }
+  if(elem) {
+    if(res == 0) elem.innerHTML = msg1; else elem.innerHTML = msg2;
+  }
+
+}
+
+function toggleAllBoxes() {
+  if (document.getElementsByTagName) {
+    d = document.getElementsByTagName('div');
+    for (i = 0; i < d.length; i++) {
+      if (d[i].className == 'log') {
+        flip(d[i]);
+      }
+    }
+  }
+}
+
+// -->
+</script>
+
+</head>
+<body>
+<h2 align='center'>SIP Calculator Tests</h2><table border='1' align="center">
+<tr>
+<td>Tests passed/Failed/Skipped:</td><td>37/0/0</td>
+</tr><tr>
+<td>Started on:</td><td>Mon Oct 05 11:55:26 IST 2026</td>
+</tr>
+<tr><td>Total time:</td><td>416 seconds (416697 ms)</td>
+</tr><tr>
+<td>Included groups:</td><td></td>
+</tr><tr>
+<td>Excluded groups:</td><td></td>
+</tr>
+</table><p/>
+<small><i>(Hover the method name to see the test class name)</i></small><p/>
+<table width='100%' border='1' class='invocation-passed'>
+<tr><td colspan='4' align='center'><b>PASSED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_006_NegativeLumpsumAmount()'><b>SIP_NEG_006_NegativeLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_006_YearValueZero()'><b>SIP_EDGE_006_YearValueZero</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_013_AlphabeticTimeYears()'><b>SIP_NEG_013_AlphabeticTimeYears</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_001_DefaultValidSipOnly()'><b>SIP_POS_001_DefaultValidSipOnly</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>11</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_FMT_003_AmountWithRupeeSymbolInMonthlyInvestment()'><b>SIP_FMT_003_AmountWithRupeeSymbolInMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_016_SpecialCharactersInTimeYears()'><b>SIP_NEG_016_SpecialCharactersInTimeYears</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_003_MonthlyAmountOneDigit()'><b>SIP_EDGE_003_MonthlyAmountOneDigit</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_006_OnlyLumpsumInvestmentWithZeroMonthlySip()'><b>SIP_POS_006_OnlyLumpsumInvestmentWithZeroMonthlySip</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>11</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_002_ValidMonthlySipWithLumpsum()'><b>SIP_POS_002_ValidMonthlySipWithLumpsum</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>13</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_BOUNDARY_003_VeryLargeYearValue()'><b>SIP_BOUNDARY_003_VeryLargeYearValue</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>12</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_003_EmptyTimeYears()'><b>SIP_NEG_003_EmptyTimeYears</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_015_SpecialCharactersInLumpsumAmount()'><b>SIP_NEG_015_SpecialCharactersInLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_003_LowMonthlySipWithValidLumpsum()'><b>SIP_POS_003_LowMonthlySipWithValidLumpsum</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>15</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_BOUNDARY_001_VeryLargeMonthlyAmount()'><b>SIP_BOUNDARY_001_VeryLargeMonthlyAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>26</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_008_DecimalMonthlyInvestment()'><b>SIP_NEG_008_DecimalMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_004_LumpsumAmountOneDigit()'><b>SIP_EDGE_004_LumpsumAmountOneDigit</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>13</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_FMT_001_AmountWithCommaInMonthlyInvestment()'><b>SIP_FMT_001_AmountWithCommaInMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_007_SmallValidValues()'><b>SIP_POS_007_SmallValidValues</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_009_DecimalLumpsumAmount()'><b>SIP_NEG_009_DecimalLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_012_AlphabeticLumpsumAmount()'><b>SIP_NEG_012_AlphabeticLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_005_BothMonthlyAndLumpsumAreZero()'><b>SIP_EDGE_005_BothMonthlyAndLumpsumAreZero</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>11</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_005_VeryHighMonthlySipWithZeroLumpsum()'><b>SIP_POS_005_VeryHighMonthlySipWithZeroLumpsum</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>13</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_011_AlphabeticMonthlyInvestment()'><b>SIP_NEG_011_AlphabeticMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_BOUNDARY_002_VeryLargeLumpsumAmount()'><b>SIP_BOUNDARY_002_VeryLargeLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>12</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_001_EmptyMonthlyInvestment()'><b>SIP_NEG_001_EmptyMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_005_NegativeMonthlyInvestment()'><b>SIP_NEG_005_NegativeMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>8</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_FMT_002_AmountWithCommaInLumpsum()'><b>SIP_FMT_002_AmountWithCommaInLumpsum</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_002_EmptyLumpsumAmount()'><b>SIP_NEG_002_EmptyLumpsumAmount</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_002_LongDurationValue()'><b>SIP_EDGE_002_LongDurationValue</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>10</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_010_DecimalTimeYears()'><b>SIP_NEG_010_DecimalTimeYears</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_008_LargeValidValues()'><b>SIP_POS_008_LargeValidValues</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>12</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_POS_004_HighMonthlySipAndHighLumpsum()'><b>SIP_POS_004_HighMonthlySipAndHighLumpsum</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>14</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_007_NegativeTimeYears()'><b>SIP_NEG_007_NegativeTimeYears</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_014_SpecialCharactersInMonthlyInvestment()'><b>SIP_NEG_014_SpecialCharactersInMonthlyInvestment</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_NEG_004_AllFieldsEmpty()'><b>SIP_NEG_004_AllFieldsEmpty</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_EDGE_001_MinimumYearValue()'><b>SIP_EDGE_001_MinimumYearValue</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>13</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+<tr>
+<td title='com.valueresearch.tests.SipCalculatorTest.SIP_FMT_004_YearsWithText()'><b>SIP_FMT_004_YearsWithText</b><br>Test class: com.valueresearch.tests.SipCalculatorTest</td>
+<td></td>
+<td>9</td>
+<td>com.valueresearch.tests.SipCalculatorTest@5c6648b0</td></tr>
+</table><p>
+</body>
+</html>

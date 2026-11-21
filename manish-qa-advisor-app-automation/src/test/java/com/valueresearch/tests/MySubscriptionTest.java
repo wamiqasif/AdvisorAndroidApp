@@ -12,6 +12,7 @@ import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
 import io.appium.java_client.android.AndroidDriver;
 import org.testng.ITestResult;
+import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -20,6 +21,8 @@ import org.testng.annotations.Parameters;
 import org.testng.annotations.Test;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -30,7 +33,7 @@ import java.util.Locale;
  * vrfa-active = ActiveSubscriberVRFAEmail (VRSA free), vrfa-lapsed = LapsedUserVRFAEmail (VRSA free),
  * vrsa-lapsed = LapsedUserEmail (VRFA free), renew-window = RenewWindowUserEmail (autopay OFF, expiry within 30 days),
  * vrfa-rebuy-vrsa-lapsed = VrfaRebuyVrsaLapsedEmail, vrsa-active-vrfa-lapsed = VrsaActiveVrfaLapsedEmail,
- * both-lapsed = BothLapsedEmail. The free (non-subscriber) account is intentionally not covered:
+ * both-lapsed = BothLapsedEmail, upcoming = UpcomingUserEmail. The free (non-subscriber) account is intentionally not covered:
  * the app does not open for it yet.
  *
  * <p>Each case collects every PRD mismatch as a [BUG-CANDIDATE] line and raises them together at the end.
@@ -43,6 +46,8 @@ public class MySubscriptionTest extends BaseTest {
     private boolean accountPrepared;
     private String currentCaseId;
     private ExtentTest currentReport;
+    private final List<String> runResults = new ArrayList<>();
+    private int passed, failed, skipped;
 
     @BeforeClass(alwaysRun = true)
     public void resetAccountSession() {
@@ -115,11 +120,12 @@ public class MySubscriptionTest extends BaseTest {
                 case "vrfa-rebuy-vrsa-lapsed": return AuthHelper.Account.VRFA_REBUY_VRSA_LAPSED;
                 case "vrsa-active-vrfa-lapsed": return AuthHelper.Account.VRSA_ACTIVE_VRFA_LAPSED;
                 case "both-lapsed": return AuthHelper.Account.BOTH_LAPSED;
+                case "upcoming": return AuthHelper.Account.UPCOMING_USER;
                 default: break;
             }
         }
         throw new IllegalStateException("Test " + method.getName() + " has no account group (both-active / vrsa-active / "
-                + "vrfa-active / vrfa-lapsed / vrsa-lapsed / renew-window / vrfa-rebuy-vrsa-lapsed / vrsa-active-vrfa-lapsed / both-lapsed)");
+                + "vrfa-active / vrfa-lapsed / vrsa-lapsed / renew-window / vrfa-rebuy-vrsa-lapsed / vrsa-active-vrfa-lapsed / both-lapsed / upcoming)");
     }
 
     private String accountLabel(Method method) {
@@ -134,6 +140,7 @@ public class MySubscriptionTest extends BaseTest {
                 case "vrfa-rebuy-vrsa-lapsed": return "VRFA active after a break + VRSA lapsed (VrfaRebuyVrsaLapsedEmail)";
                 case "vrsa-active-vrfa-lapsed": return "VRSA active + VRFA lapsed (VrsaActiveVrfaLapsedEmail)";
                 case "both-lapsed": return "VRFA lapsed + VRSA lapsed (BothLapsedEmail)";
+                case "upcoming": return "VRSA active + upcoming VRSA subscription (UpcomingUserEmail)";
                 default: break;
             }
         }
@@ -247,7 +254,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 16, groups = "vrsa-active",
-            description = "VRSA only: Subscribe Now on the Fund Advisor card opens the Fund Advisor subscription page")
+            description = "VRSA only: Subscribe Now on the Fund Advisor card lands on the Fund Advisor (VRFA) plans screen")
     public void MS_016_VrsaOnly_FundAdvisorSubscribeNowNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.FUND);
@@ -302,7 +309,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 26, groups = "vrfa-active",
-            description = "VRFA only: Subscribe Now on the Stock Advisor card opens the Stock Advisor subscription page")
+            description = "VRFA only: Subscribe Now on the Stock Advisor card lands on the Stock Advisor (VRSA) subscribe screen")
     public void MS_026_VrfaOnly_StockAdvisorSubscribeNowNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.STOCK);
@@ -351,7 +358,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 35, groups = "vrfa-lapsed",
-            description = "VRFA lapsed: the Fund Advisor CTA opens the Fund Advisor renewal / subscription page")
+            description = "VRFA lapsed: the Fund Advisor CTA lands on the Fund Advisor (VRFA) plans screen")
     public void MS_035_VrfaLapsed_FundAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.FUND);
@@ -400,7 +407,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 45, groups = "vrsa-lapsed",
-            description = "VRSA lapsed: the Stock Advisor CTA opens the Stock Advisor renewal / subscription page")
+            description = "VRSA lapsed: the Stock Advisor CTA lands on the Stock Advisor (VRSA) subscribe screen")
     public void MS_045_VrsaLapsed_StockAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.STOCK);
@@ -430,7 +437,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 53, groups = "renew-window",
-            description = "Renew window: 'Renew' opens the renewal page of the same product")
+            description = "Renew window: 'Renew' lands on the same product's VRFA plans / VRSA subscribe screen")
     public void MS_053_RenewWindow_RenewOpensRenewalPage() {
         page.openFromHub();
         String product = page.verifyRenewWindowCard(page.readPage());
@@ -504,7 +511,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 66, groups = "vrfa-rebuy-vrsa-lapsed",
-            description = "VRFA re-bought + VRSA lapsed: Renew now on the Stock Advisor card opens the Stock Advisor page")
+            description = "VRFA re-bought + VRSA lapsed: Renew now on the Stock Advisor card lands on the Stock Advisor (VRSA) subscribe screen")
     public void MS_066_VrfaRebuy_StockAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.STOCK);
@@ -553,7 +560,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 75, groups = "vrsa-active-vrfa-lapsed",
-            description = "VRSA active + VRFA lapsed: Renew now on the Fund Advisor card opens the Fund Advisor page")
+            description = "VRSA active + VRFA lapsed: Renew now on the Fund Advisor card lands on the Fund Advisor (VRFA) plans screen")
     public void MS_075_VrsaActiveVrfaLapsed_FundAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.FUND);
@@ -613,7 +620,7 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 86, groups = "both-lapsed",
-            description = "Both lapsed: Renew now on the Fund Advisor card opens the Fund Advisor page")
+            description = "Both lapsed: Renew now on the Fund Advisor card lands on the Fund Advisor (VRFA) plans screen")
     public void MS_086_BothLapsed_FundAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.FUND);
@@ -621,10 +628,69 @@ public class MySubscriptionTest extends BaseTest {
     }
 
     @Test(priority = 87, groups = "both-lapsed",
-            description = "Both lapsed: Renew now on the Stock Advisor card opens the Stock Advisor page")
+            description = "Both lapsed: Renew now on the Stock Advisor card lands on the Stock Advisor (VRSA) subscribe screen")
     public void MS_087_BothLapsed_StockAdvisorRenewNavigation() {
         page.openFromHub();
         page.verifyCtaOpensSubscriptionPage(MySubscriptionPage.STOCK);
+        finish();
+    }
+
+    // =====================================================================================================
+    // ACCOUNT 10: VRSA active + upcoming VRSA subscription
+    // =====================================================================================================
+
+    @Test(priority = 91, groups = "upcoming",
+            description = "Upcoming: cards follow the sorting rule Active, then Expired, then Free")
+    public void MS_091_Upcoming_PlacementRule() {
+        page.openFromHub();
+        page.verifyPlacementRule(page.readPage());
+        finish();
+    }
+
+    @Test(priority = 92, groups = "upcoming",
+            description = "Upcoming: Stock Advisor active card fields, renewal label and status rule")
+    public void MS_092_Upcoming_StockAdvisorActiveCard() {
+        page.openFromHub();
+        page.verifyActiveCard(page.readPage(), MySubscriptionPage.STOCK);
+        finish();
+    }
+
+    @Test(priority = 93, groups = "upcoming",
+            description = "Upcoming: Stock Advisor > Upcoming lists the queued subscription (date, Starts on in the future "
+                    + "and after the current end, Amount, Frequency)")
+    public void MS_093_Upcoming_UpcomingList() {
+        page.openFromHub();
+        page.verifyUpcoming(page.readPage(), true);
+        finish();
+    }
+
+    @Test(priority = 94, groups = "upcoming",
+            description = "Upcoming: Other Subscriptions is shown because an upcoming entry exists; tabs and past rules")
+    public void MS_094_Upcoming_OtherSubscriptionsSection() {
+        page.openFromHub();
+        page.verifyPastSection(page.readPage(), false);
+        finish();
+    }
+
+    @Test(priority = 95, groups = "upcoming",
+            description = "Upcoming: Invoice on the upcoming card opens the invoice list")
+    public void MS_095_Upcoming_UpcomingInvoiceList() {
+        page.openFromHub();
+        if (page.openInvoiceFromUpcomingCard()) {
+            page.verifyInvoicePage("Upcoming Stock Advisor invoices");
+            page.backFromInvoice();
+        }
+        finish();
+    }
+
+    @Test(priority = 96, groups = "upcoming",
+            description = "Upcoming: Invoice on the active Stock Advisor card opens the invoice list and downloads the PDF")
+    public void MS_096_Upcoming_ActiveInvoiceListAndDownload() {
+        page.openFromHub();
+        if (page.openInvoiceFromCard(MySubscriptionPage.STOCK)) {
+            page.verifyInvoicePage("Stock Advisor invoices");
+            page.backFromInvoice();
+        }
         finish();
     }
 
@@ -671,6 +737,42 @@ public class MySubscriptionTest extends BaseTest {
             }
             ReportLogger.fail("My Subscription cleanup failed: " + cleanupFailure.getClass().getSimpleName());
         }
+        printCaseResult(result);
+    }
+
+    /** One console line per case, so the Maven output shows which case passed, failed or was skipped. */
+    private void printCaseResult(ITestResult result) {
+        String status;
+        switch (result.getStatus()) {
+            case ITestResult.SUCCESS: status = "PASSED "; passed++; break;
+            case ITestResult.SKIP: status = "SKIPPED"; skipped++; break;
+            default: status = "FAILED "; failed++; break;
+        }
+        double seconds = Math.max(0, result.getEndMillis() - result.getStartMillis()) / 1000.0;
+        String line = String.format(Locale.ROOT, "%s | %-55s | %6.1fs", status, result.getName(), seconds);
+        Throwable t = result.getThrowable();
+        if (t != null && result.getStatus() != ITestResult.SUCCESS) {
+            String reason = String.valueOf(t.getMessage()).replaceAll("\\s+", " ").trim();
+            line += " | " + (reason.length() > 160 ? reason.substring(0, 160) + "..." : reason);
+        }
+        runResults.add(line);
+        System.out.println("[MY-SUBSCRIPTION RESULT] " + line);
+    }
+
+    @AfterClass(alwaysRun = true)
+    public void printRunSummary() {
+        if (runResults.isEmpty()) return;
+        String bar = "=".repeat(110);
+        System.out.println();
+        System.out.println(bar);
+        System.out.println(" MY SUBSCRIPTION - RESULTS  |  passed: " + passed + "  failed: " + failed + "  skipped: " + skipped
+                + "  |  total: " + runResults.size());
+        System.out.println(bar);
+        for (String line : runResults) System.out.println(" " + line);
+        System.out.println(bar);
+        System.out.println(" Failure details: [BUG-CANDIDATE] lines above, test-output/my-subscription-issues.txt and the Extent report");
+        System.out.println(bar);
+        System.out.println();
     }
 
     private void startExtentCase(String caseId, String title) {

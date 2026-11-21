@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - VRSA active + upcoming subscription" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - VRSA active + upcoming subscription (MS_091 to MS_096, 6 cases) -->
+    <test name="My Subscription - VRSA active + upcoming subscription" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_091_Upcoming_PlacementRule"/>
+                    <include name="MS_092_Upcoming_StockAdvisorActiveCard"/>
+                    <include name="MS_093_Upcoming_UpcomingList"/>
+                    <include name="MS_094_Upcoming_OtherSubscriptionsSection"/>
+                    <include name="MS_095_Upcoming_UpcomingInvoiceList"/>
+                    <include name="MS_096_Upcoming_ActiveInvoiceListAndDownload"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

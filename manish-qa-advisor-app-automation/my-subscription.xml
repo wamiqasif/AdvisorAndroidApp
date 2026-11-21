@@ -137,4 +137,18 @@
             </class>
         </classes>
     </test>
+    <test name="My Subscription - VRSA active + upcoming subscription" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_091_Upcoming_PlacementRule"/>
+                    <include name="MS_092_Upcoming_StockAdvisorActiveCard"/>
+                    <include name="MS_093_Upcoming_UpcomingList"/>
+                    <include name="MS_094_Upcoming_OtherSubscriptionsSection"/>
+                    <include name="MS_095_Upcoming_UpcomingInvoiceList"/>
+                    <include name="MS_096_Upcoming_ActiveInvoiceListAndDownload"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
 </suite>

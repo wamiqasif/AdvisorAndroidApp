@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - VRFA re-bought after a break, VRSA lapsed" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - VRFA re-bought after a break, VRSA lapsed (MS_061 to MS_066, 6 cases) -->
+    <test name="My Subscription - VRFA re-bought after a break, VRSA lapsed" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_061_VrfaRebuy_CardOrder"/>
+                    <include name="MS_062_VrfaRebuy_ActiveAndExpiredCards"/>
+                    <include name="MS_063_VrfaRebuy_PastSubscriptionsBothProducts"/>
+                    <include name="MS_064_VrfaRebuy_ActiveInvoiceList"/>
+                    <include name="MS_065_VrfaRebuy_PastInvoiceList"/>
+                    <include name="MS_066_VrfaRebuy_StockAdvisorRenewNavigation"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - VRSA active, VRFA lapsed" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - VRSA active, VRFA lapsed (MS_071 to MS_075, 5 cases) -->
+    <test name="My Subscription - VRSA active, VRFA lapsed" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_071_VrsaActiveVrfaLapsed_CardOrder"/>
+                    <include name="MS_072_VrsaActiveVrfaLapsed_ActiveAndExpiredCards"/>
+                    <include name="MS_073_VrsaActiveVrfaLapsed_PastSubscriptions"/>
+                    <include name="MS_074_VrsaActiveVrfaLapsed_ActiveInvoiceList"/>
+                    <include name="MS_075_VrsaActiveVrfaLapsed_FundAdvisorRenewNavigation"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

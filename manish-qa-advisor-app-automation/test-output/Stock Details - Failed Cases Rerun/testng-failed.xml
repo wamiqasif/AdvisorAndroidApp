@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite configfailurepolicy="continue" name="Failed suite [Stock Details - Failed Cases Rerun]" guice-stage="DEVELOPMENT">
+  <parameter name="loginMethod" value="PASSWORD"/>
+  <listeners>
+    <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+  </listeners>
+  <test thread-count="5" name="Stock Details - SD_002 SD_010 SD_012(failed)">
+    <classes>
+      <class name="com.valueresearch.tests.StockDetailsTest">
+        <methods>
+          <include name="reportStockDetailsFailure"/>
+          <include name="resetStockDetailsSession"/>
+          <include name="SD_012_VerifyPeersMoreDetails"/>
+          <include name="SD_002_VerifyStockHeader"/>
+          <include name="prepareStockDetailsTest"/>
+          <include name="ensureHealthyDriverBeforeEveryTest"/>
+          <include name="setUp"/>
+          <include name="SD_010_VerifyKeyRatiosMoreDetails"/>
+          <include name="tearDown"/>
+        </methods>
+      </class> <!-- com.valueresearch.tests.StockDetailsTest -->
+    </classes>
+  </test> <!-- Stock Details - SD_002 SD_010 SD_012(failed) -->
+</suite> <!-- Failed suite [Stock Details - Failed Cases Rerun] -->

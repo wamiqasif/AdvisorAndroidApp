@@ -1,0 +1,835 @@
+<html>
+<head>
+<title>TestNG:  Portfolio Analysis Summary Funds Stocks Tests</title>
+<link href="../testng.css" rel="stylesheet" type="text/css" />
+<link href="../my-testng.css" rel="stylesheet" type="text/css" />
+
+<style type="text/css">
+.log { display: none;} 
+.stack-trace { display: none;} 
+</style>
+<script type="text/javascript">
+<!--
+function flip(e) {
+  current = e.style.display;
+  if (current == 'block') {
+    e.style.display = 'none';
+    return 0;
+  }
+  else {
+    e.style.display = 'block';
+    return 1;
+  }
+}
+
+function toggleBox(szDivId, elem, msg1, msg2)
+{
+  var res = -1;  if (document.getElementById) {
+    res = flip(document.getElementById(szDivId));
+  }
+  else if (document.all) {
+    // this is the way old msie versions work
+    res = flip(document.all[szDivId]);
+  }
+  if(elem) {
+    if(res == 0) elem.innerHTML = msg1; else elem.innerHTML = msg2;
+  }
+
+}
+
+function toggleAllBoxes() {
+  if (document.getElementsByTagName) {
+    d = document.getElementsByTagName('div');
+    for (i = 0; i < d.length; i++) {
+      if (d[i].className == 'log') {
+        flip(d[i]);
+      }
+    }
+  }
+}
+
+// -->
+</script>
+
+</head>
+<body>
+<h2 align='center'>Portfolio Analysis Summary Funds Stocks Tests</h2><table border='1' align="center">
+<tr>
+<td>Tests passed/Failed/Skipped:</td><td>8/6/11</td>
+</tr><tr>
+<td>Started on:</td><td>Mon Oct 05 12:36:21 IST 2026</td>
+</tr>
+<tr><td>Total time:</td><td>385 seconds (385730 ms)</td>
+</tr><tr>
+<td>Included groups:</td><td></td>
+</tr><tr>
+<td>Excluded groups:</td><td></td>
+</tr>
+</table><p/>
+<small><i>(Hover the method name to see the test class name)</i></small><p/>
+<table width='100%' border='1' class='invocation-failed'>
+<tr><td colspan='4' align='center'><b>FAILED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_005_VerifyPortfolioProfileCard()'><b>PA_SUM_005_VerifyPortfolioProfileCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Portfolio Profile card validation failed: Portfolio profile recommendation text not present on current screen. Expected text contains: Your asset allocation is suitable for long term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileCard(PortfolioAnalysisPage.java:260)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_005_VerifyPortfolioProfileCard(PortfolioAnalysisTest.java:70)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Portfolio profile recommendation text not present on current screen. Expected text contains: Your asset allocation is suitable for long term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileCard(PortfolioAnalysisPage.java:256)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace2107527518", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace2107527518'><pre>java.lang.AssertionError: Portfolio Profile card validation failed: Portfolio profile recommendation text not present on current screen. Expected text contains: Your asset allocation is suitable for long term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileCard(PortfolioAnalysisPage.java:260)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_005_VerifyPortfolioProfileCard(PortfolioAnalysisTest.java:70)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Portfolio profile recommendation text not present on current screen. Expected text contains: Your asset allocation is suitable for long term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileCard(PortfolioAnalysisPage.java:256)
+	... 30 more
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri()'><b>PA_FUN_002_ChangeInvestorToLalitKumarKhatri</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Failed to change investor to Lalit Kumar Khatri: Investor dropdown did not open from Funds page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToLalitKumarKhatriFromFundsPage(PortfolioAnalysisPage.java:446)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri(PortfolioAnalysisTest.java:157)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Funds page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToLalitKumarKhatriFromFundsPage(PortfolioAnalysisPage.java:430)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace56651152", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace56651152'><pre>java.lang.AssertionError: Failed to change investor to Lalit Kumar Khatri: Investor dropdown did not open from Funds page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToLalitKumarKhatriFromFundsPage(PortfolioAnalysisPage.java:446)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri(PortfolioAnalysisTest.java:157)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Funds page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToLalitKumarKhatriFromFundsPage(PortfolioAnalysisPage.java:430)
+	... 30 more
+</pre></div></td>
+<td>61</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_001_NavigateToStocksTab()'><b>PA_STK_001_NavigateToStocksTab</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Failed to prepare Stocks flow from Funds page: Investor dropdown did not open from Funds page before Stocks navigation
+	at com.valueresearch.pages.PortfolioAnalysisPage.prepareStocksFlowFromFundsPage(PortfolioAnalysisPage.java:717)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_001_NavigateToStocksTab(PortfolioAnalysisTest.java:218)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Funds page before Stocks navigation
+	at com.valueresearch.pages.PortfolioAnalysisPage.prepareStocksFlowFromFundsPage(PortfolioAnalysisPage.java:693)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace420320669", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace420320669'><pre>java.lang.AssertionError: Failed to prepare Stocks flow from Funds page: Investor dropdown did not open from Funds page before Stocks navigation
+	at com.valueresearch.pages.PortfolioAnalysisPage.prepareStocksFlowFromFundsPage(PortfolioAnalysisPage.java:717)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_001_NavigateToStocksTab(PortfolioAnalysisTest.java:218)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Funds page before Stocks navigation
+	at com.valueresearch.pages.PortfolioAnalysisPage.prepareStocksFlowFromFundsPage(PortfolioAnalysisPage.java:693)
+	... 30 more
+</pre></div></td>
+<td>85</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_002_ChangeInvestorToManishKhatri()'><b>PA_SUM_002_ChangeInvestorToManishKhatri</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Summary investor selection failed: Investor dropdown did not open from Summary page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToManishKhatriFromSummaryPage(PortfolioAnalysisPage.java:208)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_002_ChangeInvestorToManishKhatri(PortfolioAnalysisTest.java:37)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Summary page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToManishKhatriFromSummaryPage(PortfolioAnalysisPage.java:174)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1180647837", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1180647837'><pre>java.lang.AssertionError: Summary investor selection failed: Investor dropdown did not open from Summary page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToManishKhatriFromSummaryPage(PortfolioAnalysisPage.java:208)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_002_ChangeInvestorToManishKhatri(PortfolioAnalysisTest.java:37)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Investor dropdown did not open from Summary page
+	at com.valueresearch.pages.PortfolioAnalysisPage.changeInvestorToManishKhatriFromSummaryPage(PortfolioAnalysisPage.java:174)
+	... 30 more
+</pre></div></td>
+<td>59</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_009_VerifyRiskProfileCard()'><b>PA_SUM_009_VerifyRiskProfileCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Risk Profile card validation failed: Investor name in risk profile text not present on current screen. Expected text contains: Manish Khatri
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyRiskProfileCard(PortfolioAnalysisPage.java:352)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_009_VerifyRiskProfileCard(PortfolioAnalysisTest.java:114)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Investor name in risk profile text not present on current screen. Expected text contains: Manish Khatri
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyRiskProfileCard(PortfolioAnalysisPage.java:327)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1173982143", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1173982143'><pre>java.lang.AssertionError: Risk Profile card validation failed: Investor name in risk profile text not present on current screen. Expected text contains: Manish Khatri
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyRiskProfileCard(PortfolioAnalysisPage.java:352)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_009_VerifyRiskProfileCard(PortfolioAnalysisTest.java:114)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Investor name in risk profile text not present on current screen. Expected text contains: Manish Khatri
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyRiskProfileCard(PortfolioAnalysisPage.java:327)
+	... 30 more
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_006_VerifyPortfolioProfileMoreDetailPage()'><b>PA_SUM_006_VerifyPortfolioProfileMoreDetailPage</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.AssertionError: Portfolio Profile More detail validation failed: Long-term wealth creation text not present on current screen. Expected text contains: Long-term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileMoreDetailPage(PortfolioAnalysisPage.java:283)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_006_VerifyPortfolioProfileMoreDetailPage(PortfolioAnalysisTest.java:81)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: java.lang.RuntimeException: Long-term wealth creation text not present on current screen. Expected text contains: Long-term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileMoreDetailPage(PortfolioAnalysisPage.java:273)
+	... 30 more
+... Removed 28 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace468926380", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace468926380'><pre>java.lang.AssertionError: Portfolio Profile More detail validation failed: Long-term wealth creation text not present on current screen. Expected text contains: Long-term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileMoreDetailPage(PortfolioAnalysisPage.java:283)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_006_VerifyPortfolioProfileMoreDetailPage(PortfolioAnalysisTest.java:81)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: java.lang.RuntimeException: Long-term wealth creation text not present on current screen. Expected text contains: Long-term wealth creation
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyTextPresentOnCurrentScreen(PortfolioAnalysisPage.java:1609)
+	at com.valueresearch.pages.PortfolioAnalysisPage.verifyPortfolioProfileMoreDetailPage(PortfolioAnalysisPage.java:273)
+	... 30 more
+</pre></div></td>
+<td>2</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+</table><p>
+<table width='100%' border='1' class='invocation-passed'>
+<tr><td colspan='4' align='center'><b>PASSED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_004_VerifyBenchmarkDropdownOptions()'><b>PA_SUM_004_VerifyBenchmarkDropdownOptions</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>5</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_011_VerifyAssetMixCompositionSections()'><b>PA_SUM_011_VerifyAssetMixCompositionSections</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>6</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub()'><b>PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>20</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_007_VerifyRetirementProjectionCard()'><b>PA_SUM_007_VerifyRetirementProjectionCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>7</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_008_VerifyWithdrawalIncomeCard()'><b>PA_SUM_008_VerifyWithdrawalIncomeCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>4</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_003_VerifyOverallPortfolioPerformanceCard()'><b>PA_SUM_003_VerifyOverallPortfolioPerformanceCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>4</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_010_VerifyAssetMixCard()'><b>PA_SUM_010_VerifyAssetMixCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>5</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_001_NavigateToFundsTab()'><b>PA_FUN_001_NavigateToFundsTab</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td></td>
+<td>22</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+</table><p>
+<table width='100%' border='1' class='invocation-skipped'>
+<tr><td colspan='4' align='center'><b>SKIPPED TESTS</b></td></tr>
+<tr><td><b>Test method</b></td>
+<td><b>Attribute(s)</b></td>
+<td width="30%"><b>Exception</b></td>
+<td width="10%"><b>Time (seconds)</b></td>
+<td><b>Instance</b></td>
+</tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub()'><b>PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.RuntimeException: Failed to open Portfolio Analysis: Could not proxy command to the remote server. Original error: socket hang up
+	at com.valueresearch.pages.PortfolioAnalysisPage.openPortfolioAnalysisFromHub(PortfolioAnalysisPage.java:116)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub(PortfolioAnalysisTest.java:24)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+Caused by: org.openqa.selenium.WebDriverException: Could not proxy command to the remote server. Original error: socket hang up
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [fbb2c726-47aa-47bc-8ec0-0ef010b4de8b, findElement {using=-android uiautomator, value=new UiSelector().descriptionContains(&quot;Portfolio Analysis&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: emulator-5554, disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: emulator-5554, uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: Google, appium:deviceModel: sdk_gphone64_x86_64, appium:deviceName: emulator-5554, appium:deviceScreenDensity: 420, appium:deviceScreenSize: 1080x2424, appium:deviceUDID: emulator-5554, appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 2.625, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 137, appium:takesScreenshot: true, appium:udid: emulator-5554, appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2287, left: 0, top: 137, width: 1080}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: fbb2c726-47aa-47bc-8ec0-0ef010b4de8b
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElement(ElementLocation.java:165)
+	at org.openqa.selenium.remote.ElementLocation.findElement(ElementLocation.java:59)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElement(RemoteWebDriver.java:359)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElement(RemoteWebDriver.java:353)
+	at org.openqa.selenium.support.ui.ExpectedConditions$7.apply(ExpectedConditions.java:194)
+	at org.openqa.selenium.support.ui.ExpectedConditions$7.apply(ExpectedConditions.java:190)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.PortfolioAnalysisPage.waitForVisible(PortfolioAnalysisPage.java:2170)
+	at com.valueresearch.pages.PortfolioAnalysisPage.openPortfolioAnalysisFromHub(PortfolioAnalysisPage.java:109)
+	... 30 more
+... Removed 33 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace364002482", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace364002482'><pre>java.lang.RuntimeException: Failed to open Portfolio Analysis: Could not proxy command to the remote server. Original error: socket hang up
+	at com.valueresearch.pages.PortfolioAnalysisPage.openPortfolioAnalysisFromHub(PortfolioAnalysisPage.java:116)
+	at com.valueresearch.tests.PortfolioAnalysisTest.PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub(PortfolioAnalysisTest.java:24)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.testng.internal.invokers.MethodInvocationHelper.invokeMethod(MethodInvocationHelper.java:141)
+	at org.testng.internal.invokers.TestInvoker.invokeMethod(TestInvoker.java:686)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethod(TestInvoker.java:230)
+	at org.testng.internal.invokers.MethodRunner.runInSequence(MethodRunner.java:63)
+	at org.testng.internal.invokers.TestInvoker$MethodInvocationAgent.invoke(TestInvoker.java:992)
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:203)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+Caused by: org.openqa.selenium.WebDriverException: Could not proxy command to the remote server. Original error: socket hang up
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Command: [fbb2c726-47aa-47bc-8ec0-0ef010b4de8b, findElement {using=-android uiautomator, value=new UiSelector().descriptionContains(&quot;Portfolio Analysis&quot;)}]
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: emulator-5554, disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: emulator-5554, uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: Google, appium:deviceModel: sdk_gphone64_x86_64, appium:deviceName: emulator-5554, appium:deviceScreenDensity: 420, appium:deviceScreenSize: 1080x2424, appium:deviceUDID: emulator-5554, appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 2.625, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 137, appium:takesScreenshot: true, appium:udid: emulator-5554, appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2287, left: 0, top: 137, width: 1080}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: fbb2c726-47aa-47bc-8ec0-0ef010b4de8b
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method)
+	at java.base/jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500)
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:481)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.createException(W3CHttpResponseCodec.java:200)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:133)
+	at org.openqa.selenium.remote.codec.w3c.W3CHttpResponseCodec.decode(W3CHttpResponseCodec.java:52)
+	at org.openqa.selenium.remote.HttpCommandExecutor.execute(HttpCommandExecutor.java:191)
+	at io.appium.java_client.remote.AppiumCommandExecutor.execute(AppiumCommandExecutor.java:250)
+	at org.openqa.selenium.remote.RemoteWebDriver.execute(RemoteWebDriver.java:602)
+	at org.openqa.selenium.remote.ElementLocation$ElementFinder$2.findElement(ElementLocation.java:165)
+	at org.openqa.selenium.remote.ElementLocation.findElement(ElementLocation.java:59)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElement(RemoteWebDriver.java:359)
+	at org.openqa.selenium.remote.RemoteWebDriver.findElement(RemoteWebDriver.java:353)
+	at org.openqa.selenium.support.ui.ExpectedConditions$7.apply(ExpectedConditions.java:194)
+	at org.openqa.selenium.support.ui.ExpectedConditions$7.apply(ExpectedConditions.java:190)
+	at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:205)
+	at com.valueresearch.pages.PortfolioAnalysisPage.waitForVisible(PortfolioAnalysisPage.java:2170)
+	at com.valueresearch.pages.PortfolioAnalysisPage.openPortfolioAnalysisFromHub(PortfolioAnalysisPage.java:109)
+	... 30 more
+</pre></div></td>
+<td>26</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_006_VerifyLiquiditySection()'><b>PA_FUN_006_VerifyLiquiditySection</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_006_VerifyLiquiditySection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1211937820", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1211937820'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_006_VerifyLiquiditySection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_006_VerifyLiquidityMoreDetailPage()'><b>PA_STK_006_VerifyLiquidityMoreDetailPage</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_006_VerifyLiquidityMoreDetailPage() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1777068603", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1777068603'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_006_VerifyLiquidityMoreDetailPage() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_005_VerifyPortfolioInsightsSection()'><b>PA_FUN_005_VerifyPortfolioInsightsSection</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_005_VerifyPortfolioInsightsSection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1732416371", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1732416371'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_005_VerifyPortfolioInsightsSection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_004_VerifyPortfolioInsightsSection()'><b>PA_STK_004_VerifyPortfolioInsightsSection</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_004_VerifyPortfolioInsightsSection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace2022309726", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace2022309726'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_004_VerifyPortfolioInsightsSection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_005_VerifyLiquiditySection()'><b>PA_STK_005_VerifyLiquiditySection</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_005_VerifyLiquiditySection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace736027143", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace736027143'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_005_VerifyLiquiditySection() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_003_VerifyFundPortfolioPerformanceCard()'><b>PA_FUN_003_VerifyFundPortfolioPerformanceCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_003_VerifyFundPortfolioPerformanceCard() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1672471620", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1672471620'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_003_VerifyFundPortfolioPerformanceCard() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_004_VerifyFundActionCards()'><b>PA_FUN_004_VerifyFundActionCards</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_004_VerifyFundActionCards() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace4283821", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace4283821'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_004_VerifyFundActionCards() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_003_VerifyStockPortfolioPerformanceCard()'><b>PA_STK_003_VerifyStockPortfolioPerformanceCard</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_003_VerifyStockPortfolioPerformanceCard() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1116826255", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1116826255'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_003_VerifyStockPortfolioPerformanceCard() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_007_VerifyLiquidityMoreDetailPage()'><b>PA_FUN_007_VerifyLiquidityMoreDetailPage</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_007_VerifyLiquidityMoreDetailPage() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace1577883843", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace1577883843'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_007_VerifyLiquidityMoreDetailPage() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_FUN_002_ChangeInvestorToLalitKumarKhatri() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+<tr>
+<td title='com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma()'><b>PA_STK_002_ChangeInvestorToVinitSharma</b><br>Test class: com.valueresearch.tests.PortfolioAnalysisTest</td>
+<td><div><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_001_NavigateToStocksTab() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+... Removed 19 stack frames</pre></div><a href='#' onClick='toggleBox("stack-trace700784522", this, "Click to show all stack frames", "Click to hide stack frames")'>Click to show all stack frames</a>
+<div class='stack-trace' id='stack-trace700784522'><pre>java.lang.Throwable: Method com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_002_ChangeInvestorToVinitSharma() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34 depends on not successfully finished methods 
+[com.valueresearch.tests.PortfolioAnalysisTest.PA_STK_001_NavigateToStocksTab() on instance com.valueresearch.tests.PortfolioAnalysisTest@510f3d34]
+	at org.testng.internal.invokers.TestInvoker.invokeTestMethods(TestInvoker.java:159)
+	at org.testng.internal.invokers.TestMethodWorker.invokeTestMethods(TestMethodWorker.java:154)
+	at org.testng.internal.invokers.TestMethodWorker.run(TestMethodWorker.java:134)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.testng.TestRunner.privateRun(TestRunner.java:739)
+	at org.testng.TestRunner.run(TestRunner.java:614)
+	at org.testng.SuiteRunner.runTest(SuiteRunner.java:421)
+	at org.testng.SuiteRunner.runSequentially(SuiteRunner.java:413)
+	at org.testng.SuiteRunner.privateRun(SuiteRunner.java:373)
+	at org.testng.SuiteRunner.run(SuiteRunner.java:312)
+	at org.testng.SuiteRunnerWorker.runSuite(SuiteRunnerWorker.java:52)
+	at org.testng.SuiteRunnerWorker.run(SuiteRunnerWorker.java:95)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1274)
+	at org.testng.TestNG.runSuitesSequentially(TestNG.java:1269)
+	at org.testng.TestNG.runSuitesLocally(TestNG.java:1208)
+	at org.testng.TestNG.runSuites(TestNG.java:1112)
+	at org.testng.TestNG.run(TestNG.java:1079)
+	at org.testng.remote.AbstractRemoteTestNG.run(AbstractRemoteTestNG.java:115)
+	at org.testng.remote.RemoteTestNG.initAndRun(RemoteTestNG.java:293)
+	at org.testng.remote.RemoteTestNG.main(RemoteTestNG.java:91)
+</pre></div></td>
+<td>0</td>
+<td>com.valueresearch.tests.PortfolioAnalysisTest@510f3d34</td></tr>
+</table><p>
+</body>
+</html>

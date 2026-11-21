@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+
+<html>
+  <head>
+  <meta charset='utf-8'>
+  <title>TestNG reports</title>
+
+    <link type="text/css" href="testng-reports1.css" rel="stylesheet" id="ultra" />
+    <link type="text/css" href="testng-reports.css" rel="stylesheet" id="retro" disabled="false"/>
+    <script type="text/javascript" src="jquery-3.6.0.min.js"></script>
+    <script type="text/javascript" src="testng-reports.js"></script>
+    <script type="text/javascript" src="https://www.google.com/jsapi"></script>
+    <script type='text/javascript'>
+      google.load('visualization', '1', {packages:['table']});
+      google.setOnLoadCallback(drawTable);
+      var suiteTableInitFunctions = new Array();
+      var suiteTableData = new Array();
+    </script>
+    <!--
+      <script type="text/javascript" src="jquery-ui/js/jquery-ui-1.8.16.custom.min.js"></script>
+     -->
+  </head>
+
+  <body>    <div class="top-banner-root">
+      <span class="top-banner-title-font">Test results</span>
+      <button id="button" class="button">Switch Retro Theme</button> <!-- button -->
+      <br/>
+      <span class="top-banner-font-1">1 suite, 1 failed test</span>
+    </div> <!-- top-banner-root -->
+    <div class="navigator-root">
+      <div class="navigator-suite-header">
+        <span>All suites</span>
+        <a href="#" title="Collapse/expand all the suites" class="collapse-all-link">
+          <img src="collapseall.gif" class="collapse-all-icon">
+          </img> <!-- collapse-all-icon -->
+        </a> <!-- collapse-all-link -->
+      </div> <!-- navigator-suite-header -->
+      <div class="suite">
+        <div class="rounded-window">
+          <div class="suite-header light-rounded-window-top">
+            <a href="#" panel-name="suite-Stock_Screener_Module" class="navigator-link">
+              <span class="suite-name border-failed">Stock Screener Module</span>
+            </a> <!-- navigator-link -->
+          </div> <!-- suite-header light-rounded-window-top -->
+          <div class="navigator-suite-content">
+            <div class="suite-section-title">
+              <span>Info</span>
+            </div> <!-- suite-section-title -->
+            <div class="suite-section-content">
+              <ul>
+                <li>
+                  <a href="#" panel-name="test-xml-Stock_Screener_Module" class="navigator-link ">
+                    <span>stock-screener.xml</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="testlist-Stock_Screener_Module" class="navigator-link ">
+                    <span class="test-stats">1 test</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="group-Stock_Screener_Module" class="navigator-link ">
+                    <span>0 groups</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="times-Stock_Screener_Module" class="navigator-link ">
+                    <span>Times</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="reporter-Stock_Screener_Module" class="navigator-link ">
+                    <span>Reporter output</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="ignored-methods-Stock_Screener_Module" class="navigator-link ">
+                    <span>Ignored methods</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+                <li>
+                  <a href="#" panel-name="chronological-Stock_Screener_Module" class="navigator-link ">
+                    <span>Chronological view</span>
+                  </a> <!-- navigator-link  -->
+                </li>
+              </ul>
+            </div> <!-- suite-section-content -->
+            <div class="result-section">
+              <div class="suite-section-title">
+                <span>Results</span>
+              </div> <!-- suite-section-title -->
+              <div class="suite-section-content">
+                <ul>
+                  <li>
+                    <span class="method-stats">4 methods, 1 failed,   3 passed</span>
+                  </li>
+                  <li>
+                    <span class="method-list-title failed">Failed methods</span>
+                    <span class="show-or-hide-methods failed">
+                      <a href="#" panel-name="suite-Stock_Screener_Module" class="hide-methods failed suite-Stock_Screener_Module"> (hide)</a> <!-- hide-methods failed suite-Stock_Screener_Module -->
+                      <a href="#" panel-name="suite-Stock_Screener_Module" class="show-methods failed suite-Stock_Screener_Module"> (show)</a> <!-- show-methods failed suite-Stock_Screener_Module -->
+                    </span>
+                    <div class="method-list-content failed suite-Stock_Screener_Module">
+                      <span>
+                        <img src="failed.png" width="3%"/>
+                        <a href="#" panel-name="suite-Stock_Screener_Module" title="com.valueresearch.tests.StockScreenerTest" class="method navigator-link" hash-for-method="SS_004_VerifyAttractiveBluechipsTabsAndFilters">SS_004_VerifyAttractiveBluechipsTabsAndFilters</a> <!-- method navigator-link -->
+                      </span>
+                      <br/>
+                    </div> <!-- method-list-content failed suite-Stock_Screener_Module -->
+                  </li>
+                  <li>
+                    <span class="method-list-title passed">Passed methods</span>
+                    <span class="show-or-hide-methods passed">
+                      <a href="#" panel-name="suite-Stock_Screener_Module" class="hide-methods passed suite-Stock_Screener_Module"> (hide)</a> <!-- hide-methods passed suite-Stock_Screener_Module -->
+                      <a href="#" panel-name="suite-Stock_Screener_Module" class="show-methods passed suite-Stock_Screener_Module"> (show)</a> <!-- show-methods passed suite-Stock_Screener_Module -->
+                    </span>
+                    <div class="method-list-content passed suite-Stock_Screener_Module">
+                      <span>
+                        <img src="passed.png" width="3%"/>
+                        <a href="#" panel-name="suite-Stock_Screener_Module" title="com.valueresearch.tests.StockScreenerTest" class="method navigator-link" hash-for-method="SS_001_OpenStockScreenerAndVerifyHeading">SS_001_OpenStockScreenerAndVerifyHeading</a> <!-- method navigator-link -->
+                      </span>
+                      <br/>
+                      <span>
+                        <img src="passed.png" width="3%"/>
+                        <a href="#" panel-name="suite-Stock_Screener_Module" title="com.valueresearch.tests.StockScreenerTest" class="method navigator-link" hash-for-method="SS_002_VerifyPredefinedSavedTabsAndCreateScreen">SS_002_VerifyPredefinedSavedTabsAndCreateScreen</a> <!-- method navigator-link -->
+                      </span>
+                      <br/>
+                      <span>
+                        <img src="passed.png" width="3%"/>
+                        <a href="#" panel-name="suite-Stock_Screener_Module" title="com.valueresearch.tests.StockScreenerTest" class="method navigator-link" hash-for-method="SS_003_VerifyAllPredefinedScreenHeadings">SS_003_VerifyAllPredefinedScreenHeadings</a> <!-- method navigator-link -->
+                      </span>
+                      <br/>
+                    </div> <!-- method-list-content passed suite-Stock_Screener_Module -->
+                  </li>
+                </ul>
+              </div> <!-- suite-section-content -->
+            </div> <!-- result-section -->
+          </div> <!-- navigator-suite-content -->
+        </div> <!-- rounded-window -->
+      </div> <!-- suite -->
+    </div> <!-- navigator-root -->
+    <div class="wrapper">
+      <div class="main-panel-root">
+        <div panel-name="suite-Stock_Screener_Module" class="panel Stock_Screener_Module">
+          <div class="suite-Stock_Screener_Module-class-failed">
+            <div class="main-panel-header rounded-window-top">
+              <img src="failed.png"/>
+              <span class="class-name">com.valueresearch.tests.StockScreenerTest</span>
+            </div> <!-- main-panel-header rounded-window-top -->
+            <div class="main-panel-content rounded-window-bottom">
+              <div class="method">
+                <div class="method-content">
+                  <a name="SS_004_VerifyAttractiveBluechipsTabsAndFilters">
+                  </a> <!-- SS_004_VerifyAttractiveBluechipsTabsAndFilters -->
+                  <span class="method-name">SS_004_VerifyAttractiveBluechipsTabsAndFilters</span>
+                  <div class="stack-trace">java.lang.AssertionError: Tab not visible: Stock Rating
+	at com.valueresearch.pages.StockScreenerPage.verifyTabVisible(StockScreenerPage.java:347)
+	at com.valueresearch.pages.StockScreenerPage.verifyAttractiveBluechipsTabsAndFilters(StockScreenerPage.java:331)
+	at com.valueresearch.tests.StockScreenerTest.SS_004_VerifyAttractiveBluechipsTabsAndFilters(StockScreenerTest.java:144)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	Suppressed: org.openqa.selenium.TimeoutException: Expected condition failed: Expected the Hub screen (tried for 35 second(s) with 300 milliseconds interval)
+Build info: version: &apos;4.13.0&apos;, revision: &apos;ba948ece5b*&apos;
+System info: os.name: &apos;Linux&apos;, os.arch: &apos;amd64&apos;, os.version: &apos;6.8.0-138-generic&apos;, java.version: &apos;17.0.20.1&apos;
+Driver info: io.appium.java_client.android.AndroidDriver
+Capabilities {appium:adbExecTimeout: 60000, appium:appActivity: com.valueresearch.advisor.M..., appium:appPackage: com.valueresearch.advisor.qa, appium:appWaitActivity: *, appium:autoGrantPermissions: true, appium:automationName: UiAutomator2, appium:databaseEnabled: false, appium:desired: {adbExecTimeout: 60000, appActivity: com.valueresearch.advisor.M..., appPackage: com.valueresearch.advisor.qa, appWaitActivity: *, autoGrantPermissions: true, automationName: UiAutomator2, deviceName: adb-DI55OB858T45UWYX-DLg25I..., disableWindowAnimation: true, forceAppLaunch: true, ignoreHiddenApiPolicyError: true, newCommandTimeout: 600, noReset: true, platformName: ANDROID, skipLogcatCapture: true, udid: adb-DI55OB858T45UWYX-DLg25I..., uiautomator2ServerInstallTimeout: 60000, uiautomator2ServerLaunchTimeout: 60000}, appium:deviceApiLevel: 36, appium:deviceManufacturer: realme, appium:deviceModel: RMX5085, appium:deviceName: adb-DI55OB858T45UWYX-DLg25I..., appium:deviceScreenDensity: 560, appium:deviceScreenSize: 1280x2800, appium:deviceUDID: adb-DI55OB858T45UWYX-DLg25I..., appium:disableWindowAnimation: true, appium:forceAppLaunch: true, appium:ignoreHiddenApiPolicyError: true, appium:javascriptEnabled: true, appium:locationContextEnabled: false, appium:networkConnectionEnabled: true, appium:newCommandTimeout: 600, appium:noReset: true, appium:pixelRatio: 3.5, appium:platformVersion: 16, appium:skipLogcatCapture: true, appium:statBarHeight: 140, appium:takesScreenshot: true, appium:udid: adb-DI55OB858T45UWYX-DLg25I..., appium:uiautomator2ServerInstallTimeout: 60000, appium:uiautomator2ServerLaunchTimeout: 60000, appium:viewportRect: {height: 2660, left: 0, top: 140, width: 1280}, appium:warnings: {}, appium:webStorageEnabled: false, platformName: ANDROID}
+Session ID: 80c7ffc5-8322-4a96-b6cf-a7639559c0a0
+		at org.openqa.selenium.support.ui.WebDriverWait.timeoutException(WebDriverWait.java:84)
+		at org.openqa.selenium.support.ui.FluentWait.until(FluentWait.java:230)
+		at com.valueresearch.utils.AdvisorAccountSession.waitUntil(AdvisorAccountSession.java:430)
+		at com.valueresearch.utils.AdvisorAccountSession.assertHubVisible(AdvisorAccountSession.java:181)
+		at com.valueresearch.tests.StockScreenerTest.cleanupStockScreenerCase(StockScreenerTest.java:159)
+		... 22 more
+... Removed 38 stack frames
+</div> <!-- stack-trace -->
+                  <em>
+(Verify Attractive Bluechips tabs and Filters button)                  </em>
+                </div> <!-- method-content -->
+              </div> <!-- method -->
+            </div> <!-- main-panel-content rounded-window-bottom -->
+          </div> <!-- suite-Stock_Screener_Module-class-failed -->
+          <div class="suite-Stock_Screener_Module-class-passed">
+            <div class="main-panel-header rounded-window-top">
+              <img src="passed.png"/>
+              <span class="class-name">com.valueresearch.tests.StockScreenerTest</span>
+            </div> <!-- main-panel-header rounded-window-top -->
+            <div class="main-panel-content rounded-window-bottom">
+              <div class="method">
+                <div class="method-content">
+                  <a name="SS_001_OpenStockScreenerAndVerifyHeading">
+                  </a> <!-- SS_001_OpenStockScreenerAndVerifyHeading -->
+                  <span class="method-name">SS_001_OpenStockScreenerAndVerifyHeading</span>
+                  <em>
+(Open Stock Screener from Hub and verify heading)                  </em>
+                </div> <!-- method-content -->
+              </div> <!-- method -->
+              <div class="method">
+                <div class="method-content">
+                  <a name="SS_002_VerifyPredefinedSavedTabsAndCreateScreen">
+                  </a> <!-- SS_002_VerifyPredefinedSavedTabsAndCreateScreen -->
+                  <span class="method-name">SS_002_VerifyPredefinedSavedTabsAndCreateScreen</span>
+                  <em>
+(Verify Predefined and Saved tabs, open Attractive Bluechips screen and verify)                  </em>
+                </div> <!-- method-content -->
+              </div> <!-- method -->
+              <div class="method">
+                <div class="method-content">
+                  <a name="SS_003_VerifyAllPredefinedScreenHeadings">
+                  </a> <!-- SS_003_VerifyAllPredefinedScreenHeadings -->
+                  <span class="method-name">SS_003_VerifyAllPredefinedScreenHeadings</span>
+                  <em>
+(Verify all predefined screen headings by scrolling)                  </em>
+                </div> <!-- method-content -->
+              </div> <!-- method -->
+            </div> <!-- main-panel-content rounded-window-bottom -->
+          </div> <!-- suite-Stock_Screener_Module-class-passed -->
+        </div> <!-- panel Stock_Screener_Module -->
+        <div panel-name="test-xml-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">/home/manishkhatri/qa-projects/AdvisorAndroidApp/manish-qa-advisor-app-automation/stock-screener.xml</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+            <pre>
+&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!DOCTYPE suite SYSTEM &quot;https://testng.org/testng-1.0.dtd&quot;&gt;
+&lt;suite configfailurepolicy=&quot;continue&quot; name=&quot;Stock Screener Module&quot; guice-stage=&quot;DEVELOPMENT&quot;&gt;
+  &lt;parameter name=&quot;loginMethod&quot; value=&quot;PASSWORD&quot;/&gt;
+  &lt;listeners&gt;
+    &lt;listener class-name=&quot;com.valueresearch.listeners.ExtentTestListener&quot;/&gt;
+  &lt;/listeners&gt;
+  &lt;test thread-count=&quot;5&quot; name=&quot;Stock Screener - TC_001 to TC_004&quot;&gt;
+    &lt;classes&gt;
+      &lt;class name=&quot;com.valueresearch.tests.StockScreenerTest&quot;&gt;
+        &lt;methods&gt;
+          &lt;include name=&quot;SS_001_OpenStockScreenerAndVerifyHeading&quot;/&gt;
+          &lt;include name=&quot;SS_002_VerifyPredefinedSavedTabsAndCreateScreen&quot;/&gt;
+          &lt;include name=&quot;SS_003_VerifyAllPredefinedScreenHeadings&quot;/&gt;
+          &lt;include name=&quot;SS_004_VerifyAttractiveBluechipsTabsAndFilters&quot;/&gt;
+        &lt;/methods&gt;
+      &lt;/class&gt; &lt;!-- com.valueresearch.tests.StockScreenerTest --&gt;
+    &lt;/classes&gt;
+  &lt;/test&gt; &lt;!-- Stock Screener - TC_001 to TC_004 --&gt;
+&lt;/suite&gt; &lt;!-- Stock Screener Module --&gt;
+            </pre>
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="testlist-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">Tests for Stock Screener Module</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+            <ul>
+              <li>
+                <span class="test-name">Stock Screener - TC_001 to TC_004 (1 class)</span>
+              </li>
+            </ul>
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="group-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">Groups for Stock Screener Module</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="times-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">Times for Stock Screener Module</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+            <div class="times-div">
+              <script type="text/javascript">
+suiteTableInitFunctions.push('tableData_Stock_Screener_Module');
+function tableData_Stock_Screener_Module() {
+var data = new google.visualization.DataTable();
+data.addColumn('number', 'Number');
+data.addColumn('string', 'Method');
+data.addColumn('string', 'Class');
+data.addColumn('number', 'Time (ms)');
+data.addRows(4);
+data.setCell(0, 0, 0)
+data.setCell(0, 1, 'SS_003_VerifyAllPredefinedScreenHeadings')
+data.setCell(0, 2, 'com.valueresearch.tests.StockScreenerTest')
+data.setCell(0, 3, 52696);
+data.setCell(1, 0, 1)
+data.setCell(1, 1, 'SS_002_VerifyPredefinedSavedTabsAndCreateScreen')
+data.setCell(1, 2, 'com.valueresearch.tests.StockScreenerTest')
+data.setCell(1, 3, 44151);
+data.setCell(2, 0, 2)
+data.setCell(2, 1, 'SS_001_OpenStockScreenerAndVerifyHeading')
+data.setCell(2, 2, 'com.valueresearch.tests.StockScreenerTest')
+data.setCell(2, 3, 42341);
+data.setCell(3, 0, 3)
+data.setCell(3, 1, 'SS_004_VerifyAttractiveBluechipsTabsAndFilters')
+data.setCell(3, 2, 'com.valueresearch.tests.StockScreenerTest')
+data.setCell(3, 3, 31969);
+window.suiteTableData['Stock_Screener_Module']= { tableData: data, tableDiv: 'times-div-Stock_Screener_Module'}
+return data;
+}
+              </script>
+              <span class="suite-total-time">Total running time: 2 minutes</span>
+              <div id="times-div-Stock_Screener_Module">
+              </div> <!-- times-div-Stock_Screener_Module -->
+            </div> <!-- times-div -->
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="reporter-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">Reporter output for Stock Screener Module</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="ignored-methods-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">0 ignored methods</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+        <div panel-name="chronological-Stock_Screener_Module" class="panel">
+          <div class="main-panel-header rounded-window-top">
+            <span class="header-content">Methods in chronological order</span>
+          </div> <!-- main-panel-header rounded-window-top -->
+          <div class="main-panel-content rounded-window-bottom">
+            <div class="chronological-class">
+              <div class="chronological-class-name">com.valueresearch.tests.StockScreenerTest</div> <!-- chronological-class-name -->
+              <div class="configuration-class before">
+                <span class="method-name">setUp</span>
+                <span class="method-start">0 ms</span>
+              </div> <!-- configuration-class before -->
+              <div class="configuration-class before">
+                <span class="method-name">resetAccountSession</span>
+                <span class="method-start">7594 ms</span>
+              </div> <!-- configuration-class before -->
+              <div class="configuration-method before">
+                <span class="method-name">ensureHealthyDriverBeforeEveryTest</span>
+                <span class="method-start">7606 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="configuration-method before">
+                <span class="method-name">createStockScreenerPage(public void com.valueresearch.tests.StockScreenerTest.SS_001_OpenStockScreenerAndVerifyHeading(), PA...)</span>
+                <span class="method-start">7714 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="test-method">
+                <span class="method-name">SS_001_OpenStockScreenerAndVerifyHeading</span>
+                <span class="method-start">31513 ms</span>
+              </div> <!-- test-method -->
+              <div class="configuration-method after">
+                <span class="method-name">cleanupStockScreenerCase([TestResult name=SS_001_OpenStockScreenerAndVerifyHeading status=SUCCESS method=StockScreenerTest.SS...)</span>
+                <span class="method-start">73858 ms</span>
+              </div> <!-- configuration-method after -->
+              <div class="configuration-method before">
+                <span class="method-name">ensureHealthyDriverBeforeEveryTest</span>
+                <span class="method-start">75869 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="configuration-method before">
+                <span class="method-name">createStockScreenerPage(public void com.valueresearch.tests.StockScreenerTest.SS_002_VerifyPredefinedSavedTabsAndCreateScree...)</span>
+                <span class="method-start">75949 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="test-method">
+                <span class="method-name">SS_002_VerifyPredefinedSavedTabsAndCreateScreen</span>
+                <span class="method-start">79330 ms</span>
+              </div> <!-- test-method -->
+              <div class="configuration-method after">
+                <span class="method-name">cleanupStockScreenerCase([TestResult name=SS_002_VerifyPredefinedSavedTabsAndCreateScreen status=SUCCESS method=StockScreener...)</span>
+                <span class="method-start">123483 ms</span>
+              </div> <!-- configuration-method after -->
+              <div class="configuration-method before">
+                <span class="method-name">ensureHealthyDriverBeforeEveryTest</span>
+                <span class="method-start">125226 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="configuration-method before">
+                <span class="method-name">createStockScreenerPage(public void com.valueresearch.tests.StockScreenerTest.SS_003_VerifyAllPredefinedScreenHeadings(), PA...)</span>
+                <span class="method-start">125288 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="test-method">
+                <span class="method-name">SS_003_VerifyAllPredefinedScreenHeadings</span>
+                <span class="method-start">128652 ms</span>
+              </div> <!-- test-method -->
+              <div class="configuration-method after">
+                <span class="method-name">cleanupStockScreenerCase([TestResult name=SS_003_VerifyAllPredefinedScreenHeadings status=SUCCESS method=StockScreenerTest.SS...)</span>
+                <span class="method-start">181351 ms</span>
+              </div> <!-- configuration-method after -->
+              <div class="configuration-method before">
+                <span class="method-name">ensureHealthyDriverBeforeEveryTest</span>
+                <span class="method-start">183240 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="configuration-method before">
+                <span class="method-name">createStockScreenerPage(public void com.valueresearch.tests.StockScreenerTest.SS_004_VerifyAttractiveBluechipsTabsAndFilters...)</span>
+                <span class="method-start">183295 ms</span>
+              </div> <!-- configuration-method before -->
+              <div class="test-method">
+                <img src="failed.png">
+                </img>
+                <span class="method-name">SS_004_VerifyAttractiveBluechipsTabsAndFilters</span>
+                <span class="method-start">186621 ms</span>
+              </div> <!-- test-method -->
+              <div class="configuration-method after">
+                <span class="method-name">cleanupStockScreenerCase([TestResult name=SS_004_VerifyAttractiveBluechipsTabsAndFilters status=FAILURE method=StockScreenerT...)</span>
+                <span class="method-start">219574 ms</span>
+              </div> <!-- configuration-method after -->
+              <div class="configuration-class after">
+                <span class="method-name">tearDown</span>
+                <span class="method-start">291305 ms</span>
+              </div> <!-- configuration-class after -->
+          </div> <!-- main-panel-content rounded-window-bottom -->
+        </div> <!-- panel -->
+      </div> <!-- main-panel-root -->
+    </div> <!-- wrapper -->
+  </body>
+<script type="text/javascript" src="testng-reports2.js"></script>
+</html>

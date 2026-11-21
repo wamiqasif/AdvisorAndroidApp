@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite configfailurepolicy="continue" name="Failed suite [Stock Screener Module]" guice-stage="DEVELOPMENT">
+  <parameter name="loginMethod" value="PASSWORD"/>
+  <listeners>
+    <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+  </listeners>
+  <test thread-count="5" name="Stock Screener - TC_001 to TC_004(failed)">
+    <classes>
+      <class name="com.valueresearch.tests.StockScreenerTest">
+        <methods>
+          <include name="SS_004_VerifyAttractiveBluechipsTabsAndFilters"/>
+          <include name="resetAccountSession"/>
+          <include name="cleanupStockScreenerCase"/>
+          <include name="createStockScreenerPage"/>
+          <include name="ensureHealthyDriverBeforeEveryTest"/>
+          <include name="setUp"/>
+          <include name="tearDown"/>
+        </methods>
+      </class> <!-- com.valueresearch.tests.StockScreenerTest -->
+    </classes>
+  </test> <!-- Stock Screener - TC_001 to TC_004(failed) -->
+</suite> <!-- Failed suite [Stock Screener Module] -->

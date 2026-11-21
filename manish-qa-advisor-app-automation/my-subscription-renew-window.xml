@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="My Subscription - Renew window (autopay OFF, expiry within 30 days)" verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <!-- Part of my-subscription-all.xml; keep both in sync when a test is added. One <test> per account (logged in once). -->
+    <!-- My Subscription - Active, autopay OFF, expiry within 30 days (MS_051 to MS_054, 4 cases) -->
+    <test name="My Subscription - Active, autopay OFF, expiry within 30 days" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.MySubscriptionTest">
+                <methods>
+                    <include name="MS_051_RenewWindow_PlacementRule"/>
+                    <include name="MS_052_RenewWindow_ExpiringOnAndRenewButton"/>
+                    <include name="MS_053_RenewWindow_RenewOpensRenewalPage"/>
+                    <include name="MS_054_RenewWindow_InvoiceList"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>
