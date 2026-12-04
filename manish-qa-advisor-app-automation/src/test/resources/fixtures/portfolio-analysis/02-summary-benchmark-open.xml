@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 02-summary-benchmark-open.xml. Captured 2026-11-26 from Appium Inspector.
+     Benchmark dropdown OPEN: bottom sheet of Buttons (bare names, clickable), 7 options in this order: BSE Sensex TRI / BSE 500 TRI / BSE 100 TRI / BSE Midcap 150 TRI / BSE Small Cap 250 TRI / Fixed Deposit / Inflation.
+     The selected option shows a check mark on screen; the check state is NOT exposed in the tree, so verify selection via the closed dropdown
+     desc "<option>, Select" after choosing. Example bounds: "BSE 500 TRI" [0,1512][1280,1687].
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="pa-summary-benchmark-open" complete="false">
+  <android.widget.Button content-desc="BSE Sensex TRI" clickable="true"/>
+  <android.widget.Button content-desc="BSE 500 TRI" clickable="true" bounds="[0,1512][1280,1687]"/>
+  <android.widget.Button content-desc="BSE 100 TRI" clickable="true"/>
+  <android.widget.Button content-desc="BSE Midcap 150 TRI" clickable="true"/>
+  <android.widget.Button content-desc="BSE Small Cap 250 TRI" clickable="true"/>
+  <android.widget.Button content-desc="Fixed Deposit" clickable="true"/>
+  <android.widget.Button content-desc="Inflation" clickable="true"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

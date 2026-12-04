@@ -3,14 +3,20 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.AnalystChoicePage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import org.testng.annotations.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.Locale;
 
 /**
  * Analyst's Choice dynamic fund-capture regression.
@@ -19,15 +25,64 @@ import java.util.function.Function;
  * isolated and ExtentReports shows one result per card.
  *
  * Scope per test:
- * - confirm login/session
+ * - start from Hub with the verified account (prepared in @BeforeMethod)
  * - open Analyst's Choice from Hub
  * - open one recommendation card
  * - capture live fund names dynamically
  * - return to the Analyst's Choice listing exactly once
  *
  * No hardcoded fund names and no rating/category/return/horizontal-table checks.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
  */
 public class AnalystChoiceTest extends BaseTest {
+
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. Every card case starts from Hub.
+     */
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareAnalystChoiceAccount(@Optional("PASSWORD") String loginMethod) {
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
 
     @Test(
             priority = 1,
@@ -149,24 +204,6 @@ public class AnalystChoiceTest extends BaseTest {
         ReportLogger.step("Starting " + caseId + " - " + cardName + " dynamic fund capture");
 
         AnalystChoicePage page = new AnalystChoicePage(driver);
-
-        /*
-         * Do not run AuthHelper again when the previous card test has already
-         * returned to Analyst's Choice. AuthHelper waits for normal bottom tabs,
-         * which are not exposed on this module screen and can otherwise consume
-         * the full long-wait timeout before every card.
-         *
-         * Each test remains independently runnable: when the suite starts from
-         * PIN/Funds/Hub, the normal login check is still performed.
-         */
-        if (page.isAnalystChoiceModuleActive()) {
-            ReportLogger.pass(
-                    "Existing Analyst's Choice state detected; repeated login/session check skipped"
-            );
-        } else {
-            new AuthHelper(driver).ensureLoggedIn();
-            ReportLogger.pass("Advisor login/session confirmed");
-        }
 
         List<String> funds = captureAction.apply(page);
 

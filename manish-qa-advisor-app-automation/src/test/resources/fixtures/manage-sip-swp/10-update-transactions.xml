@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 10-update-transactions.xml. Captured 2026-11-26 from Appium Inspector.
+     Transaction History -> All Transactions -> "Update Transactions" opens this page (CAS import from MF Central).
+     Positive anchors: "Import your funds" + "Directly import CAS from MF Central" + Button "Update Mutual Fund Holdings".
+     NOTE: the first asset tab here is "Funds / SIFs, tab 1 of 7" (on Transaction History it is "Funds, tab 1 of 7"): match with descriptionStartsWith("Funds").
+     DANGER: "Update Mutual Fund Holdings" starts a real CAS import (uses import quota / sends OTP). NEVER tap it; also never type in the Mobile/Email field.
+     Observed: "Imports Available: -744" (negative count, likely an app bug); investor selector shows a different investor (Sahil Verma) than
+     Transaction History (Manish Khatri). Mobile number masked in this fixture.
+     FLATTENED: original nesting not preserved. -->
+<hierarchy screen="update-transactions" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.HorizontalScrollView/>
+  <android.view.View content-desc="Funds / SIFs, tab 1 of 7"/>
+  <android.view.View content-desc="Stocks &amp; ETFs, tab 2 of 7"/>
+  <android.view.View content-desc="NPS, tab 3 of 7"/>
+  <android.view.View content-desc="Bonds &amp; FDs, tab 4 of 7"/>
+  <android.view.View content-desc="Update Transactions"/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Import your funds"/>
+  <android.view.View content-desc="Recommended"/>
+  <android.view.View content-desc="Directly import CAS from MF Central"/>
+  <android.widget.Button content-desc="Sahil Verma, Select Investor, Shows investor selection list"/>
+  <android.view.View content-desc="Enter Details"/>
+  <android.view.View content-desc="Mobile"/>
+  <android.view.View content-desc="Email"/>
+  <android.view.View content-desc="+91"/>
+  <android.widget.EditText text="&lt;MASKED_MOBILE&gt;"/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.view.View content-desc="Imports Available: "/>
+  <android.view.View content-desc="-744"/>
+  <android.widget.Button content-desc="Update Mutual Fund Holdings"/>
+  <android.view.View content-desc="Note: By using the Auto Import feature, you are authorising Independent Advisor to fetch and store your mutual fund transaction history. You can delete it any time at your discretion."/>
+  <android.widget.ImageView content-desc="View other methods"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 02-select-investor.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     Portfolio Planner -> "Select Investor". Investors are Views with the bare name as desc (clickable), e.g. "Manish Khatri" (live account data).
+     Footer depends on the selected investor: KYC pending (e.g. Lalit) shows "KYC: Pending" + "Complete KYC now" (NO Next);
+     a KYC-complete investor (Manish Khatri) shows "Risk Profile: <profile>" + "Update" + "(As per your last risk assessment dated ...)" + "Next".
+     DANGER: never tap "Complete KYC now" or the risk-profile "Update". Tap "Next" only after the investor is selected.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="portfolio-planner-select-investor" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Select Investor"/>
+  <android.view.View content-desc="Choose one account to get started"/>
+  <android.view.View content-desc="Lalit Kumar Khatri" clickable="true" bounds="[74,718][1207,889]"/>
+  <android.view.View content-desc="Manish Khatri" clickable="true"/>
+  <android.view.View content-desc="Ritesh" clickable="true"/>
+  <android.view.View content-desc="Sahil Verma" clickable="true"/>
+  <android.view.View content-desc="Seema Khatri" clickable="true"/>
+  <android.view.View content-desc="Wamiq Azeem Asif" clickable="true"/>
+  <android.view.View content-desc="This step is mandatory before receiving investment recommendations. Please complete it now."/>
+  <android.view.View content-desc="Complete KYC now"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Update"/>
+  <android.view.View content-desc="(As per your last risk assessment dated 05-Oct-2026) Portfolio suggestions will be based on this risk profile."/>
+  <android.view.View content-desc="Next"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

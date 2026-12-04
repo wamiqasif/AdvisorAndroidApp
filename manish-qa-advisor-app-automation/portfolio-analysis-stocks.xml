@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Portfolio Analysis - Stocks Suite"
+       verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+
+    <test name="Portfolio Analysis Stocks Tests (PA_STK_001 to PA_STK_006)" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.PortfolioAnalysisTest">
+                <methods>
+                    <include name="PA_STK_001_NavigateToStocksTab"/>
+                    <include name="PA_STK_002_ChangeInvestorToVinitSharma"/>
+                    <include name="PA_STK_003_VerifyStockPortfolioPerformanceCard"/>
+                    <include name="PA_STK_004_VerifyPortfolioInsightsSection"/>
+                    <include name="PA_STK_005_VerifyLiquiditySection"/>
+                    <include name="PA_STK_006_VerifyLiquidityMoreDetailPage"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

@@ -255,5 +255,49 @@
       "Web closing banner 'Still guessing which stocks to buy? / End the Guessing' is not in the app.",
       "Hero: web is dynamic with 'Learn more ›' and feature chips; app hero is static."
     ]
-  }
+  },
+  "legalPages": [
+    {
+      "link": "Refund policy",
+      "heading": "Cancellation and Refund Policy",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "Privacy policy",
+      "heading": "Privacy Policy",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "Terms of Service",
+      "heading": "Terms of Service",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "About Us",
+      "heading": "The Company",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "Investor Charter",
+      "heading": "Investor Charter",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "Investor Complaints",
+      "heading": "Summary of Investor's Complaints Received",
+      "native": false,
+      "keyTexts": []
+    },
+    {
+      "link": "Contact Us",
+      "heading": "Contact us",
+      "native": true,
+      "keyTexts": []
+    }
+  ]
 }

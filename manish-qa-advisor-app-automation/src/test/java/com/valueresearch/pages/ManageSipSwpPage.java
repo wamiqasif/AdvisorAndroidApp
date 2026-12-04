@@ -1,7 +1,16 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.pages.components.AdvisorSheetFlow;
+import com.valueresearch.pages.components.DescSnapshot;
+import com.valueresearch.pages.components.PageScroller;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
+import com.valueresearch.utils.AppPackageResolver;
+import com.valueresearch.utils.ConfigReader;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ExtentTestManager;
+import com.valueresearch.utils.TextNormalizer;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
@@ -14,11 +23,19 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.function.BooleanSupplier;
 
 public class ManageSipSwpPage {
 
@@ -33,9 +50,27 @@ public class ManageSipSwpPage {
 
 
     private static final String PAGE_TITLE = "Your SIPs/SWPs";
+    /**
+     * The title as a prefix, but not the link ImageView "Your SIPs/SWPs/STPs" that Transaction History shows on its
+     * Your Orders tab (fixture 06): a plain startsWith matched that link and made the module root look open.
+     */
+    private static final By MODULE_TITLE_PREFIX = AppiumBy.androidUIAutomator(
+            TextNormalizer.descriptionMatchesSelector("(?s)^Your SIPs/SWPs(?!/STPs).*"));
+    private static final String HUB_TILE = "Manage your SIPs and SWPs";
     private static final String SIP_TAB = "SIP";
     private static final String SWP_TAB = "SWP";
-    private static final String DEFAULT_INVESTOR = "Manish Khatri";
+    private static final String INVESTOR_SELECTOR_SUFFIX = ", Shows investor selection list";
+
+    /**
+     * Real transaction, support and import actions: the tap helpers refuse to touch them (descs compared ignoring case).
+     * "Update Mutual Fund Holdings" starts a real CAS import (uses import quota, sends an OTP). This page object has no
+     * typing path at all (no sendKeys), so the Mobile/Email field of the Update Transactions page can never be filled.
+     */
+    private static final List<String> NEVER_TAP = List.of(
+            "Cancel SIP", "Invest more", "Create Now", "Need help?", "Edit", "Update Mutual Fund Holdings");
+
+    /** Investor chosen by selectInvestor(); null until a SIP-data case selects it. */
+    private String sipTestInvestor;
 
     public ManageSipSwpPage(AndroidDriver driver) {
         this.driver = driver;
@@ -55,6 +90,10 @@ public class ManageSipSwpPage {
             }
 
             recoverToAdvisorHomeIfNeeded();
+            if (isManageSipSwpListingPageVisible()) {
+                ReportLogger.pass("Manage SIP/SWP listing page reached while recovering to Hub");
+                return;
+            }
             openHubTab();
             tapManageSipSwpTileFromHub();
             waitForManageSipSwpListingPage();
@@ -106,205 +145,31 @@ public class ManageSipSwpPage {
     }
 
 
+    /**
+     * Finds the Hub tile accessibilityId("Manage your SIPs and SWPs") with the shared bounded scroll-and-find (at most 6
+     * swipes inside the Hub ScrollView, no sleep) and taps it.
+     */
     private void tapManageSipSwpTileFromHub() {
-        ReportLogger.step("Finding and opening Manage SIP/SWP tile from Hub (MSS_FAST_V1)");
+        ReportLogger.step("Finding and opening the Manage SIP/SWP tile from Hub");
 
-        for (int attempt = 1; attempt <= 8; attempt++) {
-            ReportLogger.step("Searching Manage SIP/SWP tile on Hub | fastAttempt=" + attempt);
+        AdvisorSheetFlow tileFlow = new AdvisorSheetFlow(driver, HUB_TILE);
 
-            if (tapManageSipSwpTileByFreshLocator()) {
-                sleep(850);
-
-                if (isManageSipSwpListingPageVisible()) {
-                    ReportLogger.pass("Manage SIP/SWP tile opened using fresh locator");
-                    return;
-                }
-            }
-
-            if (attempt <= 4 && tapManageSipSwpTileByBoundedScan()) {
-                sleep(850);
-
-                if (isManageSipSwpListingPageVisible()) {
-                    ReportLogger.pass("Manage SIP/SWP tile opened using bounded scan");
-                    return;
-                }
-            }
-
-            pageSwipeUpW3C();
-            sleep(350);
+        if (!tileFlow.scrollToTile()) {
+            throw new AssertionError("Manage SIP/SWP tile accessibilityId(\"" + HUB_TILE + "\") not found after "
+                    + tileFlow.swipesUsed() + " swipes of the Hub ScrollView"
+                    + " | visibleValues=" + collectVisibleStrings());
         }
 
-        throw new AssertionError("Manage SIP/SWP tile not found in Hub"
-                + " | visibleValues=" + collectVisibleStrings());
-    }
-
-    private boolean tapManageSipSwpTileByFreshLocator() {
-        By[] preferredLocators = new By[]{
-                byDesc("Manage your SIPs and SWPs"),
-                byDescContains("Manage your SIPs"),
-                byDescContains("Manage your SIPs and SWPs"),
-                byDesc("Manage SIP/SWP"),
-                byDesc("Manage SIP/SWPs"),
-                byDescContains("Manage SIP/SWP"),
-                byDescContains("Manage SIP"),
-                byDescContains("SIP/SWP"),
-                byDescContains("SIPs/SWPs")
-        };
-
-        for (By locator : preferredLocators) {
-            try {
-                List<WebElement> elements = driver.findElements(locator);
-
-                for (WebElement element : elements) {
-                    try {
-                        if (element == null || !element.isDisplayed()) {
-                            continue;
-                        }
-
-                        String readable = normalizeSpaces(getElementReadableText(element));
-
-                        if (!isManageSipSwpHubTileText(readable)) {
-                            continue;
-                        }
-
-                        Rectangle rect = element.getRect();
-
-                        if (!isUsableHubTileRect(rect)) {
-                            continue;
-                        }
-
-                        int x = rect.getX() + rect.getWidth() / 2;
-                        int y = rect.getY() + rect.getHeight() / 2;
-
-                        ReportLogger.step("Tapping Manage SIP/SWP Hub tile using fresh locator"
-                                + " | readable=" + readable
-                                + " | x=" + x
-                                + " | y=" + y);
-
-                        tapByCoordinates(x, y);
-                        return true;
-
-                    } catch (Exception staleOrInvalidElement) {
-                        ReportLogger.debug("Skipping stale Manage SIP/SWP tile element: "
-                                + cleanError(staleOrInvalidElement.getMessage()));
-                    }
-                }
-
-            } catch (Exception locatorError) {
-                ReportLogger.debug("Manage SIP/SWP tile locator failed safely: "
-                        + locator
-                        + " | "
-                        + cleanError(locatorError.getMessage()));
-            }
-        }
-
-        return false;
-    }
-
-    private boolean tapManageSipSwpTileByBoundedScan() {
-        try {
-            Dimension size = driver.manage().window().getSize();
-            List<WebElement> elements = driver.findElements(By.xpath("//*"));
-
-            for (WebElement element : elements) {
-                try {
-                    if (element == null || !element.isDisplayed()) {
-                        continue;
-                    }
-
-                    String readable = normalizeSpaces(getElementReadableText(element));
-
-                    if (!isManageSipSwpHubTileText(readable)) {
-                        continue;
-                    }
-
-                    Rectangle rect = element.getRect();
-
-                    if (!isUsableHubTileRect(rect)) {
-                        continue;
-                    }
-
-                    int centerX = rect.getX() + rect.getWidth() / 2;
-                    int centerY = rect.getY() + rect.getHeight() / 2;
-
-                    /*
-                     * Hub card text can be exposed as a child View.
-                     * Tap slightly lower/right inside the same card so the parent card receives the tap.
-                     */
-                    int tapX = Math.min(size.getWidth() - 40, centerX + (rect.getWidth() / 4));
-                    int tapY = Math.min((int) (size.getHeight() * 0.88), centerY + Math.max(20, rect.getHeight() / 3));
-
-                    ReportLogger.step("Tapping Manage SIP/SWP Hub tile using bounded scan"
-                            + " | readable=" + readable
-                            + " | x=" + tapX
-                            + " | y=" + tapY);
-
-                    tapByCoordinates(tapX, tapY);
-                    return true;
-
-                } catch (Exception staleOrInvalidElement) {
-                    ReportLogger.debug("Skipping stale bounded Hub tile candidate: "
-                            + cleanError(staleOrInvalidElement.getMessage()));
-                }
-            }
-        } catch (Exception scanError) {
-            ReportLogger.debug("Manage SIP/SWP Hub tile bounded scan skipped: "
-                    + cleanError(scanError.getMessage()));
-        }
-
-        return false;
-    }
-
-    private boolean isManageSipSwpHubTileText(String readableText) {
-        if (readableText == null) {
-            return false;
-        }
-
-        String lower = normalizeSpaces(readableText).toLowerCase();
-
-        if (lower.isEmpty()) {
-            return false;
-        }
-
-        if (lower.contains("calculator")) {
-            return false;
-        }
-
-        return (lower.contains("manage") && lower.contains("sip") && lower.contains("swp"))
-                || lower.contains("manage your sips")
-                || lower.contains("sip/swp")
-                || lower.contains("sips/swps");
-    }
-
-    private boolean isUsableHubTileRect(Rectangle rect) {
-        if (rect == null) {
-            return false;
-        }
-
-        Dimension size = driver.manage().window().getSize();
-
-        int centerY = rect.getY() + rect.getHeight() / 2;
-
-        /*
-         * Ignore status/header and bottom navigation/footer areas.
-         */
-        return rect.getWidth() > 0
-                && rect.getHeight() > 0
-                && centerY > (int) (size.getHeight() * 0.12)
-                && centerY < (int) (size.getHeight() * 0.88);
+        tileFlow.tapTile();
     }
 
     private void waitForManageSipSwpListingPage() {
-        for (int attempt = 1; attempt <= 12; attempt++) {
-            if (isManageSipSwpListingPageVisible()) {
-                ReportLogger.pass("Your SIPs/SWPs listing page is ready");
-                return;
-            }
-
-            sleep(700);
+        if (!waitUntil(this::isManageSipSwpListingPageVisible, ExecutionProfile.defaultWait())) {
+            throw new AssertionError("Your SIPs/SWPs listing page did not load: its title \"" + PAGE_TITLE
+                    + "\" is not visible | visibleValues=" + collectVisibleStrings());
         }
 
-        throw new AssertionError("Your SIPs/SWPs listing page did not load");
+        ReportLogger.pass("Your SIPs/SWPs listing page is ready");
     }
 
     // =========================================================
@@ -338,11 +203,7 @@ public class ManageSipSwpPage {
         for (String value : values) {
             String clean = normalizeSpaces(value);
 
-            if (clean.contains(DEFAULT_INVESTOR)
-                    || clean.contains("Manish")
-                    || clean.contains("Lalit")
-                    || clean.contains("Vinit")
-                    || clean.toLowerCase().contains("investor")) {
+            if (clean.toLowerCase().contains("investor")) {
                 investorVisible = true;
                 logValidatedText("Investor dropdown/value", clean);
                 break;
@@ -411,16 +272,14 @@ public class ManageSipSwpPage {
     // =========================================================
 
     public void changeInvestorFromDropdown() {
-        changeInvestorFromDropdown(DEFAULT_INVESTOR);
+        changeInvestorFromDropdown(configuredInvestor());
     }
 
     public void changeInvestorFromDropdown(String investorName) {
         try {
             ReportLogger.step("Changing investor from Manage SIP/SWP dropdown: " + investorName);
 
-            recoverManageSipSwpListingIfNeeded();
-            openInvestorDropdown();
-            selectInvestorFromSheet(investorName);
+            selectInvestor(investorName);
             waitForManageSipSwpListingPage();
 
             ReportLogger.pass("Investor selected from Manage SIP/SWP dropdown: " + investorName);
@@ -458,9 +317,8 @@ public class ManageSipSwpPage {
 
         if (investorElement != null) {
             tapElementCenter(investorElement);
-            sleep(1200);
 
-            if (isInvestorSheetOpen()) {
+            if (waitUntil(this::isInvestorSheetOpen, ExecutionProfile.shortWait())) {
                 ReportLogger.pass("Investor dropdown opened using top-right investor text/element");
                 return;
             }
@@ -490,9 +348,8 @@ public class ManageSipSwpPage {
         for (int y : yPoints) {
             for (int x : xPoints) {
                 tapByCoordinates(x, y);
-                sleep(700);
 
-                if (isInvestorSheetOpen()) {
+                if (waitUntil(this::isInvestorSheetOpen, ExecutionProfile.shortWait())) {
                     ReportLogger.pass("Investor dropdown opened using bounded fallback x=" + x + ", y=" + y);
                     return;
                 }
@@ -506,7 +363,6 @@ public class ManageSipSwpPage {
     
     private boolean tapCorrectInvestorDropdownAccessibilityId() {
         By[] correctLocators = new By[]{
-                byDesc(DEFAULT_INVESTOR + ", Shows investor selection list"),
                 byDescContains("Shows investor selection list"),
                 byDescContains("investor selection list")
         };
@@ -528,9 +384,8 @@ public class ManageSipSwpPage {
 
                 try {
                     element.click();
-                    sleep(700);
 
-                    if (isInvestorSheetOpen()) {
+                    if (waitUntil(this::isInvestorSheetOpen, ExecutionProfile.shortWait())) {
                         ReportLogger.pass("Investor dropdown opened using direct element click: " + readable);
                         return true;
                     }
@@ -554,9 +409,8 @@ public class ManageSipSwpPage {
                         + " | y=" + dynamicY);
 
                 tapByCoordinates(dynamicX, dynamicY);
-                sleep(800);
 
-                if (isInvestorSheetOpen()) {
+                if (waitUntil(this::isInvestorSheetOpen, ExecutionProfile.shortWait())) {
                     ReportLogger.pass("Investor dropdown opened using located accessibility hotspot: " + readable);
                     return true;
                 }
@@ -722,44 +576,248 @@ public class ManageSipSwpPage {
             throw new AssertionError("Choose Investor sheet is not open");
         }
 
-        if (pageHasText(investorName)) {
-            WebElement investor = findVisibleTextElement(investorName);
-
-            if (investor != null) {
-                tapElementCenter(investor);
-                sleep(1600);
-                ReportLogger.pass("Investor tapped from sheet: " + investorName);
-                return;
+        By row = byDesc(investorName);
+        for (int attempt = 0; attempt <= 6; attempt++) {
+            WebElement investor = findVisibleElement(row);
+            if (investor == null) {
+                investor = findVisibleTextElement(investorName);
             }
-        }
-
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            WebElement investor = findVisibleTextElement(investorName);
 
             if (investor != null) {
                 tapElementCenter(investor);
-                sleep(1600);
-                ReportLogger.pass("Investor tapped from sheet after scroll: " + investorName);
+                waitUntil(() -> !isInvestorSheetOpen(), ExecutionProfile.shortWait());
+                ReportLogger.pass("Investor tapped from sheet: " + investorName);
                 return;
             }
 
             smallSwipeUpW3C();
-            sleep(600);
-        }
-
-        /*
-         * If the requested investor is already selected and the sheet did not expose
-         * another matching row, close the sheet safely and continue.
-         */
-        if (pageHasText(investorName)) {
-            pressBackSilently();
-            sleep(1000);
-            ReportLogger.pass("Investor already selected: " + investorName);
-            return;
         }
 
         throw new AssertionError("Investor not found in Choose Investor sheet: " + investorName
                 + " | values=" + collectVisibleStrings());
+    }
+
+    // =========================================================
+    // SIP LISTING: investor, empty state, cards
+    // Evidence: fixtures/manage-sip-swp 01 (empty), 03 (3 cards), 04/05 (details top/bottom).
+    // =========================================================
+
+    private static final String NO_ACTIVE_SIPS_PREFIX = "You do not have any active SIPs";
+    private static final String NO_ACTIVE_SWPS_PREFIX = "You do not have any active SWPs";
+
+    /** "<amount>/month <day> of every month", one match per card, in card order (the listing's combined content-desc). */
+    private static final Pattern CARD_PAIR = Pattern.compile(
+            "(₹\\s?[0-9,]+(?:\\.[0-9]+)?)\\s*/\\s*month\\s+([0-9]{1,2}(?:st|nd|rd|th)\\s+of\\s+every\\s+month)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern AMOUNT_VALUE = Pattern.compile("₹\\s?[0-9,]+(\\.[0-9]+)?");
+    private static final Pattern SIP_DATE_VALUE = Pattern.compile(
+            ".*\\b([0-9]{1,2}(st|nd|rd|th)|every)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FULL_DATE_VALUE = Pattern.compile("[0-9]{1,2}\\s+[A-Za-z]{3,9}\\.?\\s+[0-9]{4}");
+    private static final Pattern INSTALMENT_PROGRESS = Pattern.compile("[0-9]+\\s*/\\s*[0-9]+.*");
+
+    /** Static labels on the SIP details page (fixture 04/05): safe anchors, never live data. */
+    private static final List<String> DETAIL_ANCHOR_LABELS = List.of("Investor", "Amount", "Frequency", "SIP Date");
+    private static final List<String> DETAIL_LABELS = List.of(
+            "Go back", "Investor", "Folio No.", "Amount", "Frequency", "SIP Date", "Next instalment due on",
+            "Other Details", "SIP Registration Date", "SIP End Date", "No of instalments", "Autopay ID", "SIP ID",
+            "View past instalments", "Invest more", "Cancel SIP", "Create Now", "Autopay mandate is pending",
+            "for future SIP payments");
+
+    /** One listing card. Fund names can repeat, so a card is identified by its index; amount/date may be null. */
+    private record SipCard(int index, String name, String amount, String date, WebElement node) {
+        String summary() {
+            return "#" + index + " \"" + name + "\" amount=" + amount + " date=" + date;
+        }
+    }
+
+    /** The card whose details page was last opened by this page object (null when details were reached otherwise). */
+    private SipCard openedCard;
+
+    /** The investor SIP-data cases run against (config key sipTestInvestorName); fails fast when it is missing. */
+    public static String configuredInvestor() {
+        String name = ConfigReader.getOptional("sipTestInvestorName", "");
+        if (name.isBlank()) {
+            throw new IllegalStateException("Config key sipTestInvestorName is missing or empty. Set it in config.properties"
+                    + " (see config.example.properties) to an investor of the REGRESSION account that has an active SIP");
+        }
+        return name.trim();
+    }
+
+    /**
+     * Makes {@code investorName} the selected investor of "Your SIPs/SWPs": nothing happens when the header Button
+     * "&lt;name&gt;, Shows investor selection list" already shows it, otherwise the dropdown is opened and the name chosen.
+     */
+    public void selectInvestor(String investorName) {
+        sipTestInvestor = investorName;
+        recoverManageSipSwpListingIfNeeded();
+
+        By anySelector = byDescContains("Shows investor selection list");
+        waitUntil(() -> isVisible(anySelector), ExecutionProfile.shortWait());
+
+        By selected = byDesc(investorName + INVESTOR_SELECTOR_SUFFIX);
+        if (isVisible(selected)) {
+            ReportLogger.pass("Investor already selected: " + investorName);
+            return;
+        }
+
+        openInvestorDropdown();
+        selectInvestorFromSheet(investorName);
+
+        if (!waitUntil(() -> isVisible(selected), ExecutionProfile.defaultWait())) {
+            throw new AssertionError("The investor selector does not show \"" + investorName + "\" after selecting it"
+                    + " | visibleValues=" + collectVisibleStrings());
+        }
+        ReportLogger.pass("Investor selected: " + investorName);
+    }
+
+    /**
+     * True when the SIP tab lists at least one card, false when it shows the empty state
+     * ("You do not have any active SIPs..."). When neither appears within the wait the result is true, so the case
+     * runs and fails with its own message instead of being hidden behind a skip.
+     */
+    public boolean hasActiveSips() {
+        recoverManageSipSwpListingIfNeeded();
+        openSipTabIfNeeded();
+
+        By emptyState = byDescStartsWith(NO_ACTIVE_SIPS_PREFIX);
+        waitUntil(() -> isVisible(emptyState) || !readSipCards().isEmpty(), ExecutionProfile.defaultWait());
+
+        if (isVisible(emptyState)) {
+            ReportLogger.info("SIP tab shows the empty state: no active SIPs for the selected investor");
+            return false;
+        }
+        return true;
+    }
+
+    private void openSipTabIfNeeded() {
+        if (tapIfVisible(byDesc(SIP_TAB), "SIP tab")) {
+            return;
+        }
+
+        WebElement sipTab = findVisibleTextElement(SIP_TAB);
+        if (sipTab != null) {
+            tapElementCenter(sipTab);
+            return;
+        }
+
+        throw new AssertionError("SIP tab not found on Manage SIP/SWP listing page");
+    }
+
+    /**
+     * Cards of the SIP tab in on-screen order. A card is a clickable View whose content-desc is its fund name (the
+     * node spans the card title row). Amount and date are only in the parent View's combined content-desc, so pair N
+     * belongs to card N; when the counts differ the amount/date are left null and callers compare the name only.
+     */
+    private List<SipCard> readSipCards() {
+        int minTop = 0;
+        WebElement selector = findVisibleElement(byDescContains("Shows investor selection list"));
+        if (selector != null) {
+            Rectangle selectorRect = selector.getRect();
+            minTop = selectorRect.getY() + selectorRect.getHeight();
+        }
+
+        List<WebElement> titleNodes = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (WebElement node : driver.findElements(AppiumBy.androidUIAutomator(
+                "new UiSelector().className(\"android.view.View\").clickable(true)"))) {
+            try {
+                if (!node.isDisplayed()) {
+                    continue;
+                }
+                String desc = normalizeSpaces(node.getAttribute("content-desc"));
+                if (!isSipCardTitle(desc) || node.getRect().getY() < minTop) {
+                    continue;
+                }
+                titleNodes.add(node);
+                names.add(desc);
+            } catch (StaleElementReferenceException staleNode) {
+                // The list re-rendered while reading; the next poll sees the fresh nodes.
+            }
+        }
+
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < titleNodes.size(); i++) {
+            order.add(i);
+        }
+        order.sort((a, b) -> {
+            try {
+                return Integer.compare(titleNodes.get(a).getRect().getY(), titleNodes.get(b).getRect().getY());
+            } catch (StaleElementReferenceException staleNode) {
+                return 0;
+            }
+        });
+
+        List<String[]> pairs = readSipCardPairs();
+        boolean pairsMatch = pairs.size() == titleNodes.size();
+        List<SipCard> cards = new ArrayList<>();
+        for (int position = 0; position < order.size(); position++) {
+            int i = order.get(position);
+            cards.add(new SipCard(position, names.get(i),
+                    pairsMatch ? pairs.get(position)[0] : null,
+                    pairsMatch ? pairs.get(position)[1] : null,
+                    titleNodes.get(i)));
+        }
+        return cards;
+    }
+
+    private List<String[]> readSipCardPairs() {
+        List<String[]> pairs = new ArrayList<>();
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        for (WebElement node : driver.findElements(byDescContains("of every month"))) {
+            try {
+                String desc = normalizeSpaces(node.getAttribute("content-desc"));
+                if (!seen.add(desc)) {
+                    continue;
+                }
+                Matcher matcher = CARD_PAIR.matcher(desc);
+                while (matcher.find()) {
+                    pairs.add(new String[]{normalizeSpaces(matcher.group(1)), normalizeSpaces(matcher.group(2))});
+                }
+            } catch (StaleElementReferenceException staleNode) {
+                // Re-read on the next poll.
+            }
+        }
+        return pairs;
+    }
+
+    private boolean isSipCardTitle(String desc) {
+        return desc.length() >= 8
+                && !desc.equals(SIP_TAB)
+                && !desc.equals(SWP_TAB)
+                && !desc.equals(PAGE_TITLE)
+                && !desc.equals("Go back")
+                && !desc.equals("Start Now")
+                && !desc.startsWith("You do not have any active")
+                && !desc.contains("Shows investor selection list")
+                && !isRupeeAmountText(desc)
+                && !isSipScheduleText(desc);
+    }
+
+    /** Waits for at least one card and returns the list; the failure message says what the tab showed instead. */
+    private List<SipCard> waitForSipCards() {
+        List<SipCard> cards = new ArrayList<>();
+        waitUntil(() -> {
+            List<SipCard> read = readSipCards();
+            if (read.isEmpty()) {
+                return false;
+            }
+            cards.clear();
+            cards.addAll(read);
+            return true;
+        }, ExecutionProfile.defaultWait());
+
+        if (cards.isEmpty()) {
+            throw new AssertionError("No SIP card found on the SIP tab"
+                    + (isVisible(byDescStartsWith(NO_ACTIVE_SIPS_PREFIX)) ? " (it shows the no-active-SIPs empty state)" : "")
+                    + " | visibleValues=" + collectVisibleStrings());
+        }
+
+        boolean exposed = cards.get(0).amount() != null;
+        ReportLogger.step("SIP cards on listing: " + cards.size() + (exposed ? "" : " (amount/date pair count differs; comparing names only)"));
+        for (SipCard card : cards) {
+            ReportLogger.debug("SIP card " + card.summary());
+        }
+        return cards;
     }
 
     // =========================================================
@@ -770,88 +828,33 @@ public class ManageSipSwpPage {
         try {
             ReportLogger.step("Validating SIP card data on listing page");
 
-            recoverManageSipSwpListingIfNeeded();
+            if (sipTestInvestor != null) {
+                selectInvestor(sipTestInvestor);
+            } else {
+                recoverManageSipSwpListingIfNeeded();
+            }
             openSipTabIfNeeded();
 
-            SipCardData cardData = captureVisibleSipCardData();
+            List<SipCard> cards = waitForSipCards();
+            SipCard first = cards.get(0);
 
-            if (cardData == null) {
-                throw new AssertionError(
-                        "No SIP card evidence found on listing page. "
-                                + "Expected a visible fund name or an amount + monthly schedule pair. "
-                                + "Values=" + collectVisibleStrings()
-                );
-            }
-
-            /*
-             * Flutter currently exposes the SIP amounts and monthly dates reliably,
-             * but the fund name may be painted visually without a separate semantic
-             * node. Do not reject a genuine SIP card only because the fund title is
-             * absent from the Android accessibility hierarchy.
-             */
-            if (!cardData.fundName.isEmpty()) {
-                logValidatedText("SIP card fund", cardData.fundName);
+            logValidatedText("SIP card fund", first.name());
+            if (first.amount() != null) {
+                logValidatedText("SIP card amount", first.amount() + "/month");
+                logValidatedText("SIP card schedule", first.date());
             } else {
-                ReportLogger.debug(
-                        "SIP fund name is not separately exposed in the accessibility hierarchy. "
-                                + "Validated the card using amount and monthly schedule."
-                );
+                ReportLogger.debug("Amount/date are not paired to cards on this listing; validated the fund name only");
             }
+            logOptionalText("External", "SIP card tag External");
+            logOptionalText("Internal", "SIP card tag Internal");
 
-            logValidatedText("SIP card amount", cardData.amount);
-            logValidatedText("SIP card schedule", cardData.schedule);
-
-            if (!cardData.tag.isEmpty()) {
-                logValidatedText("SIP card tag", cardData.tag);
-            }
-
-            ReportLogger.pass("SIP card data validated successfully: " + cardData);
+            ReportLogger.pass("SIP card data validated successfully: " + first.summary());
         } catch (AssertionError e) {
             throw e;
         } catch (Exception e) {
             throw new AssertionError("SIP card validation failed: " + cleanError(e.getMessage()), e);
         }
     }
-
-    private SipCardData captureVisibleSipCardData() {
-        List<String> values = collectVisibleStrings();
-
-        String fundName = "";
-        String amount = "";
-        String schedule = "";
-        String tag = "";
-
-        for (String value : values) {
-            String clean = normalizeSpaces(value);
-
-            if (fundName.isEmpty() && isFundNameLike(clean)) {
-                fundName = clean;
-            }
-
-            if (amount.isEmpty()) {
-                amount = extractFirstRupeeAmountFromText(clean);
-            }
-
-            if (schedule.isEmpty()) {
-                schedule = extractFirstSipScheduleFromText(clean);
-            }
-
-            if (tag.isEmpty()
-                    && (clean.equalsIgnoreCase("External") || clean.equalsIgnoreCase("Internal"))) {
-                tag = clean;
-            }
-        }
-
-        boolean hasFundEvidence = !fundName.isEmpty();
-        boolean hasStructuredCardEvidence = !amount.isEmpty() && !schedule.isEmpty();
-
-        if (!hasFundEvidence && !hasStructuredCardEvidence) {
-            return null;
-        }
-
-        return new SipCardData(fundName, amount, schedule, tag);
-    }
-
 
     // =========================================================
     // MSS_005 - SIP DETAILS
@@ -861,200 +864,237 @@ public class ManageSipSwpPage {
         try {
             ReportLogger.step("Opening SIP details and validating details");
 
-            recoverManageSipSwpListingIfNeeded();
-            openSipTabIfNeeded();
-            openFirstVisibleSipCard();
-            waitForSipDetailsPage();
-            validateSipDetailsPage();
+            openFirstSipCardDetails();
+            validateSipDetailsFields(openedCard);
 
             ReportLogger.pass("SIP details page opened and validated successfully");
+        } catch (AssertionError e) {
+            throw e;
         } catch (Exception e) {
             throw new AssertionError("SIP details validation failed: " + cleanError(e.getMessage()), e);
         }
     }
 
-    private void openFirstVisibleSipCard() {
-        ReportLogger.step("Opening first visible SIP card");
+    /**
+     * Investor selected -> listing -> SIP tab -> first card -> details. The first card's fund-name node is clicked
+     * (element.click()); when the details do not load, a W3C tap at the node's centre is tried once. The result is
+     * logged. The details must match the tapped card (fund name, and amount and date when the card exposes them).
+     */
+    private void openFirstSipCardDetails() {
+        if (sipTestInvestor != null) {
+            selectInvestor(sipTestInvestor);
+        } else {
+            recoverManageSipSwpListingIfNeeded();
+        }
+        openSipTabIfNeeded();
 
-        WebElement card = findFirstVisibleSipCardElement();
+        SipCard card = waitForSipCards().get(0);
+        guardAgainstForbiddenTap(card.node(), card.name());
+        ReportLogger.step("Opening SIP card " + card.summary());
 
-        if (card == null) {
-            throw new AssertionError("No visible SIP card found to open. Values=" + collectVisibleStrings());
+        String tapUsed = "element.click() on the fund-name node";
+        clickCardNode(card);
+
+        if (!waitUntil(() -> isSipDetailsLoadedFor(card), ExecutionProfile.shortWait())) {
+            if (isManageSipSwpListingPageVisible()) {
+                // Still on the listing: the click was not delivered. Tap the centre of the same card with a W3C pointer.
+                Rectangle rect = readSipCards().stream()
+                        .filter(candidate -> candidate.index() == card.index())
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("SIP card " + card.summary() + " is no longer on the listing"))
+                        .node()
+                        .getRect();
+                tapUsed = "W3C tap at the node centre after element.click() did not open details";
+                new PageScroller(driver, PAGE_TITLE).tapAt(rect.getX() + rect.getWidth() / 2, rect.getY() + rect.getHeight() / 2);
+                invalidateVisibleStringsCache();
+            }
+
+            if (!waitUntil(() -> isSipDetailsLoadedFor(card), ExecutionProfile.defaultWait())) {
+                throw new AssertionError("SIP details page did not load for card " + card.summary()
+                        + " (element.click() and a W3C tap at the centre were both tried)"
+                        + " | expected Go back + labels " + DETAIL_ANCHOR_LABELS + " + fund name"
+                        + " | screenDescs=" + screenDescs());
+            }
         }
 
-        tapElementCenter(card);
-        sleep(1800);
+        openedCard = card;
+        ReportLogger.pass("SIP details opened for card " + card.summary() + " using " + tapUsed);
     }
 
-    private WebElement findFirstVisibleSipCardElement() {
-        Dimension size = driver.manage().window().getSize();
-        int minY = (int) (size.getHeight() * 0.20);
-        int maxY = (int) (size.getHeight() * 0.88);
-
+    private void clickCardNode(SipCard card) {
+        invalidateVisibleStringsCache();
         try {
-            List<WebElement> elements = driver.findElements(By.xpath("//*"));
-            WebElement amountFallback = null;
-            WebElement scheduleFallback = null;
-
-            for (WebElement element : elements) {
-                try {
-                    if (element == null || !element.isDisplayed()) {
-                        continue;
-                    }
-
-                    Rectangle rect = element.getRect();
-                    if (rect == null || rect.getWidth() <= 0 || rect.getHeight() <= 0) {
-                        continue;
-                    }
-
-                    int centerY = rect.getY() + rect.getHeight() / 2;
-                    if (centerY < minY || centerY > maxY) {
-                        continue;
-                    }
-
-                    String readable = normalizeSpaces(getElementReadableText(element));
-
-                    // Preferred: tap the exposed fund title.
-                    if (isFundNameLike(readable)) {
-                        ReportLogger.pass("SIP card candidate found using fund title: " + readable);
-                        return element;
-                    }
-
-                    /*
-                     * Flutter may expose only amount/date semantic nodes for a card.
-                     * Keep the first visible amount as the primary fallback because
-                     * tapping its centre still lands inside the same SIP card.
-                     */
-                    if (amountFallback == null && isRupeeAmountText(readable)) {
-                        amountFallback = element;
-                    }
-
-                    if (scheduleFallback == null && isSipScheduleText(readable)) {
-                        scheduleFallback = element;
-                    }
-
-                } catch (Exception ignored) {
-                    // Ignore stale Flutter/Appium elements.
-                }
-            }
-
-            if (amountFallback != null) {
-                ReportLogger.pass(
-                        "SIP card candidate found using visible amount fallback: "
-                                + normalizeSpaces(getElementReadableText(amountFallback))
-                );
-                return amountFallback;
-            }
-
-            if (scheduleFallback != null) {
-                ReportLogger.pass(
-                        "SIP card candidate found using monthly schedule fallback: "
-                                + normalizeSpaces(getElementReadableText(scheduleFallback))
-                );
-                return scheduleFallback;
-            }
-
-        } catch (Exception e) {
-            ReportLogger.debug("SIP card element scan skipped: " + cleanError(e.getMessage()));
+            card.node().click();
+        } catch (StaleElementReferenceException staleNode) {
+            readSipCards().stream()
+                    .filter(candidate -> candidate.index() == card.index())
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("SIP card " + card.summary() + " disappeared before it was tapped"))
+                    .node()
+                    .click();
         }
-
-        return null;
     }
 
-    private void waitForSipDetailsPage() {
-        for (int attempt = 1; attempt <= 12; attempt++) {
-            if (isSipDetailsPageVisible()) {
-                ReportLogger.pass("SIP details page is ready");
-                return;
-            }
-
-            sleep(700);
-        }
-
-        throw new AssertionError("SIP details page did not load");
+    /** Descriptions of the whole screen from one page-source read, whitespace-normalised. */
+    private List<String> screenDescs() {
+        return DescSnapshot.screen(driver).stream().map(entry -> normalizeSpaces(entry.desc())).toList();
     }
 
-    
+    private boolean detailsAnchorsPresent(List<String> descs) {
+        return descs.contains("Go back") && descs.containsAll(DETAIL_ANCHOR_LABELS);
+    }
+
+    /** Details page of any SIP: "Go back" + the static labels, and not the Transaction History screens. */
     private boolean isSipDetailsPageVisible() {
-        List<String> values = collectVisibleStrings();
+        List<String> descs = screenDescs();
+        return detailsAnchorsPresent(descs)
+                && descs.stream().noneMatch(desc -> desc.toLowerCase().contains("transaction history"));
+    }
 
-        boolean hasFund = false;
-        boolean hasCoreSipDetail = false;
-        boolean hasViewPastLink = false;
-        boolean hasSipActionButton = false;
-        boolean hasTransactionHistorySignal = false;
-        boolean hasTransactionDetailSignal = false;
-
-        for (String value : values) {
-            String clean = normalizeSpaces(value);
-            String lower = clean.toLowerCase();
-
-            if (lower.contains("transaction history")
-                    || lower.equals("your orders")
-                    || lower.equals("all transactions")
-                    || lower.equals("funds, tab 1 of 7")
-                    || lower.contains("update transactions")
-                    || lower.equals("sort")
-                    || lower.equals("filters")) {
-                hasTransactionHistorySignal = true;
-            }
-
-            if (lower.equals("edit")
-                    || lower.equals("delete")
-                    || lower.contains("price per unit")
-                    || lower.contains("no. of units")
-                    || lower.contains("balance units")
-                    || lower.contains("transaction source")
-                    || lower.contains("sip investment")) {
-                hasTransactionDetailSignal = true;
-            }
-
-            if (isFundNameLike(clean)) {
-                hasFund = true;
-            }
-
-            if (lower.equals("folio no.")
-                    || lower.equals("folio")
-                    || lower.equals("amount")
-                    || lower.equals("frequency")
-                    || lower.contains("no of instalments")
-                    || lower.contains("no of installments")) {
-                hasCoreSipDetail = true;
-            }
-
-            if (lower.contains("view past")
-                    && (lower.contains("instalment")
-                    || lower.contains("installment")
-                    || lower.contains("investment"))) {
-                hasViewPastLink = true;
-            }
-
-            if (lower.equals("invest more")
-                    || lower.equals("cancel sip")
-                    || lower.equals("cancel sip, button")) {
-                hasSipActionButton = true;
-            }
-        }
-
-        if (hasTransactionHistorySignal || hasTransactionDetailSignal) {
+    /** Details page of the tapped card: anchors, the fund name node, and amount and date when the card exposed them. */
+    private boolean isSipDetailsLoadedFor(SipCard card) {
+        List<String> descs = screenDescs();
+        if (!detailsAnchorsPresent(descs) || !descs.contains(card.name())) {
             return false;
         }
+        boolean amountMatches = card.amount() == null
+                || descs.stream().anyMatch(desc -> compact(desc).equals(compact(card.amount())));
+        boolean dateMatches = card.date() == null
+                || descs.stream().anyMatch(desc -> desc.equalsIgnoreCase(card.date()));
+        return amountMatches && dateMatches;
+    }
 
-        return hasFund && hasCoreSipDetail && hasViewPastLink && hasSipActionButton;
+    private static String compact(String value) {
+        return value == null ? "" : value.replaceAll("\\s+", "");
     }
 
     public void validateSipDetailsPage() {
-        ReportLogger.step("Validating SIP details page with strict live value mapping");
-
-        /*
-         * Use the same strict mapping used by MSS_011 so MSS_005 does not
-         * accidentally map Investor as Folio or Amount as Frequency.
-         */
-        validateStrictSipDetailsFieldMappingOnCurrentScreen();
-
-        ReportLogger.pass("SIP details page validated with strict live values");
+        validateSipDetailsFields(openedCard);
     }
 
+    /**
+     * Field checks on the SIP details page, live data only (no fixed values). Top of page: Investor, Folio No.,
+     * Frequency non-blank; Amount matches the rupee pattern; SIP Date, registration/end/next-instalment dates
+     * well-formed; card values match when the card exposed them. After a bounded scroll: No of instalments,
+     * Autopay ID and SIP ID, "View past instalments", and Invest more / Cancel SIP visible (never tapped).
+     * The autopay banner depends on account state: logged when present, never required, never tapped.
+     */
+    private void validateSipDetailsFields(SipCard card) {
+        List<DescSnapshot.Entry> top = DescSnapshot.screen(driver);
+        List<String> topDescs = top.stream().map(entry -> normalizeSpaces(entry.desc())).toList();
+
+        if (!detailsAnchorsPresent(topDescs)) {
+            throw new AssertionError("SIP details anchors missing: expected Go back + " + DETAIL_ANCHOR_LABELS
+                    + " | screenDescs=" + topDescs);
+        }
+        if (card != null && !topDescs.contains(card.name())) {
+            throw new AssertionError("SIP details fund name does not match the tapped card " + card.summary()
+                    + " | screenDescs=" + topDescs);
+        }
+        if (card != null) {
+            logValidatedText("SIP details fund", card.name());
+        }
+
+        logValidatedText("SIP details Investor", requireDetailValue(top, "Investor", null, "a non-blank investor name"));
+        logValidatedText("SIP details Folio No.", requireDetailValue(top, "Folio No.", null, "a non-blank folio value"));
+
+        String amount = requireDetailValue(top, "Amount", AMOUNT_VALUE, "a rupee amount such as ₹ 100");
+        if (card != null && card.amount() != null && !compact(amount).equals(compact(card.amount()))) {
+            throw new AssertionError("SIP details Amount \"" + amount + "\" does not match the tapped card amount \""
+                    + card.amount() + "\"");
+        }
+        logValidatedText("SIP details Amount", amount);
+
+        logValidatedText("SIP details Frequency", requireDetailValue(top, "Frequency", null, "a non-blank frequency"));
+
+        String sipDate = requireDetailValue(top, "SIP Date", SIP_DATE_VALUE, "a SIP date such as 22nd of every month");
+        if (card != null && card.date() != null && !sipDate.equalsIgnoreCase(card.date())) {
+            throw new AssertionError("SIP details SIP Date \"" + sipDate + "\" does not match the tapped card date \""
+                    + card.date() + "\"");
+        }
+        logValidatedText("SIP details SIP Date", sipDate);
+
+        if (topDescs.contains("Next instalment due on")) {
+            logValidatedText("SIP details Next instalment due on",
+                    requireDetailValue(top, "Next instalment due on", FULL_DATE_VALUE, "a date such as 22 Nov 2026"));
+        } else {
+            ReportLogger.debug("Next instalment due on is not shown for this SIP");
+        }
+        logValidatedText("SIP details SIP Registration Date",
+                requireDetailValue(top, "SIP Registration Date", FULL_DATE_VALUE, "a date such as 12 Nov 2025"));
+        logValidatedText("SIP details SIP End Date",
+                requireDetailValue(top, "SIP End Date", FULL_DATE_VALUE, "a date such as 22 Oct 2055"));
+
+        if (topDescs.contains("Autopay mandate is pending") || topDescs.contains("Create Now")) {
+            ReportLogger.info("Autopay banner is shown (Autopay mandate is pending / Create Now); not required, not tapped");
+        } else {
+            ReportLogger.info("Autopay banner is not shown for this SIP");
+        }
+
+        scrollSipDetailsTo("View past");
+        List<DescSnapshot.Entry> bottom = DescSnapshot.screen(driver);
+        List<String> bottomDescs = bottom.stream().map(entry -> normalizeSpaces(entry.desc())).toList();
+
+        logValidatedText("SIP details No of instalments",
+                requireDetailValue(bottom, "No of instalments", INSTALMENT_PROGRESS, "progress such as 3/359 Completed"));
+        logValidatedText("SIP details Autopay ID", requireDetailValue(bottom, "Autopay ID", null, "a non-blank autopay value"));
+        logValidatedText("SIP details SIP ID", requireDetailValue(bottom, "SIP ID", null, "a non-blank SIP ID"));
+
+        if (bottomDescs.stream().noneMatch(desc -> desc.toLowerCase().startsWith("view past"))) {
+            throw new AssertionError("View past instalments is not shown on SIP details | screenDescs=" + bottomDescs);
+        }
+        logValidatedText("SIP details link", "View past instalments visible");
+        assertActionButtonsInDescs(bottomDescs);
+    }
+
+    /** Bounded scroll (PageScroller: slow drags, no fling, at most 40) until a description containing the text shows. */
+    private void scrollSipDetailsTo(String text) {
+        try {
+            new PageScroller(driver, "Go back").scrollUntilVisible(text);
+        } catch (IllegalStateException notFound) {
+            throw new AssertionError("\"" + text + "\" was not found after a bounded scroll of the SIP details page: "
+                    + cleanError(notFound.getMessage()), notFound);
+        } finally {
+            invalidateVisibleStringsCache();
+        }
+    }
+
+    /**
+     * The value shown for a detail label: the nearest non-label description at or below/right of the label that matches
+     * the format (when given). Fails with the label and expectation when there is none.
+     */
+    private String requireDetailValue(List<DescSnapshot.Entry> entries, String label, Pattern format, String expectation) {
+        DescSnapshot.Entry labelEntry = entries.stream()
+                .filter(entry -> normalizeSpaces(entry.desc()).equals(label))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("SIP details label \"" + label + "\" not found"
+                        + " | screenDescs=" + entries.stream().map(entry -> normalizeSpaces(entry.desc())).toList()));
+
+        String best = "";
+        long bestDistance = Long.MAX_VALUE;
+        for (DescSnapshot.Entry entry : entries) {
+            String desc = normalizeSpaces(entry.desc());
+            boolean belowOrRight = entry.bounds().top() >= labelEntry.bounds().top() - 10
+                    && entry.bounds().left() >= labelEntry.bounds().left() - 40;
+            if (desc.isEmpty() || DETAIL_LABELS.contains(desc) || !belowOrRight
+                    || (format != null && !format.matcher(desc).matches())) {
+                continue;
+            }
+            long dx = entry.bounds().left() - labelEntry.bounds().left();
+            long dy = entry.bounds().top() - labelEntry.bounds().top();
+            long distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = desc;
+            }
+        }
+
+        if (best.isEmpty()) {
+            throw new AssertionError("SIP details \"" + label + "\" has no value; expected " + expectation
+                    + " | screenDescs=" + entries.stream().map(entry -> normalizeSpaces(entry.desc())).toList());
+        }
+        return best;
+    }
 
     private void validateDetailsSignal(List<String> values, String[] labels, String logLabel) {
         for (String label : labels) {
@@ -1123,6 +1163,10 @@ public class ManageSipSwpPage {
     }
 
     private boolean tapViewPastInstalmentsLink() {
+        if (findViewPastInstalmentsTextOnCurrentScreen().isEmpty()) {
+            scrollSipDetailsTo("View past");
+        }
+
         String[] labels = new String[]{
                 "View past instalments",
                 "View past installments",
@@ -1130,8 +1174,8 @@ public class ManageSipSwpPage {
         };
 
         for (String label : labels) {
+            // tapIfVisible taps once and logs "Tapped: <label>" itself; the caller then waits for Transaction History.
             if (tapIfVisible(byDesc(label), label)) {
-                ReportLogger.pass("Tapped: " + label);
                 return true;
             }
         }
@@ -1234,7 +1278,6 @@ public class ManageSipSwpPage {
                         + " | values=" + collectVisibleStrings());
             }
 
-            sleep(2200);
             waitForTransactionHistoryPage();
             validateTransactionHistoryPage();
 
@@ -1245,35 +1288,79 @@ public class ManageSipSwpPage {
     }
 
     private void waitForTransactionHistoryPage() {
-        for (int attempt = 1; attempt <= 12; attempt++) {
-            if (isTransactionHistoryPageVisible()) {
-                ReportLogger.pass("Transaction History page is ready");
-                return;
-            }
-
-            sleep(700);
+        if (!waitUntil(this::isTransactionHistoryPageVisible, ExecutionProfile.defaultWait())) {
+            throw new AssertionError("Transaction History page did not load | values=" + collectVisibleStrings());
         }
 
-        throw new AssertionError("Transaction History page did not load");
+        ReportLogger.pass("Transaction History page is ready");
     }
 
     private boolean isTransactionHistoryPageVisible() {
+        // The Funds/Stocks/NPS asset tabs alone do not prove it: the Update Transactions page shows them too (fixture 10).
         return pageHasText("Transaction History")
-                || (pageHasText("Your Orders") && pageHasText("All Transactions"))
-                || (pageHasText("Funds") && pageHasText("Stocks & ETFs") && pageHasText("NPS"));
+                || (pageHasText("Your Orders") && pageHasText("All Transactions"));
     }
 
+    /**
+     * Structure of Transaction History (fixtures 06 and 07).
+     * Your Orders (default tab, scoped to this SIP): title, both tabs, Sort and Filters, the "fund + SIP ID" header, and
+     * NO asset tabs and NO Update Transactions. All Transactions: the asset tabs, Update Transactions and the Funds filter,
+     * which moved here from Your Orders: tapping Funds shows at least one row or an empty state.
+     * The default tab is restored at the end so later cases start from Your Orders.
+     */
     private void validateTransactionHistoryPage() {
         assertTextVisibleFlexible("Transaction History", "Transaction History title");
-        assertTextVisibleFlexible("Your Orders", "Your Orders tab");
-        assertTextVisibleFlexible("All Transactions", "All Transactions tab");
-        assertTextVisibleFlexible("Funds", "Funds filter tab");
+        selectHistoryTab(HistoryTab.YOUR_ORDERS);
 
-        logOptionalText("Stocks & ETFs", "Stocks & ETFs filter tab");
-        logOptionalText("NPS", "NPS filter tab");
-        logOptionalText("Bonds & FDs", "Bonds & FDs filter tab");
+        requireVisible(TAB_YOUR_ORDERS, "Your Orders tab");
+        requireVisible(TAB_ALL_TRANSACTIONS, "All Transactions tab");
+        requireVisible(byDesc("Sort"), "Sort control");
+        requireVisible(byDesc("Filters"), "Filters control");
 
-        ReportLogger.pass("Transaction History page validated successfully");
+        String scopeFund = readSipScopeFund();
+        logValidatedText("Your Orders SIP scope (fund)", scopeFund);
+        if (openedCard != null && !scopeFund.equalsIgnoreCase(openedCard.name())) {
+            throw new AssertionError("Your Orders is scoped to \"" + scopeFund + "\" but the SIP opened from the listing is \""
+                    + openedCard.name() + "\"");
+        }
+
+        if (isVisible(ASSET_TAB_FUNDS)) {
+            throw new AssertionError("The Funds asset tab is shown on Your Orders; asset tabs belong only to All Transactions"
+                    + " | screenDescs=" + screenDescs());
+        }
+        if (isVisible(UPDATE_TRANSACTIONS)) {
+            throw new AssertionError("Update Transactions is shown on Your Orders; it belongs only to All Transactions"
+                    + " | screenDescs=" + screenDescs());
+        }
+
+        validateFundsFilterUnderAllTransactions();
+        selectHistoryTab(HistoryTab.YOUR_ORDERS);
+    }
+
+    /** All Transactions: asset tabs, Update Transactions, then the Funds tab shows rows or an empty state. */
+    private void validateFundsFilterUnderAllTransactions() {
+        selectHistoryTab(HistoryTab.ALL_TRANSACTIONS);
+
+        requireVisible(ASSET_TAB_FUNDS, "Funds asset tab (All Transactions)");
+        requireVisible(UPDATE_TRANSACTIONS, "Update Transactions (All Transactions)");
+        for (String tab : new String[]{"Stocks & ETFs,", "NPS,", "Bonds & FDs,"}) {
+            logOptionalAsset(tab);
+        }
+
+        if (!tapIfVisible(ASSET_TAB_FUNDS, "Funds asset tab")) {
+            throw new AssertionError("Funds asset tab disappeared before it was tapped | screenDescs=" + screenDescs());
+        }
+        List<HistoryRow> rows = waitForRowsOrEmptyState("after tapping the Funds asset tab under All Transactions");
+        logValidatedText("All Transactions > Funds",
+                rows.isEmpty() ? "empty state (a valid result)" : rows.size() + " visible row(s)");
+    }
+
+    private void logOptionalAsset(String descPrefix) {
+        if (isVisible(byDescStartsWith(descPrefix))) {
+            logValidatedText("All Transactions asset tab", descPrefix.replace(",", ""));
+        } else {
+            ReportLogger.debug("Asset tab \"" + descPrefix + "\" is not on screen (the tab strip scrolls); skipped");
+        }
     }
 
     // =========================================================
@@ -1284,24 +1371,18 @@ public class ManageSipSwpPage {
         try {
             ReportLogger.step("Returning back to SIP details page");
 
-            if (isSipDetailsPageVisible()) {
-                ReportLogger.pass("Already on SIP details page");
-                return;
-            }
-
-            if (!isTransactionHistoryPageVisible()) {
-                ReportLogger.debug("Transaction History is not visible before back. Current values=" + collectVisibleStrings());
-            }
+            // Own precondition: Transaction History opened from this SIP's details page.
+            recoverTransactionHistoryPageIfNeeded();
 
             pressBackSilently();
-            sleep(1600);
 
-            if (isSipDetailsPageVisible()) {
-                ReportLogger.pass("Returned back to SIP details page");
-                return;
+            if (!waitUntil(this::isSipDetailsPageVisible, ExecutionProfile.defaultWait())) {
+                throw new AssertionError("Did not return to SIP details page after back. Values=" + collectVisibleStrings());
             }
 
-            throw new AssertionError("Did not return to SIP details page after back. Values=" + collectVisibleStrings());
+            ReportLogger.pass("Returned back to SIP details page");
+        } catch (AssertionError e) {
+            throw e;
         } catch (Exception e) {
             throw new AssertionError("Back to SIP details failed: " + cleanError(e.getMessage()), e);
         }
@@ -1315,28 +1396,18 @@ public class ManageSipSwpPage {
         try {
             ReportLogger.step("Returning back to Your SIPs/SWPs listing page");
 
-            if (isManageSipSwpListingPageVisible()) {
-                ReportLogger.pass("Already on Your SIPs/SWPs listing page");
-                return;
+            // Own precondition: the SIP details page is open.
+            recoverSipDetailsPageIfNeeded();
+
+            pressBackSilently();
+
+            if (!waitUntil(this::isManageSipSwpListingPageVisible, ExecutionProfile.defaultWait())) {
+                throw new AssertionError("Unable to return to Your SIPs/SWPs listing page. Values=" + collectVisibleStrings());
             }
 
-            for (int attempt = 1; attempt <= 3; attempt++) {
-                pressBackSilently();
-                sleep(1400);
-
-                if (isManageSipSwpListingPageVisible()) {
-                    ReportLogger.pass("Returned back to Your SIPs/SWPs listing page");
-                    return;
-                }
-
-                if (isDashboardOrHomeVisible()) {
-                    openManageSipSwpFromHub();
-                    ReportLogger.pass("Reopened Manage SIP/SWP listing after reaching dashboard");
-                    return;
-                }
-            }
-
-            throw new AssertionError("Unable to return to Your SIPs/SWPs listing page. Values=" + collectVisibleStrings());
+            ReportLogger.pass("Returned back to Your SIPs/SWPs listing page");
+        } catch (AssertionError e) {
+            throw e;
         } catch (Exception e) {
             throw new AssertionError("Back to Manage SIP/SWP listing failed: " + cleanError(e.getMessage()), e);
         }
@@ -1360,7 +1431,10 @@ public class ManageSipSwpPage {
                 tapElementCenter(swpTab);
             }
 
-            sleep(1200);
+            By swpEmptyState = byDescStartsWith(NO_ACTIVE_SWPS_PREFIX);
+            if (waitUntil(() -> isVisible(swpEmptyState), ExecutionProfile.shortWait())) {
+                logValidatedText("SWP tab content", "empty state (no active SWPs) - a valid result");
+            }
 
             assertTextVisibleFlexible(SWP_TAB, "SWP selected/visible tab");
 
@@ -1408,21 +1482,23 @@ public class ManageSipSwpPage {
     }
 
     private void validateActionButtonsVisibleOnly() {
-        ReportLogger.step("Validating action buttons visible only. Cancel SIP will not be tapped.");
+        assertActionButtonsInDescs(screenDescs());
+    }
 
-        boolean investMoreVisible = pageHasText("Invest more") || pageHasText("Invest More") || pageHasText("Invest");
-        boolean cancelSipVisible = pageHasText("Cancel SIP") || pageHasText("Cancel Sip") || pageHasText("Cancel");
+    /** Invest more and Cancel SIP must be present in the screen descriptions; they are never tapped. */
+    private void assertActionButtonsInDescs(List<String> descs) {
+        ReportLogger.step("Validating action buttons visible only. Cancel SIP and Invest more will not be tapped.");
 
-        if (!investMoreVisible) {
-            throw new AssertionError("Invest more button not visible on SIP details page. Values=" + collectVisibleStrings());
+        if (descs.stream().noneMatch(desc -> desc.equalsIgnoreCase("Invest more"))) {
+            throw new AssertionError("Invest more button not visible on SIP details page. Values=" + descs);
         }
 
-        if (!cancelSipVisible) {
-            throw new AssertionError("Cancel SIP button not visible on SIP details page. Values=" + collectVisibleStrings());
+        if (descs.stream().noneMatch(desc -> desc.equalsIgnoreCase("Cancel SIP"))) {
+            throw new AssertionError("Cancel SIP button not visible on SIP details page. Values=" + descs);
         }
 
-        logValidatedText("SIP action button", "Invest more visible");
-        logValidatedText("SIP action button", "Cancel SIP visible only - not tapped");
+        logValidatedText("SIP action button", "Invest more visible - not tapped");
+        logValidatedText("SIP action button", "Cancel SIP visible - not tapped");
     }
 
 
@@ -1444,56 +1520,7 @@ public class ManageSipSwpPage {
     }
 
     private void validateStrictSipDetailsFieldMappingOnCurrentScreen() {
-        List<String> values = collectVisibleStrings();
-
-        String fundName = findFirstFundName(values);
-        if (fundName.isEmpty()) {
-            throw new AssertionError("SIP details fund name not found. Values=" + values);
-        }
-        logValidatedText("Strict SIP details fund", fundName);
-
-        String investor = findDetailValueAfterLabels(
-                values,
-                new String[]{"Investor"},
-                this::isInvestorValue,
-                "Investor"
-        );
-        logValidatedText("Strict SIP details Investor", investor);
-
-        String folio = findDetailValueAfterLabels(
-                values,
-                new String[]{"Folio No.", "Folio", "Folio Number"},
-                this::isFolioNumber,
-                "Folio No."
-        );
-        logValidatedText("Strict SIP details Folio No.", folio);
-
-        String amount = findDetailValueAfterLabels(
-                values,
-                new String[]{"Amount"},
-                this::isRupeeAmountText,
-                "Amount"
-        );
-        logValidatedText("Strict SIP details Amount", amount);
-
-        String frequency = findDetailValueAfterLabels(
-                values,
-                new String[]{"Frequency"},
-                this::isFrequencyValue,
-                "Frequency"
-        );
-        logValidatedText("Strict SIP details Frequency", frequency);
-
-        String instalments = findDetailValueAfterLabels(
-                values,
-                new String[]{"No of instalments", "No of installments", "Instalments", "Installments"},
-                this::isInstalmentProgress,
-                "No of instalments"
-        );
-        logValidatedText("Strict SIP details Instalments", instalments);
-
-        validateViewPastInstalmentsLinkVisible();
-        validateActionButtonsVisibleOnly();
+        validateSipDetailsFields(openedCard);
     }
 
     // =========================================================
@@ -1511,14 +1538,13 @@ public class ManageSipSwpPage {
                     throw new AssertionError("View past instalments/investments link not found before list validation"
                             + " | values=" + collectVisibleStrings());
                 }
-
-                sleep(2200);
                 waitForTransactionHistoryPage();
             }
 
+            // Structure, and the Funds filter under All Transactions (moved there from Your Orders).
             validateTransactionHistoryPage();
-            validateTransactionHistoryControlsAndAppliedFilter();
-            validateFirstVisiblePastInstalmentRow();
+            // SIP-scoped checks stay on Your Orders.
+            validateSipScopedRows();
 
             ReportLogger.pass("Past instalments list and applied filter validated successfully");
         } catch (Exception e) {
@@ -1526,74 +1552,20 @@ public class ManageSipSwpPage {
         }
     }
 
-    private void validateTransactionHistoryControlsAndAppliedFilter() {
-        List<String> values = collectVisibleStrings();
+    /** Your Orders is scoped to the SIP: at least one row, and every row is for the SIP's fund (the header fund). */
+    private void validateSipScopedRows() {
+        selectHistoryTab(HistoryTab.YOUR_ORDERS);
 
-        logOptionalText(DEFAULT_INVESTOR, "Transaction History investor dropdown/value");
-        logOptionalText("Update Transactions", "Update Transactions action");
-        logOptionalText("Sort", "Sort action");
-        logOptionalText("Filters", "Filters action");
-
-        boolean hasSearchEvidence = pageHasText("Search") || isVisible(byDescContains("Search"));
-        if (hasSearchEvidence) {
-            logValidatedText("Transaction History search", "Search icon/control visible");
-        } else {
-            ReportLogger.debug("Search icon/control not exposed as text/content-desc. Skipping optional search validation.");
+        String scopeFund = readSipScopeFund();
+        List<HistoryRow> rows = waitForRows("Your Orders shows no transaction row for this SIP");
+        for (HistoryRow row : rows) {
+            if (!row.fund().equalsIgnoreCase(scopeFund)) {
+                throw new AssertionError("Your Orders row is not for the SIP's fund \"" + scopeFund + "\": " + row.summary());
+            }
         }
-
-        String fundFilter = findFirstFundName(values);
-        if (!fundFilter.isEmpty()) {
-            logValidatedText("Applied SIP fund filter", fundFilter);
-        } else {
-            ReportLogger.debug("Applied SIP fund filter not exposed clearly. Values=" + values);
-        }
-
-        String folioFilter = findFirstVisibleFolioNumber(values);
-        if (!folioFilter.isEmpty()) {
-            logValidatedText("Applied folio filter", folioFilter);
-        } else {
-            ReportLogger.debug("Applied folio filter not exposed clearly. Values=" + values);
-        }
+        logValidatedText("Your Orders rows", rows.size() + " visible, all for " + scopeFund);
+        validateHistoryRowFields(rows.get(0), "first row");
     }
-
-    private void validateFirstVisiblePastInstalmentRow() {
-        List<String> values = collectVisibleStrings();
-
-        String dateSource = findFirstMatchingValue(values, this::isDateLikeText);
-        String date = extractFirstDateFromText(dateSource);
-        if (date.isEmpty()) {
-            throw new AssertionError("Transaction date not found in past instalments list. Values=" + values);
-        }
-        logValidatedText("Past instalment row date", date);
-
-        String amountSource = findFirstMatchingValue(values, this::isRupeeAmountText);
-        String amount = extractFirstRupeeAmountFromText(amountSource);
-        if (amount.isEmpty()) {
-            throw new AssertionError("Transaction amount not found in past instalments list. Values=" + values);
-        }
-        logValidatedText("Past instalment row amount", amount);
-
-        boolean importedVisible = pageHasText("Imported");
-        if (importedVisible) {
-            logValidatedText("Past instalment row source", "Imported");
-        } else {
-            ReportLogger.debug("Imported source not visible on first past instalment list. Values=" + values);
-        }
-
-        boolean sipInvestmentVisible = pageHasText("SIP Investment") || pageHasText("Investment");
-        if (!sipInvestmentVisible) {
-            throw new AssertionError("SIP Investment transaction type not found in past instalments list. Values=" + values);
-        }
-        logValidatedText("Past instalment row type", "SIP Investment");
-
-        String fundName = findFirstPastInstalmentFundName(values);
-        if (!fundName.isEmpty()) {
-            logValidatedText("Past instalment row fund", fundName);
-        } else {
-            ReportLogger.debug("Past instalment row fund not exposed separately. Values=" + values);
-        }
-    }
-
 
     // =========================================================
     // MSS_013 - OPEN FIRST PAST INSTALMENT TRANSACTION DETAILS
@@ -1605,15 +1577,8 @@ public class ManageSipSwpPage {
 
             recoverTransactionHistoryPageIfNeeded();
 
-            WebElement row = findFirstVisibleTransactionRowElement();
-            if (row == null) {
-                throw new AssertionError("No visible past instalment transaction row found. Values=" + collectVisibleStrings());
-            }
-
-            tapElementCenter(row);
-            sleep(1800);
-            waitForTransactionDetailPage();
-            validateTransactionDetailPage();
+            HistoryRow row = openFirstHistoryRow();
+            validateTransactionDetailPage(row.status());
 
             ReportLogger.pass("First past instalment transaction details validated successfully");
         } catch (Exception e) {
@@ -1622,77 +1587,55 @@ public class ManageSipSwpPage {
     }
 
     private void waitForTransactionDetailPage() {
-        for (int attempt = 1; attempt <= 10; attempt++) {
-            if (isTransactionDetailPageVisible()) {
-                ReportLogger.pass("Transaction detail page is ready");
-                return;
-            }
-
-            sleep(700);
+        if (!waitUntil(this::isTransactionDetailPageVisible, ExecutionProfile.defaultWait())) {
+            throw new AssertionError("Transaction detail page did not load. Values=" + collectVisibleStrings());
         }
 
-        throw new AssertionError("Transaction detail page did not load. Values=" + collectVisibleStrings());
+        ReportLogger.pass("Transaction detail page is ready");
     }
 
-    private void validateTransactionDetailPage() {
-        List<String> values = collectVisibleStringsWithOptionalSmallScroll();
+    /**
+     * Transaction detail (fixture 09), live data only: header status (the description just above "Investor : <name>"),
+     * the investor, the header amount, the "Label\nvalue" fields, then the status-dependent actions. Timeline and failure
+     * reason are logged when shown. The row's status from the list is logged next to the detail status, not asserted.
+     */
+    private void validateTransactionDetailPage(String listRowStatus) {
+        TxnDetail detail = readTransactionDetail();
 
-        String amountSource = findFirstMatchingValue(values, this::isRupeeAmountText);
-        String amount = extractFirstRupeeAmountFromText(amountSource);
+        logValidatedText("Transaction detail status", detail.status());
+        if (listRowStatus != null && !listRowStatus.equalsIgnoreCase(detail.status())) {
+            ReportLogger.info("Status differs: list row \"" + listRowStatus + "\" / detail header \"" + detail.status() + "\"");
+        }
+        logValidatedText("Transaction detail investor", detail.investor());
+        if (sipTestInvestor != null && !sipTestInvestor.equalsIgnoreCase(detail.investor())) {
+            ReportLogger.info("Detail investor \"" + detail.investor() + "\" differs from the selected investor \"" + sipTestInvestor + "\"");
+        }
+
+        String amount = detail.descs().stream().filter(desc -> ROW_AMOUNT.matcher(desc).matches()).findFirst().orElse("");
         if (amount.isEmpty()) {
-            throw new AssertionError("Transaction detail amount not found. Values=" + values);
+            throw new AssertionError("Transaction detail header amount not found | screenDescs=" + detail.descs());
         }
         logValidatedText("Transaction detail amount", amount);
 
-        if (containsAnyValue(values, new String[]{"SIP Investment", "Investment"})) {
-            logValidatedText("Transaction detail type", findFirstContainsValue(values, new String[]{"SIP Investment", "Investment"}));
+        for (String label : new String[]{"Order Type", "Folio", "Price per unit", "No. of units", "TXN ID"}) {
+            logValidatedText("Transaction detail " + label, requireDetailField(detail, label));
+        }
+        String orderVia = detailField(detail, "ORDER via");
+        if (orderVia.isEmpty()) {
+            ReportLogger.debug("ORDER via is not shown on this transaction detail");
         } else {
-            throw new AssertionError("Transaction detail type not found. Values=" + values);
+            logValidatedText("Transaction detail ORDER via", orderVia);
         }
 
-        String dateSource = findFirstMatchingValue(values, this::isDateLikeText);
-        String date = extractFirstDateFromText(dateSource);
-        if (date.isEmpty()) {
-            throw new AssertionError("Transaction detail date not found. Values=" + values);
-        }
-        logValidatedText("Transaction detail date", date);
-
-        String investor = findFirstMatchingValue(values, this::isInvestorValue);
-        if (!investor.isEmpty()) {
-            logValidatedText("Transaction detail investor", investor);
-        } else {
-            ReportLogger.debug("Investor value not exposed on transaction detail. Values=" + values);
+        for (String milestone : detail.descs()) {
+            if (milestone.equals("SIP Registered") || (milestone.startsWith("Order ") && !milestone.startsWith("Order Type"))
+                    || milestone.startsWith("Failure reason")) {
+                logValidatedText("Transaction detail timeline", milestone);
+            }
         }
 
-        String folio = findFirstVisibleFolioNumber(values);
-        if (!folio.isEmpty()) {
-            logValidatedText("Transaction detail folio", folio);
-        } else {
-            ReportLogger.debug("Folio number not exposed on transaction detail. Values=" + values);
-        }
-
-        if (containsAnyValue(values, new String[]{"Price per unit", "Price", "NAV"})) {
-            logValidatedText("Transaction detail price per unit label", findFirstContainsValue(values, new String[]{"Price per unit", "Price", "NAV"}));
-        } else {
-            ReportLogger.debug("Price per unit/NAV label not visible. Values=" + values);
-        }
-
-        String units = findUnitsValueAfterUnitsLabel(values);
-        if (!units.isEmpty()) {
-            logValidatedText("Transaction detail units", units);
-        } else {
-            ReportLogger.debug("Units value not clearly exposed. Values=" + values);
-        }
-
-        if (containsAnyValue(values, new String[]{"Imported", "Manual", "External"})) {
-            logValidatedText("Transaction detail source", findFirstContainsValue(values, new String[]{"Imported", "Manual", "External"}));
-        } else {
-            ReportLogger.debug("Transaction source not clearly visible. Values=" + values);
-        }
-
-        validateTransactionDetailActionButtonsVisibleOnly();
+        validateTransactionDetailActions(detail);
     }
-
 
     // =========================================================
     // MSS_014 - TRANSACTION DETAIL ACTION BUTTONS VISIBLE ONLY
@@ -1700,33 +1643,57 @@ public class ManageSipSwpPage {
 
     public void verifyTransactionDetailActionButtonsVisibleOnly() {
         try {
-            ReportLogger.step("Validating transaction detail Edit/Delete buttons visible only");
+            ReportLogger.step("Validating transaction detail actions for the transaction status (visible only)");
 
             recoverTransactionDetailPageIfNeeded();
             validateTransactionDetailActionButtonsVisibleOnly();
 
-            ReportLogger.pass("Transaction detail action buttons are visible. Edit/Delete were not tapped.");
+            ReportLogger.pass("Transaction detail actions match the status. Nothing was tapped.");
         } catch (Exception e) {
             throw new AssertionError("Transaction detail action button validation failed: " + cleanError(e.getMessage()), e);
         }
     }
 
     private void validateTransactionDetailActionButtonsVisibleOnly() {
-        List<String> values = collectVisibleStrings();
+        validateTransactionDetailActions(readTransactionDetail());
+    }
 
-        boolean editVisible = pageHasText("Edit");
-        boolean deleteVisible = pageHasText("Delete");
+    /**
+     * Edit depends on the transaction status. Failed (fixture 09) or Cancelled: Edit must be ABSENT and "Need help?" present
+     * (it sits below the fold, so a bounded scroll finds it). Other statuses: see the TODO below. Nothing is tapped.
+     */
+    private void validateTransactionDetailActions(TxnDetail detail) {
+        String status = detail.status();
+        boolean editNotOffered = status.equalsIgnoreCase("Failed") || status.equalsIgnoreCase("Cancelled")
+                || status.equalsIgnoreCase("Canceled");
 
-        if (!editVisible) {
-            throw new AssertionError("Edit button not visible on transaction detail page. Values=" + values);
+        if (!editNotOffered) {
+            // TODO(prd-edit-statuses): the PRD does not say which statuses offer Edit; only a Failed order is captured
+            //  (fixture 09). Until it does, a non-Failed/Cancelled order keeps the old expectation (Edit visible).
+            ReportLogger.info("Transaction status \"" + status + "\": expecting Edit to be visible (TODO(prd-edit-statuses))");
+            if (!detail.descs().contains("Edit")) {
+                throw new AssertionError("Edit button not visible on a \"" + status + "\" transaction detail (TODO(prd-edit-statuses))"
+                        + " | screenDescs=" + detail.descs());
+            }
+            logValidatedText("Transaction detail action (status " + status + ")", "Edit visible only - not tapped");
+            return;
         }
 
-        if (!deleteVisible) {
-            throw new AssertionError("Delete button not visible on transaction detail page. Values=" + values);
+        List<String> descs = detail.descs();
+        if (descs.contains("Edit")) {
+            throw new AssertionError("Edit is shown on a " + status + " transaction; it must be absent | screenDescs=" + descs);
         }
-
-        logValidatedText("Transaction detail action button", "Edit visible only - not tapped");
-        logValidatedText("Transaction detail action button", "Delete visible only - not tapped");
+        if (!descs.contains("Need help?")) {
+            scrollDetailPageTo("Need help?");
+            descs = screenDescs();
+            if (descs.contains("Edit")) {
+                throw new AssertionError("Edit is shown on a " + status + " transaction; it must be absent | screenDescs=" + descs);
+            }
+        }
+        if (!descs.contains("Need help?")) {
+            throw new AssertionError("Need help? is not shown on a " + status + " transaction | screenDescs=" + descs);
+        }
+        logValidatedText("Transaction detail action (status " + status + ")", "Edit absent, Need help? visible - not tapped");
     }
 
     // =========================================================
@@ -1738,22 +1705,18 @@ public class ManageSipSwpPage {
         try {
             ReportLogger.step("Returning from transaction detail/history to real SIP details page");
 
-            for (int attempt = 1; attempt <= 6; attempt++) {
+            // Own precondition: a transaction detail page opened from this SIP's past instalments.
+            recoverTransactionDetailPageIfNeeded();
+
+            for (int attempt = 1; attempt <= 4; attempt++) {
                 if (isSipDetailsPageVisible()) {
                     ReportLogger.pass("Real SIP details page is visible after returning from transaction detail/history");
                     return;
                 }
 
-                if (isTransactionDetailPageVisible()) {
-                    ReportLogger.step("Currently on transaction detail. Pressing back to Transaction History | attempt=" + attempt);
-                } else if (isTransactionHistoryPageVisible()) {
-                    ReportLogger.step("Currently on Transaction History. Pressing back to SIP details | attempt=" + attempt);
-                } else {
-                    ReportLogger.step("Current screen is not SIP details yet. Pressing back safely | attempt=" + attempt);
-                }
-
+                ReportLogger.step("Pressing back towards SIP details | attempt=" + attempt);
                 pressBackSilently();
-                sleep(1200);
+                waitUntil(() -> isSipDetailsPageVisible() || isTransactionHistoryPageVisible(), ExecutionProfile.shortWait());
             }
 
             if (isSipDetailsPageVisible()) {
@@ -1763,6 +1726,8 @@ public class ManageSipSwpPage {
 
             throw new AssertionError("Unable to return from transaction detail/history to real SIP details. Values="
                     + collectVisibleStrings());
+        } catch (AssertionError e) {
+            throw e;
         } catch (Exception e) {
             throw new AssertionError("Return from transaction detail/history to SIP details failed: "
                     + cleanError(e.getMessage()), e);
@@ -1902,14 +1867,66 @@ public class ManageSipSwpPage {
     // MSS_017 - TRANSACTION HISTORY FILTERS SCREEN
     // =========================================================
 
+    private static final List<String> FILTER_CATEGORIES = List.of("Date", "Fund Name", "Transaction Type", "Status");
+    private static final List<String> FILTER_DATE_PRESETS = List.of(
+            "Last one month", "Last three month", "Last six month", "Last one year");
+    private static final List<String> FILTER_TRANSACTION_TYPES = List.of(
+            "Buy Investment", "SIP/Systematic Investment", "Redemption", "SWP Redemption", "SIP Cancellation",
+            "SIP Registration", "Switch", "SWP Cancellation", "SWP Registration");
+    private static final List<String> FILTER_STATUSES = List.of("Completed", "Pending", "Failed", "Cancelled");
+    /** Descriptions of the Add Filter screen that are not fund options (fixture 08). */
+    private static final Set<String> FILTER_NON_FUND_DESCS = Set.of(
+            "Date", "Fund Name", "Transaction Type", "Status", "All", "OR", "From", "To", "Enter Date", "Apply Filters",
+            "Add Filter", "Go back",
+            "Last one month", "Last three month", "Last six month", "Last one year",
+            "Buy Investment", "SIP/Systematic Investment", "Redemption", "SWP Redemption", "SIP Cancellation",
+            "SIP Registration", "Switch", "SWP Cancellation", "SWP Registration",
+            "Completed", "Pending", "Failed", "Cancelled");
+
+    /**
+     * Filters (fixture 08): open Filters, wait for "Add Filter", check the options of each category, select one Status
+     * option, Apply Filters, then Transaction History shows rows that all have that status, or an empty state.
+     * Fund names are live data and are not asserted. The status picked is the first row's status when it is one of the
+     * four, so the filtered list is expected to keep that row.
+     */
     public void verifyTransactionHistoryFiltersScreen() {
         try {
             ReportLogger.step("Validating Transaction History Filters/Add Filter screen");
 
             recoverTransactionHistoryPageIfNeeded();
-            openTransactionHistoryFiltersScreen();
-            validateTransactionHistoryFiltersScreen();
-            returnToTransactionHistoryFromSecondaryScreen("Filters screen");
+            selectHistoryTab(HistoryTab.YOUR_ORDERS);
+
+            List<HistoryRow> before = waitForRowsOrEmptyState("before opening Filters");
+            String chosenStatus = before.isEmpty() || !FILTER_STATUSES.contains(before.get(0).status())
+                    ? "Completed" : before.get(0).status();
+
+            openAddFilterScreen();
+            for (String category : FILTER_CATEGORIES) {
+                assertFilterCategoryOptions(category);
+            }
+
+            // TODO(filter-checked-state): fixture 08 did not capture the checked state of an option or the applied-filter
+            //  UI, so the toggle semantics (option replaces "All") are assumed; the rows assertion below shows it if wrong.
+            if (!tapIfVisible(byDesc(chosenStatus), "Status option " + chosenStatus)) {
+                throw new AssertionError("Status option \"" + chosenStatus + "\" not found | screenDescs=" + screenDescs());
+            }
+            if (!tapIfVisible(byDesc("Apply Filters"), "Apply Filters")) {
+                throw new AssertionError("Apply Filters not found | screenDescs=" + screenDescs());
+            }
+
+            if (!waitUntil(() -> isTransactionHistoryPageVisible() && !isVisible(byDesc("Add Filter")),
+                    ExecutionProfile.defaultWait())) {
+                throw new AssertionError("Transaction History was not shown after Apply Filters | screenDescs=" + screenDescs());
+            }
+            List<HistoryRow> filtered = waitForRowsOrEmptyState("after applying the Status filter " + chosenStatus);
+            for (HistoryRow row : filtered) {
+                if (!row.status().equalsIgnoreCase(chosenStatus)) {
+                    throw new AssertionError("Status filter \"" + chosenStatus + "\" applied but a row has another status: "
+                            + row.summary());
+                }
+            }
+            logValidatedText("Status filter " + chosenStatus,
+                    filtered.isEmpty() ? "empty state (a valid result)" : filtered.size() + " visible row(s), all " + chosenStatus);
 
             ReportLogger.pass("Transaction History Filters screen validated successfully");
         } catch (Exception e) {
@@ -1917,109 +1934,207 @@ public class ManageSipSwpPage {
         }
     }
 
-    private void openTransactionHistoryFiltersScreen() {
+    private void openAddFilterScreen() {
         ReportLogger.step("Opening Filters control from Transaction History");
 
-        recoverTransactionHistoryPageIfNeeded();
-
-        if (!tapTransactionHistoryControl(new String[]{"Filters", "Filter", "Add Filter", "Add Filters"}, "Filters")) {
-            throw new AssertionError("Filters control not found on Transaction History page. Values=" + collectVisibleStrings());
+        if (!tapIfVisible(byDesc("Filters"), "Filters control")) {
+            throw new AssertionError("Filters control not found on Transaction History | screenDescs=" + screenDescs());
         }
-
-        waitForFiltersScreen();
+        if (!waitUntil(() -> isVisible(byDesc("Add Filter")), ExecutionProfile.defaultWait())) {
+            throw new AssertionError("Add Filter screen did not open | screenDescs=" + screenDescs());
+        }
+        ReportLogger.pass("Add Filter screen is visible");
     }
 
-    private void waitForFiltersScreen() {
-        for (int attempt = 1; attempt <= 10; attempt++) {
-            if (isTransactionHistoryFiltersScreenVisible()) {
-                ReportLogger.pass("Transaction History Filters/Add Filter screen is visible");
+    /** The "All" row of a category pane (fixture 08): one ImageView holding the checkbox (left) and the expand chevron (right). */
+    private static final By FILTER_ALL_ROW = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.ImageView\").description(\"All\")");
+    /** Chevron tap points as a fraction of the "All" row's width, measured from its right edge (first try, then the retry). */
+    private static final double CHEVRON_FROM_RIGHT_FIRST = 0.06;
+    private static final double CHEVRON_FROM_RIGHT_RETRY = 0.03;
+
+    /**
+     * Taps one category of Add Filter, expands its option list when it is collapsed, and checks the options (fixture 08).
+     * Never taps an option, Enter Date, or the checkbox side of "All".
+     */
+    private void assertFilterCategoryOptions(String category) {
+        if (!tapIfVisible(byDesc(category), "Add Filter category " + category)) {
+            throw new AssertionError("Add Filter category \"" + category + "\" not found | screenDescs=" + screenDescs());
+        }
+
+        List<String> expected = switch (category) {
+            case "Date" -> {
+                List<String> date = new ArrayList<>(FILTER_DATE_PRESETS);
+                date.add("From");
+                date.add("To");
+                yield date;
+            }
+            case "Transaction Type" -> FILTER_TRANSACTION_TYPES;
+            case "Status" -> FILTER_STATUSES;
+            default -> List.of();
+        };
+
+        // The right pane is ready when its options or its "All" row are shown.
+        if (!waitUntil(() -> filterOptionsShown(category, expected) || isVisible(FILTER_ALL_ROW), ExecutionProfile.shortWait())) {
+            throw new AssertionError("Add Filter > " + category + " pane did not show its options or its \"All\" row"
+                    + " | screenDescs=" + screenDescs());
+        }
+        expandFilterCategoryIfCollapsed(category, expected);
+
+        if (category.equals("Fund Name")) {
+            List<String> funds = new ArrayList<>();
+            boolean shown = waitUntil(() -> {
+                funds.clear();
+                funds.addAll(fundOptions(screenDescs()));
+                return !funds.isEmpty();
+            }, ExecutionProfile.shortWait());
+            if (!shown) {
+                throw new AssertionError("Fund Name shows no fund option | screenDescs=" + screenDescs());
+            }
+            logValidatedText("Add Filter > Fund Name", funds.size() + " fund option(s)");
+            return;
+        }
+
+        List<String> missing = new ArrayList<>();
+        boolean shown = waitUntil(() -> {
+            List<String> descs = screenDescs();
+            missing.clear();
+            expected.stream().filter(option -> !descs.contains(option)).forEach(missing::add);
+            if (category.equals("Date") && descs.stream().filter("Enter Date"::equals).count() < 2) {
+                missing.add("Enter Date (x2, From/To)");
+            }
+            return missing.isEmpty();
+        }, ExecutionProfile.shortWait());
+        if (!shown) {
+            throw new AssertionError("Add Filter > " + category + " is missing " + missing + " | screenDescs=" + screenDescs());
+        }
+        logValidatedText("Add Filter > " + category, expected.size() + " expected option(s) visible");
+    }
+
+    /** True when the category's option nodes are on screen (Fund Name: any node that is not a known label). */
+    private boolean filterOptionsShown(String category, List<String> expected) {
+        List<String> descs = screenDescs();
+        return category.equals("Fund Name")
+                ? !fundOptions(descs).isEmpty()
+                : expected.stream().anyMatch(descs::contains);
+    }
+
+    /**
+     * Expands the category only when it is collapsed (only "All" showing). The chevron is at the right edge of the "All"
+     * row, so the row's rect is read and a W3C tap lands 6% of the width in from the right edge, at the vertical centre; if
+     * no option appears, once more at 3%. The left half (the checkbox) is never tapped. When the row exposes a checked
+     * state it must be unchanged afterwards; when it does not, that is logged.
+     */
+    private void expandFilterCategoryIfCollapsed(String category, List<String> expected) {
+        if (filterOptionsShown(category, expected)) {
+            ReportLogger.pass("Add Filter > " + category + ": options are already shown (not collapsed)");
+            return;
+        }
+
+        WebElement allRow = findVisibleElement(FILTER_ALL_ROW);
+        if (allRow == null) {
+            throw new AssertionError("Add Filter > " + category + " is collapsed but its \"All\" row was not found"
+                    + " | screenDescs=" + screenDescs());
+        }
+        Rectangle row = allRow.getRect();
+        String stateBefore = allRowState(allRow);
+
+        for (double fromRight : new double[]{CHEVRON_FROM_RIGHT_FIRST, CHEVRON_FROM_RIGHT_RETRY}) {
+            int x = row.getX() + row.getWidth() - (int) Math.round(row.getWidth() * fromRight);
+            int y = row.getY() + row.getHeight() / 2;
+            if (x <= row.getX() + row.getWidth() / 2) {
+                throw new AssertionError("Refusing to tap the left half of the \"All\" row (checkbox side): x=" + x + " row=" + row);
+            }
+            ReportLogger.step("Add Filter > " + category + " is collapsed: tapping the chevron of \"All\" at x=" + x + " y=" + y
+                    + " (" + Math.round(fromRight * 100) + "% in from the right edge of " + row + ")");
+            tapByCoordinates(x, y);
+
+            boolean expanded = waitUntil(() -> filterOptionsShown(category, expected),
+                    fromRight == CHEVRON_FROM_RIGHT_FIRST ? ExecutionProfile.defaultWait() : ExecutionProfile.shortWait());
+            if (expanded) {
+                verifyAllRowNotToggled(category, stateBefore);
                 return;
             }
-
-            sleep(700);
         }
-
-        throw new AssertionError("Filters/Add Filter screen did not open. Values=" + collectVisibleStrings());
+        // Still collapsed: the caller's own wait fails with the category's message.
+        ReportLogger.info("Add Filter > " + category + " is still collapsed after tapping the chevron at 6% and 3%");
     }
 
-    
-    private boolean isTransactionHistoryFiltersScreenVisible() {
-        List<String> values = collectVisibleStrings();
-
-        boolean hasStrongFilterTitle = containsAnyValue(values, new String[]{
-                "Add Filter",
-                "Filter Transactions",
-                "Transaction Filters"
-        });
-
-        boolean hasGenericFilterTitle = containsAnyValue(values, new String[]{"Filters", "Filter"});
-        boolean hasFilterCategory = !findFirstFilterCategoryText(values).isEmpty();
-        boolean hasFilterAction = containsAnyValue(values, new String[]{
-                "Apply Filters",
-                "Apply",
-                "Reset",
-                "Clear",
-                "Done"
-        });
-
-        boolean historyVisible = isTransactionHistoryPageVisible();
-
-        /*
-         * Transaction History itself contains the "Filters" control and "Funds" tab.
-         * Do not treat that base page as the filter screen unless a stronger filter
-         * screen title/action/category is exposed.
-         */
-        if (historyVisible && !hasStrongFilterTitle && !hasFilterAction && !hasFilterCategory) {
-            return false;
+    /** "checked=..;selected=.." when the row is checkable (the state can be compared), "" when the row does not expose a state. */
+    private String allRowState(WebElement allRow) {
+        if (allRow == null) {
+            return "";
         }
-
-        return (hasStrongFilterTitle || hasGenericFilterTitle)
-                && (hasFilterCategory || hasFilterAction || !historyVisible);
+        try {
+            if (!"true".equals(allRow.getAttribute("checkable"))) {
+                return "";
+            }
+            return "checked=" + allRow.getAttribute("checked") + ";selected=" + allRow.getAttribute("selected");
+        } catch (StaleElementReferenceException staleNode) {
+            return "";
+        }
     }
 
-    
-    private void validateTransactionHistoryFiltersScreen() {
-        List<String> values = collectVisibleStrings();
-
-        String title = findFirstContainsValue(values, new String[]{
-                "Add Filter",
-                "Filters",
-                "Filter Transactions",
-                "Transaction Filters"
-        });
-        if (title.isEmpty()) {
-            throw new AssertionError("Filters/Add Filter title not visible. Values=" + values);
+    private void verifyAllRowNotToggled(String category, String stateBefore) {
+        String stateAfter = allRowState(findVisibleElement(FILTER_ALL_ROW));
+        if (stateBefore.isEmpty() || stateAfter.isEmpty()) {
+            ReportLogger.info("Add Filter > " + category + ": the \"All\" row does not expose a checked state (checkable is not true);"
+                    + " \"not toggled\" cannot be verified, only that the left/checkbox half was never tapped");
+            return;
         }
-        logValidatedText("Transaction History Filters title", title);
-
-        String category = findFirstFilterCategoryText(values);
-        if (!category.isEmpty()) {
-            logValidatedText("Transaction History Filters category", category);
-        } else {
-            throw new AssertionError("No real filter category visible. Investor dropdown text must not be counted as a category. Values="
-                    + values);
+        if (!stateBefore.equals(stateAfter)) {
+            throw new AssertionError("Add Filter > " + category + ": expanding toggled the \"All\" checkbox (before "
+                    + stateBefore + ", after " + stateAfter + ")");
         }
+        logValidatedText("Add Filter > " + category + " \"All\" checkbox", "unchanged after expanding (" + stateAfter + ")");
+    }
 
-        String action = findFirstContainsValue(values, new String[]{"Apply Filters", "Apply", "Reset", "Clear", "Done"});
-        if (!action.isEmpty()) {
-            logValidatedText("Transaction History Filters action", action);
-        } else {
-            throw new AssertionError("Filter action button not visible. Values=" + values);
-        }
+    private List<String> fundOptions(List<String> descs) {
+        return descs.stream()
+                .filter(desc -> !desc.isBlank()
+                        && !FILTER_NON_FUND_DESCS.contains(desc)
+                        && !desc.contains("Shows investor selection list"))
+                .toList();
     }
 
     // =========================================================
     // MSS_018 - UPDATE TRANSACTIONS PAGE AND RETURN
+    // Evidence: fixtures/manage-sip-swp 07 (All Transactions, "Update Transactions"), 10 (the page).
     // =========================================================
+
+    /** Update Transactions page anchor (fixture 10): this Button starts a real CAS import, so it is only ever looked at. */
+    private static final By UPDATE_HOLDINGS_BUTTON = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.Button\").description(\"Update Mutual Fund Holdings\")");
 
     public void verifyUpdateTransactionsPageAndReturn() {
         try {
             ReportLogger.step("Validating Update Transactions page and safe return");
 
             recoverTransactionHistoryPageIfNeeded();
-            openUpdateTransactionsPage();
-            validateUpdateTransactionsPage();
-            returnToTransactionHistoryFromSecondaryScreen("Update Transactions page");
+            selectHistoryTab(HistoryTab.ALL_TRANSACTIONS);
+
+            if (!waitUntil(() -> isVisible(UPDATE_TRANSACTIONS), ExecutionProfile.shortWait())) {
+                throw new AssertionError("Update Transactions is not shown under All Transactions | screenDescs=" + screenDescs());
+            }
+            if (!tapIfVisible(UPDATE_TRANSACTIONS, "Update Transactions")) {
+                throw new AssertionError("Update Transactions disappeared before it was tapped | screenDescs=" + screenDescs());
+            }
+
+            if (!waitUntil(this::isUpdateTransactionsPageVisible, ExecutionProfile.defaultWait())) {
+                throw new AssertionError("Update Transactions page did not open: expected \"Import your funds\","
+                        + " \"Directly import CAS from MF Central\" and the Update Mutual Fund Holdings button"
+                        + " | screenDescs=" + screenDescs());
+            }
+            logValidatedText("Update Transactions page", "Import your funds, Directly import CAS from MF Central,"
+                    + " Update Mutual Fund Holdings button (not tapped)");
+            logUpdateTransactionsLiveValues();
+
+            backWithinApp("Update Transactions -> Transaction History");
+            if (!waitUntil(() -> isTransactionHistoryPageVisible() && !isUpdateTransactionsPageVisible(),
+                    ExecutionProfile.defaultWait())) {
+                throw new AssertionError("Transaction History is not shown after back from Update Transactions"
+                        + " | screenDescs=" + screenDescs());
+            }
 
             ReportLogger.pass("Update Transactions page validated successfully without starting import/update action");
         } catch (Exception e) {
@@ -2027,101 +2142,33 @@ public class ManageSipSwpPage {
         }
     }
 
-    private void openUpdateTransactionsPage() {
-        ReportLogger.step("Opening Update Transactions from Transaction History");
-
-        recoverTransactionHistoryPageIfNeeded();
-
-        if (!tapTransactionHistoryControl(new String[]{"Update Transactions", "Update Transaction", "Update"}, "Update Transactions")) {
-            throw new AssertionError("Update Transactions control not found. Values=" + collectVisibleStrings());
-        }
-
-        waitForUpdateTransactionsPage();
-    }
-
-    private void waitForUpdateTransactionsPage() {
-        for (int attempt = 1; attempt <= 12; attempt++) {
-            if (isUpdateTransactionsPageVisible()) {
-                ReportLogger.pass("Update Transactions page is visible");
-                return;
-            }
-
-            sleep(700);
-        }
-
-        throw new AssertionError("Update Transactions page did not open. Values=" + collectVisibleStrings());
-    }
-
+    /** Positive anchor of fixture 10. Transaction History has an "Update Transactions" action but none of these. */
     private boolean isUpdateTransactionsPageVisible() {
-        List<String> values = collectVisibleStrings();
-
-        boolean hasUpdateTitle = containsAnyValue(values, new String[]{
-                "Update Transactions",
-                "Update Transaction",
-                "Import Transactions",
-                "Import transaction",
-                "Add Transactions"
-        });
-
-        boolean hasStrongUpdatePageContent = containsAnyValue(values, new String[]{
-                "Import your",
-                "Import from",
-                "Import via",
-                "CAS",
-                "Consolidated Account Statement",
-                "Email",
-                "Upload",
-                "Statement",
-                "Auto-read",
-                "Fetch",
-                "Manual Entry",
-                "Add manually"
-        });
-
-        /*
-         * Transaction History itself has an "Update Transactions" action and rows
-         * with source "Imported". Do not mistake that page for the update/import
-         * page unless stronger update-page content is present.
-         */
-        if (isTransactionHistoryPageVisible() && !hasStrongUpdatePageContent) {
-            return false;
-        }
-
-        return hasUpdateTitle || hasStrongUpdatePageContent;
+        List<String> descs = screenDescs();
+        return descs.contains("Import your funds")
+                && descs.contains("Directly import CAS from MF Central")
+                && isVisible(UPDATE_HOLDINGS_BUTTON);
     }
 
-    private void validateUpdateTransactionsPage() {
-        List<String> values = collectVisibleStrings();
+    /** "Imports Available" and the investor shown are live values (fixture 10 saw -744 and another investor): logged only. */
+    private void logUpdateTransactionsLiveValues() {
+        List<DescSnapshot.Entry> entries = DescSnapshot.screen(driver);
 
-        String title = findFirstContainsValue(values, new String[]{
-                "Update Transactions",
-                "Update Transaction",
-                "Import Transactions",
-                "Import transaction",
-                "Add Transactions"
-        });
-        if (title.isEmpty()) {
-            throw new AssertionError("Update Transactions title not visible. Values=" + values);
+        String imports = "not shown";
+        for (int i = 0; i < entries.size(); i++) {
+            if (normalizeSpaces(entries.get(i).desc()).startsWith("Imports Available")) {
+                imports = i + 1 < entries.size() ? normalizeSpaces(entries.get(i + 1).desc()) : "(no value)";
+                break;
+            }
         }
-        logValidatedText("Update Transactions page title", title);
+        ReportLogger.info("Update Transactions: Imports Available = " + imports + " (logged, not asserted)");
 
-        String updateOption = findFirstContainsValue(values, new String[]{
-                "Import",
-                "CAS",
-                "Consolidated Account Statement",
-                "Email",
-                "Upload",
-                "Statement",
-                "Portfolio",
-                "Auto-read",
-                "Fetch",
-                "Manual"
-        });
-        if (!updateOption.isEmpty()) {
-            logValidatedText("Update Transactions visible option", updateOption);
-        } else {
-            ReportLogger.debug("Update/import options not exposed clearly. Values=" + values);
-        }
+        String investor = entries.stream()
+                .map(entry -> normalizeSpaces(entry.desc()))
+                .filter(desc -> desc.contains(", Select Investor, Shows investor selection list"))
+                .map(desc -> desc.substring(0, desc.indexOf(", Select Investor")))
+                .findFirst().orElse("not shown");
+        ReportLogger.info("Update Transactions: investor shown = " + investor + " (logged, not asserted)");
     }
 
     // =========================================================
@@ -2133,11 +2180,20 @@ public class ManageSipSwpPage {
             ReportLogger.step("Validating Transaction History Sort apply flow");
 
             recoverTransactionHistoryPageIfNeeded();
+            selectHistoryTab(HistoryTab.YOUR_ORDERS);
+            waitForRows("No rows before sort: Your Orders must list at least one transaction to apply a sort to");
+
             openTransactionHistorySortUi();
             selectSafeSortOptionIfVisible();
             tapSortDoneOrApplyIfVisible();
             waitForTransactionHistoryPage();
-            validateFirstVisiblePastInstalmentRow();
+
+            // The list reloads after Apply: wait for rows to reappear before reading any date.
+            List<HistoryRow> rows = waitForRows("No rows after sort");
+            for (HistoryRow row : rows) {
+                validateHistoryRowFields(row, "row after sort");
+            }
+            logValidatedText("Rows after sort", rows.size() + " visible, every date/status/type/amount well-formed");
 
             ReportLogger.pass("Transaction History Sort apply flow validated successfully");
         } catch (Exception e) {
@@ -2145,7 +2201,6 @@ public class ManageSipSwpPage {
         }
     }
 
-    
     private void selectSafeSortOptionIfVisible() {
         ReportLogger.step("Selecting first safe Sort option if exposed");
 
@@ -2229,13 +2284,246 @@ public class ManageSipSwpPage {
     }
     private void tapSortDoneOrApplyIfVisible() {
         if (tapAnyVisibleTextOrDescription(new String[]{"Done", "Apply", "OK", "Ok"}, "Sort Done/Apply action")) {
-            sleep(1600);
             return;
         }
 
         ReportLogger.debug("Sort Done/Apply action not exposed. Pressing back to close Sort UI safely.");
-        pressBackSilently();
-        sleep(1400);
+        backWithinApp("closing the Sort UI");
+    }
+
+    // =========================================================
+    // TRANSACTION HISTORY: tabs, rows, detail (fixtures 06, 07, 09)
+    // Rows are matched by their description pattern, not by class: the class differs per tab (View on Your Orders,
+    // ImageView on All Transactions). Never use the ", tab N of M" suffix of a tab.
+    // =========================================================
+
+    private static final By TAB_YOUR_ORDERS = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Your Orders\")");
+    private static final By TAB_ALL_TRANSACTIONS = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"All Transactions\")");
+    /** "Funds, tab 1 of 7" on Transaction History but "Funds / SIFs, tab 1 of 7" on Update Transactions (fixture 10). */
+    private static final By ASSET_TAB_FUNDS = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Funds\")");
+    /** View "Update Transactions": exists only under All Transactions (fixture 07). */
+    private static final By UPDATE_TRANSACTIONS = AppiumBy.accessibilityId("Update Transactions");
+
+    /**
+     * "<d MMMM, yyyy>\n<status>\n<fund>\n<type>\n<amount>" (fixtures 06, 07). Matched client-side on one page-source read:
+     * a server-side descriptionMatches selector with backslashes found no rows on the device (MSS_006, All Transactions).
+     */
+    private static final String ROW_DESC_REGEX = "(?s)^\\d{1,2} [A-Z][a-z]+, \\d{4}\\n.+";
+    private static final Pattern ROW_DESC = Pattern.compile(ROW_DESC_REGEX);
+    private static final Pattern ROW_AMOUNT = Pattern.compile("₹\\s?[0-9,]+(\\.[0-9]+)?");
+    private static final DateTimeFormatter ROW_DATE = DateTimeFormatter.ofPattern("d MMMM, uuuu", Locale.ENGLISH);
+    /**
+     * TODO(th-empty-state-fixture): an empty Transaction History has not been captured; this "No transactions/records/..."
+     * pattern is an assumption. A list that is empty without this text fails with the screen's descriptions.
+     */
+    private static final By TH_EMPTY_STATE = AppiumBy.androidUIAutomator(
+            TextNormalizer.descriptionMatchesSelector("(?is)^no (transactions?|records?|data|orders?).*"));
+
+    private enum HistoryTab { YOUR_ORDERS, ALL_TRANSACTIONS }
+
+    /** One transaction row of the list; the parts come from splitting its description on line breaks. */
+    private record HistoryRow(String date, String status, String fund, String type, String amount, DescSnapshot.Bounds bounds) {
+        String summary() {
+            return date + " | " + status + " | " + fund + " | " + type + " | " + amount;
+        }
+    }
+
+    /** The transaction detail page: header status, investor, and every description with its bounds. */
+    private record TxnDetail(String status, String investor, List<DescSnapshot.Entry> entries) {
+        List<String> descs() {
+            return entries.stream().map(entry -> entry.desc().replace("\r", "").replace("\n", " ").trim()).toList();
+        }
+    }
+
+    /** Fails with the screen's descriptions unless the locator is visible within the short wait. */
+    private void requireVisible(By locator, String label) {
+        if (!waitUntil(() -> isVisible(locator), ExecutionProfile.shortWait())) {
+            throw new AssertionError(label + " not visible | screenDescs=" + screenDescs());
+        }
+        logValidatedText(label, "visible");
+    }
+
+    /** Asset tabs exist only under All Transactions, so a visible Funds tab means that tab is the active one. */
+    private boolean isAllTransactionsTabActive() {
+        return isVisible(ASSET_TAB_FUNDS);
+    }
+
+    private void selectHistoryTab(HistoryTab tab) {
+        boolean wantAll = tab == HistoryTab.ALL_TRANSACTIONS;
+        String name = wantAll ? "All Transactions" : "Your Orders";
+        if (isAllTransactionsTabActive() == wantAll) {
+            ReportLogger.pass(name + " tab is already active");
+            return;
+        }
+
+        if (!tapIfVisible(wantAll ? TAB_ALL_TRANSACTIONS : TAB_YOUR_ORDERS, name + " tab")) {
+            throw new AssertionError(name + " tab not found | screenDescs=" + screenDescs());
+        }
+        if (!waitUntil(() -> isAllTransactionsTabActive() == wantAll, ExecutionProfile.defaultWait())) {
+            throw new AssertionError(name + " tab did not become active (asset tabs "
+                    + (wantAll ? "should" : "should not") + " be shown) | screenDescs=" + screenDescs());
+        }
+    }
+
+    /** Rows currently on screen, in list order, parsed from their descriptions in one page-source read. */
+    private List<HistoryRow> readHistoryRows() {
+        List<HistoryRow> rows = new ArrayList<>();
+        for (DescSnapshot.Entry entry : DescSnapshot.screen(driver)) {
+            if (entry.bounds().width() <= 0 || entry.bounds().height() <= 0) {
+                continue;
+            }
+            HistoryRow row = parseHistoryRow(entry.desc(), entry.bounds());
+            if (row != null) {
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    private HistoryRow parseHistoryRow(String desc, DescSnapshot.Bounds bounds) {
+        if (desc == null || !ROW_DESC.matcher(desc).matches()) {
+            return null;
+        }
+        String[] parts = desc.replace("\r", "").split("\n");
+        if (parts.length < 4) {
+            return null;
+        }
+        return new HistoryRow(parts[0].trim(), parts[1].trim(), parts[2].trim(), parts[3].trim(),
+                parts.length > 4 ? parts[4].trim() : "", bounds);
+    }
+
+    /** Waits for at least one row; the failure message is the given text plus what the screen shows. */
+    private List<HistoryRow> waitForRows(String failureMessage) {
+        List<HistoryRow> rows = new ArrayList<>();
+        boolean found = waitUntil(() -> {
+            List<HistoryRow> read = readHistoryRows();
+            if (read.isEmpty()) {
+                return false;
+            }
+            rows.clear();
+            rows.addAll(read);
+            return true;
+        }, ExecutionProfile.defaultWait());
+        if (!found) {
+            throw new AssertionError(failureMessage + " | screenDescs=" + screenDescs());
+        }
+        return rows;
+    }
+
+    /** Waits for at least one row or the empty state; returns the rows (empty list = the empty state is showing). */
+    private List<HistoryRow> waitForRowsOrEmptyState(String when) {
+        List<HistoryRow> rows = new ArrayList<>();
+        boolean settled = waitUntil(() -> {
+            List<HistoryRow> read = readHistoryRows();
+            if (!read.isEmpty()) {
+                rows.clear();
+                rows.addAll(read);
+                return true;
+            }
+            return isVisible(TH_EMPTY_STATE);
+        }, ExecutionProfile.defaultWait());
+        if (!settled) {
+            throw new AssertionError("Neither a transaction row nor an empty state appeared " + when
+                    + " | screenDescs=" + screenDescs());
+        }
+        if (rows.isEmpty()) {
+            ReportLogger.info("Transaction list shows its empty state " + when);
+        }
+        return rows;
+    }
+
+    private void validateHistoryRowFields(HistoryRow row, String which) {
+        try {
+            LocalDate.parse(row.date(), ROW_DATE);
+        } catch (DateTimeParseException badDate) {
+            throw new AssertionError("Transaction " + which + " has a malformed date \"" + row.date() + "\": " + row.summary(), badDate);
+        }
+        if (row.status().isBlank() || row.type().isBlank()) {
+            throw new AssertionError("Transaction " + which + " has a blank status or type: " + row.summary());
+        }
+        if (!ROW_AMOUNT.matcher(row.amount()).matches()) {
+            throw new AssertionError("Transaction " + which + " has no rupee amount: " + row.summary());
+        }
+        logValidatedText("Transaction " + which, row.summary());
+    }
+
+    /** Your Orders header (fixture 06): the fund description sits directly above "SIP ID <id>"; that fund scopes the rows. */
+    private String readSipScopeFund() {
+        List<DescSnapshot.Entry> entries = DescSnapshot.screen(driver);
+        for (int i = 1; i < entries.size(); i++) {
+            if (normalizeSpaces(entries.get(i).desc()).startsWith("SIP ID ")) {
+                String fund = normalizeSpaces(entries.get(i - 1).desc());
+                if (fund.isEmpty() || fund.startsWith("All Transactions") || fund.startsWith("Your Orders")) {
+                    break;
+                }
+                return fund;
+            }
+        }
+        throw new AssertionError("Your Orders is not scoped to a SIP: the fund + \"SIP ID ...\" header is not shown | screenDescs="
+                + entries.stream().map(entry -> normalizeSpaces(entry.desc())).toList());
+    }
+
+    /** Taps the centre of the first row of Your Orders (top of the list), read just before from the page source. */
+    private HistoryRow openFirstHistoryRow() {
+        selectHistoryTab(HistoryTab.YOUR_ORDERS);
+        List<HistoryRow> rows = waitForRows("No visible past instalment transaction row on Your Orders");
+
+        HistoryRow first = rows.get(0);
+        ReportLogger.step("Opening transaction row: " + first.summary());
+        tapByCoordinates((first.bounds().left() + first.bounds().right()) / 2,
+                (first.bounds().top() + first.bounds().bottom()) / 2);
+        waitForTransactionDetailPage();
+        return first;
+    }
+
+    /** Reads the transaction detail from one page-source read (fixture 09). */
+    private TxnDetail readTransactionDetail() {
+        List<DescSnapshot.Entry> entries = DescSnapshot.screen(driver);
+
+        DescSnapshot.Entry investorEntry = entries.stream()
+                .filter(entry -> normalizeSpaces(entry.desc()).startsWith("Investor : "))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Transaction detail: \"Investor : <name>\" not found | screenDescs="
+                        + entries.stream().map(entry -> normalizeSpaces(entry.desc())).toList()));
+        String investor = normalizeSpaces(investorEntry.desc()).substring("Investor : ".length()).trim();
+
+        DescSnapshot.Entry statusEntry = entries.stream()
+                .filter(entry -> entry.bounds().top() < investorEntry.bounds().top()
+                        && !normalizeSpaces(entry.desc()).equals("Go back"))
+                .max(Comparator.comparingInt(entry -> entry.bounds().top()))
+                .orElseThrow(() -> new AssertionError("Transaction detail: no status above \"Investor : " + investor + "\""));
+        return new TxnDetail(normalizeSpaces(statusEntry.desc()), investor, entries);
+    }
+
+    /** Value of a "<label>\n<value>" field of the detail page, or "" when the field is not shown. */
+    private String detailField(TxnDetail detail, String label) {
+        for (DescSnapshot.Entry entry : detail.entries()) {
+            String desc = entry.desc().replace("\r", "");
+            if (desc.startsWith(label + "\n")) {
+                return normalizeSpaces(desc.substring(label.length() + 1));
+            }
+        }
+        return "";
+    }
+
+    private String requireDetailField(TxnDetail detail, String label) {
+        String value = detailField(detail, label);
+        if (value.isEmpty()) {
+            throw new AssertionError("Transaction detail field \"" + label + "\" is missing or blank | screenDescs=" + detail.descs());
+        }
+        return value;
+    }
+
+    /** Bounded scroll (PageScroller: slow drags, never a fling) on the transaction detail page until the text shows. */
+    private void scrollDetailPageTo(String text) {
+        try {
+            new PageScroller(driver, "Go back").scrollUntilVisible(text);
+        } catch (IllegalStateException notFound) {
+            throw new AssertionError("\"" + text + "\" was not found after a bounded scroll of the transaction detail page: "
+                    + cleanError(notFound.getMessage()), notFound);
+        } finally {
+            invalidateVisibleStringsCache();
+        }
     }
 
     // =========================================================
@@ -2303,46 +2591,6 @@ public class ManageSipSwpPage {
     }
 
     
-    private void returnToTransactionHistoryFromSecondaryScreen(String screenName) {
-        ReportLogger.step("Returning from " + screenName + " to Transaction History");
-
-        /*
-         * These screens are full pages in this flow, so the fastest and safest
-         * recovery is one immediate Back, followed by a short clean-history wait.
-         */
-        pressBackSilently();
-        sleep(900);
-
-        for (int attempt = 1; attempt <= 8; attempt++) {
-            if (isCleanTransactionHistoryPageVisible()) {
-                ReportLogger.pass("Transaction History is visible after returning from " + screenName);
-                return;
-            }
-
-            sleep(500);
-        }
-
-        /*
-         * One extra Back handles Android/Flutter cases where the first Back closes
-         * keyboard/focus or an intermediate sheet instead of the page.
-         */
-        pressBackSilently();
-        sleep(900);
-
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            if (isCleanTransactionHistoryPageVisible()) {
-                ReportLogger.pass("Transaction History is visible after returning from " + screenName);
-                return;
-            }
-
-            sleep(500);
-        }
-
-        throw new AssertionError("Unable to return to clean Transaction History from " + screenName
-                + " | values=" + collectVisibleStrings());
-    }
-
-
     private void recoverTransactionHistoryPageIfNeeded() {
         if (isTransactionHistoryPageVisible() && !isTransactionDetailPageVisible()) {
             ReportLogger.pass("Transaction History page is already visible");
@@ -2351,9 +2599,8 @@ public class ManageSipSwpPage {
 
         if (isTransactionDetailPageVisible()) {
             pressBackSilently();
-            sleep(1400);
 
-            if (isTransactionHistoryPageVisible()) {
+            if (waitUntil(this::isTransactionHistoryPageVisible, ExecutionProfile.shortWait())) {
                 ReportLogger.pass("Recovered to Transaction History from transaction detail");
                 return;
             }
@@ -2366,7 +2613,6 @@ public class ManageSipSwpPage {
                     + " | values=" + collectVisibleStrings());
         }
 
-        sleep(2200);
         waitForTransactionHistoryPage();
     }
 
@@ -2377,107 +2623,14 @@ public class ManageSipSwpPage {
         }
 
         recoverTransactionHistoryPageIfNeeded();
-
-        WebElement row = findFirstVisibleTransactionRowElement();
-        if (row == null) {
-            throw new AssertionError("No transaction row found while recovering transaction detail. Values=" + collectVisibleStrings());
-        }
-
-        tapElementCenter(row);
-        sleep(1800);
-        waitForTransactionDetailPage();
+        openFirstHistoryRow();
     }
 
+    /** Detail page (fixture 09): "Investor : <name>" and "Order Type\n<value>"; neither is on Transaction History. */
     private boolean isTransactionDetailPageVisible() {
-        List<String> values = collectVisibleStrings();
-
-        boolean hasAmount = false;
-        boolean hasType = false;
-        boolean hasDetailSignal = false;
-        boolean hasHistoryTitle = false;
-
-        for (String value : values) {
-            String clean = normalizeSpaces(value);
-            String lower = clean.toLowerCase();
-
-            if (lower.contains("transaction history")) {
-                hasHistoryTitle = true;
-            }
-
-            if (isRupeeAmountText(clean)) {
-                hasAmount = true;
-            }
-
-            if (lower.contains("sip investment") || lower.equals("investment")) {
-                hasType = true;
-            }
-
-            if (lower.equals("edit")
-                    || lower.equals("delete")
-                    || lower.contains("price per unit")
-                    || lower.contains("no. of units")
-                    || lower.contains("balance units")
-                    || lower.contains("transaction source")) {
-                hasDetailSignal = true;
-            }
-        }
-
-        return !hasHistoryTitle && hasAmount && hasType && hasDetailSignal;
-    }
-
-    private WebElement findFirstVisibleTransactionRowElement() {
-        Dimension size = driver.manage().window().getSize();
-        int minY = (int) (size.getHeight() * 0.26);
-        int maxY = (int) (size.getHeight() * 0.88);
-
-        try {
-            List<WebElement> elements = driver.findElements(By.xpath("//*"));
-
-            for (WebElement element : elements) {
-                try {
-                    if (element == null || !element.isDisplayed()) {
-                        continue;
-                    }
-
-                    Rectangle rect = element.getRect();
-                    int centerY = rect.getY() + rect.getHeight() / 2;
-
-                    if (centerY < minY || centerY > maxY) {
-                        continue;
-                    }
-
-                    String readable = normalizeSpaces(getElementReadableText(element));
-                    String lower = readable.toLowerCase();
-
-                    if (isDateLikeText(readable)
-                            || isRupeeAmountText(readable)
-                            || lower.contains("sip investment")
-                            || lower.contains("imported")) {
-                        ReportLogger.pass("Past instalment transaction row candidate found: " + readable);
-                        return element;
-                    }
-
-                } catch (Exception ignored) {
-                    // Ignore stale elements.
-                }
-            }
-        } catch (Exception e) {
-            ReportLogger.debug("Transaction row scan skipped: " + cleanError(e.getMessage()));
-        }
-
-        return null;
-    }
-
-    private List<String> collectVisibleStringsWithOptionalSmallScroll() {
-        LinkedHashSet<String> allValues = new LinkedHashSet<>(collectVisibleStrings());
-
-        if (!containsAnyValue(new ArrayList<>(allValues), new String[]{"Delete", "Edit", "Price per unit", "No. of Units", "Balance Units"})) {
-            smallSwipeUpW3C();
-            sleep(900);
-            allValues.addAll(collectVisibleStrings());
-        }
-
-        return new ArrayList<>(allValues);
+        List<String> descs = screenDescs();
+        return descs.stream().anyMatch(desc -> desc.startsWith("Investor : "))
+                && descs.stream().anyMatch(desc -> desc.startsWith("Order Type"));
     }
 
     private String findDetailValueAfterLabels(List<String> values, String[] labels, TextMatcher matcher, String fieldName) {
@@ -2822,109 +2975,6 @@ public class ManageSipSwpPage {
                 || lower.equals("update transactions");
     }
 
-    private String findFirstFilterCategoryText(List<String> values) {
-        String[] exactCategories = new String[]{
-                "Date",
-                "Investor",
-                "Transaction Type",
-                "Transaction Source",
-                "Source",
-                "Folio",
-                "Fund",
-                "Asset",
-                "Category"
-        };
-
-        for (String value : values) {
-            String clean = normalizeSpaces(value);
-            String lower = clean.toLowerCase();
-
-            if (clean.isEmpty() || isNonCategoryFilterText(clean)) {
-                continue;
-            }
-
-            for (String category : exactCategories) {
-                if (clean.equalsIgnoreCase(category)) {
-                    return clean;
-                }
-            }
-
-            if (lower.contains("transaction type")
-                    || lower.contains("transaction source")
-                    || lower.contains("asset type")
-                    || lower.contains("product type")) {
-                return clean;
-            }
-        }
-
-        return "";
-    }
-
-    private boolean isNonCategoryFilterText(String value) {
-        String lower = normalizeSpaces(value).toLowerCase();
-
-        return lower.contains("shows investor selection list")
-                || lower.contains(DEFAULT_INVESTOR.toLowerCase())
-                || lower.equals("add filter")
-                || lower.equals("filters")
-                || lower.equals("filter")
-                || lower.equals("apply")
-                || lower.equals("apply filters")
-                || lower.equals("reset")
-                || lower.equals("clear")
-                || lower.equals("done")
-                || lower.equals("transaction history")
-                || lower.equals("your orders")
-                || lower.equals("all transactions")
-                || lower.equals("funds")
-                || lower.equals("stocks & etfs")
-                || lower.equals("nps")
-                || lower.equals("bonds & fds")
-                || lower.equals("sort")
-                || lower.equals("update transactions")
-                || isFundNameLike(value)
-                || isRupeeAmountText(value)
-                || isDateLikeText(value);
-    }
-
-    private boolean isCleanTransactionHistoryPageVisible() {
-        List<String> values = collectVisibleStrings();
-
-        boolean hasHistory = containsAnyValue(values, new String[]{"Transaction History"})
-                || (containsAnyValue(values, new String[]{"Your Orders"})
-                && containsAnyValue(values, new String[]{"All Transactions"}));
-
-        if (!hasHistory) {
-            return false;
-        }
-
-        boolean hasSecondaryScreenSignal = containsAnyValue(values, new String[]{
-                "Add Filter",
-                "Filter Transactions",
-                "Transaction Filters",
-                "Sort By",
-                "Sort by",
-                "Import your",
-                "Import from",
-                "Import via",
-                "CAS",
-                "Upload",
-                "Manual Entry",
-                "Add manually"
-        });
-
-        boolean hasTransactionDetailSignal = containsAnyValue(values, new String[]{
-                "Price per unit",
-                "No. of Units",
-                "Balance Units",
-                "Transaction Source",
-                "Edit",
-                "Delete"
-        }) && !containsAnyValue(values, new String[]{"Your Orders", "All Transactions"});
-
-        return !hasSecondaryScreenSignal && !hasTransactionDetailSignal;
-    }
-
     private interface TextMatcher {
         boolean matches(String value);
     }
@@ -2941,12 +2991,12 @@ public class ManageSipSwpPage {
 
         if (isTransactionHistoryPageVisible()) {
             pressBackSilently();
-            sleep(1400);
+            waitUntil(() -> !isTransactionHistoryPageVisible(), ExecutionProfile.shortWait());
         }
 
         if (isSipDetailsPageVisible()) {
             pressBackSilently();
-            sleep(1400);
+            waitUntil(this::isManageSipSwpListingPageVisible, ExecutionProfile.shortWait());
         }
 
         if (isManageSipSwpListingPageVisible()) {
@@ -2957,6 +3007,10 @@ public class ManageSipSwpPage {
         openManageSipSwpFromHub();
     }
 
+    /**
+     * Own precondition for every case that needs the SIP details page: details already open, or one back from
+     * Transaction History, or investor selected -> listing -> SIP tab -> first card -> details.
+     */
     private void recoverSipDetailsPageIfNeeded() {
         if (isSipDetailsPageVisible()) {
             ReportLogger.pass("SIP details page is already visible");
@@ -2965,18 +3019,59 @@ public class ManageSipSwpPage {
 
         if (isTransactionHistoryPageVisible()) {
             pressBackSilently();
-            sleep(1600);
 
-            if (isSipDetailsPageVisible()) {
+            if (waitUntil(this::isSipDetailsPageVisible, ExecutionProfile.shortWait())) {
                 ReportLogger.pass("Recovered from Transaction History to SIP details page");
                 return;
             }
         }
 
-        recoverManageSipSwpListingIfNeeded();
-        openSipTabIfNeeded();
-        openFirstVisibleSipCard();
-        waitForSipDetailsPage();
+        openFirstSipCardDetails();
+    }
+
+    /**
+     * Set-up recovery for a module that was open before the previous case (listing no longer visible): one Android
+     * back with an explicit wait; if "Your SIPs/SWPs" is still not visible, reopen it from the Hub tile; last resort
+     * terminate and activate the app (runtime package) and leave the PIN to the existing session flow.
+     * Returns true when the listing is visible, false after the relaunch (the caller re-prepares the session).
+     */
+    public boolean restoreListingForSetUp() {
+        if (isManageSipSwpListingPageVisible()) {
+            return true;
+        }
+
+        // A deep screen (Add Filter / Update Transactions -> Transaction History -> SIP details -> listing) needs up to three
+        // backs. Each goes through the app-exit guard, which never presses at the module root and recovers an app exit.
+        ReportLogger.step("Recovery: back presses (at most 3), waiting for the Your SIPs/SWPs listing or the Hub");
+        for (int press = 1; press <= 3 && !isManageSipSwpListingPageVisible() && !isVisible(byDesc("Hub")); press++) {
+            if (guardedBack("set-up recovery " + press + "/3") == BackOutcome.LEFT_APP_RECOVERED) {
+                break;
+            }
+            waitUntil(() -> isManageSipSwpListingPageVisible() || isVisible(byDesc("Hub"))
+                    || isSipDetailsPageVisible() || isTransactionHistoryPageVisible(), ExecutionProfile.shortWait());
+        }
+
+        if (isManageSipSwpListingPageVisible()) {
+            ReportLogger.pass("Recovery: back restored the Your SIPs/SWPs listing");
+            return true;
+        }
+
+        if (isVisible(byDesc("Hub"))) {
+            try {
+                openManageSipSwpFromHub();
+                ReportLogger.pass("Recovery: reopened Your SIPs/SWPs from the Hub tile");
+                return true;
+            } catch (AssertionError reopenFailed) {
+                ReportLogger.debug("Recovery: reopening from the Hub tile failed: " + cleanError(reopenFailed.getMessage()));
+            }
+        }
+
+        String appPackage = AppPackageResolver.resolve(driver);
+        ReportLogger.step("Recovery: restarting the app (" + appPackage + "); the PIN is handled by the session flow");
+        driver.terminateApp(appPackage);
+        driver.activateApp(appPackage);
+        invalidateVisibleStringsCache();
+        return false;
     }
 
     private void recoverToAdvisorHomeIfNeeded() {
@@ -2989,7 +3084,7 @@ public class ManageSipSwpPage {
         }
 
         for (int attempt = 1; attempt <= 4; attempt++) {
-            if (isDashboardOrHomeVisible()) {
+            if (isDashboardOrHomeVisible() || isManageSipSwpListingPageVisible()) {
                 return;
             }
 
@@ -3003,26 +3098,21 @@ public class ManageSipSwpPage {
                 && (pageHasText("Funds") || pageHasText("Stocks") || pageHasText("Portfolio"));
     }
 
-    private boolean isManageSipSwpListingPageVisible() {
-        return pageHasText(PAGE_TITLE)
-                || (pageHasText(SIP_TAB) && pageHasText(SWP_TAB) && pageHasText("SIPs"))
-                || (pageHasText(SIP_TAB) && pageHasText(SWP_TAB) && pageHasText("SWPs"));
+    /**
+     * Positive anchor for ModuleScreenKeeper and the listing check: the "Your SIPs/SWPs" title (accessibility id, exact or
+     * as a prefix). SIP details, transaction screens and the Hub do not show this title.
+     */
+    public boolean isModuleScreenVisible() {
+        return isVisible(byDesc(PAGE_TITLE))
+                || isVisible(MODULE_TITLE_PREFIX);
     }
 
-    private void openSipTabIfNeeded() {
-        if (tapIfVisible(byDesc(SIP_TAB), "SIP tab")) {
-            sleep(900);
-            return;
-        }
-
-        WebElement sipTab = findVisibleTextElement(SIP_TAB);
-        if (sipTab != null) {
-            tapElementCenter(sipTab);
-            sleep(900);
-            return;
-        }
-
-        throw new AssertionError("SIP tab not found on Manage SIP/SWP listing page");
+    /**
+     * The listing page is shown only when its title "Your SIPs/SWPs" is on screen. The old check also accepted any screen
+     * whose text contained "SIP", "SWP" and "SIPs", which matched the Hub tile "Manage your SIPs and SWPs".
+     */
+    private boolean isManageSipSwpListingPageVisible() {
+        return isModuleScreenVisible();
     }
 
     // =========================================================
@@ -3031,6 +3121,24 @@ public class ManageSipSwpPage {
 
     private By byDesc(String text) {
         return AppiumBy.accessibilityId(text);
+    }
+
+    private By byDescStartsWith(String text) {
+        return AppiumBy.androidUIAutomator(
+                "new UiSelector().descriptionStartsWith(\"" + escapeUiAutomatorText(text) + "\")"
+        );
+    }
+
+    /** Explicit wait for a condition; false on timeout (the caller asserts). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
     }
 
     private By byDescContains(String text) {
@@ -3206,12 +3314,36 @@ public class ManageSipSwpPage {
             return false;
         }
 
+        guardAgainstForbiddenTap(element, label);
         tapElementCenter(element);
         ReportLogger.pass("Tapped: " + label);
         return true;
     }
 
+    /** Refuses to tap Cancel SIP, Invest more or Create Now (real transaction actions), by element desc/text or label. */
+    private void guardAgainstForbiddenTap(WebElement element, String label) {
+        String desc = "";
+        String text = "";
+        if (element != null) {
+            try {
+                desc = normalizeSpaces(element.getAttribute("content-desc"));
+                text = normalizeSpaces(element.getText());
+            } catch (StaleElementReferenceException staleNode) {
+                // The tap that follows fails on the same stale node; there is nothing to guard here.
+            }
+        }
+        String cleanLabel = normalizeSpaces(label);
+
+        for (String forbidden : NEVER_TAP) {
+            if (forbidden.equalsIgnoreCase(desc) || forbidden.equalsIgnoreCase(text) || forbidden.equalsIgnoreCase(cleanLabel)) {
+                throw new AssertionError("SAFETY GUARD: refusing to tap \"" + forbidden
+                        + "\" - it is a real transaction/support/import action and automation must only check that it is visible");
+            }
+        }
+    }
+
     private void tapElementCenter(WebElement element) {
+        guardAgainstForbiddenTap(element, null);
         Rectangle rect = element.getRect();
         int x = rect.getX() + rect.getWidth() / 2;
         int y = rect.getY() + rect.getHeight() / 2;
@@ -3262,12 +3394,78 @@ public class ManageSipSwpPage {
     }
 
 
+    /** What {@link #guardedBack(String)} did. */
+    private enum BackOutcome { SKIPPED_AT_ROOT, PRESSED, LEFT_APP_RECOVERED }
+
+    /** How long a back press may take to change the screen or the foreground app before it counts as having no effect. */
+    private static final Duration BACK_SETTLE = Duration.ofSeconds(2);
+
+    /** Set while the module is being reopened after an app exit, so that reopening cannot recurse into another recovery. */
+    private boolean reopeningModuleAfterAppExit;
+
+    /** Every back press of this page goes through {@link #guardedBack(String)}; callers wait for the screen they expect. */
     private void pressBackSilently() {
-        try {
-            invalidateVisibleStringsCache();
-            driver.navigate().back();
-        } catch (Exception ignored) {
-            // Ignore back failures.
+        guardedBack("back press");
+    }
+
+    /**
+     * App-exit guard for a device back press. Before: at the module root (Your SIPs/SWPs listing) nothing is pressed,
+     * because back there leaves the module. After: when the Advisor package (resolved at runtime, never hardcoded) is not
+     * the foreground app, it is activated again at once and the module is reopened from Hub, so the next step does not
+     * run against the phone home screen.
+     */
+    private BackOutcome guardedBack(String purpose) {
+        if (isManageSipSwpListingPageVisible()) {
+            ReportLogger.info("Back skipped (" + purpose + "): already at the Manage SIP/SWP root");
+            return BackOutcome.SKIPPED_AT_ROOT;
+        }
+
+        String appPackage = AppPackageResolver.resolve(driver);
+        String sourceBefore = driver.getPageSource();
+        invalidateVisibleStringsCache();
+        driver.navigate().back();
+        waitUntil(() -> !appPackage.equals(driver.getCurrentPackage()) || !sourceBefore.equals(driver.getPageSource()),
+                BACK_SETTLE);
+        invalidateVisibleStringsCache();
+
+        String foreground = driver.getCurrentPackage();
+        if (appPackage.equals(foreground)) {
+            return BackOutcome.PRESSED;
+        }
+
+        ReportLogger.step("App-exit guard: back (" + purpose + ") left " + appPackage + " (foreground=" + foreground
+                + "); activating the app again");
+        driver.activateApp(appPackage);
+        if (!waitUntil(() -> appPackage.equals(driver.getCurrentPackage()), ExecutionProfile.shortWait())) {
+            throw new AssertionError("App-exit guard: " + appPackage + " is not in the foreground after activateApp"
+                    + " (foreground=" + driver.getCurrentPackage() + ")");
+        }
+        invalidateVisibleStringsCache();
+
+        if (!reopeningModuleAfterAppExit) {
+            reopeningModuleAfterAppExit = true;
+            try {
+                openManageSipSwpFromHub();
+                ReportLogger.pass("App-exit guard: Manage SIP/SWP reopened from Hub");
+            } catch (AssertionError reopenFailed) {
+                ReportLogger.debug("App-exit guard: reopening Manage SIP/SWP failed (a PIN screen is left to the session flow): "
+                        + cleanError(reopenFailed.getMessage()));
+            } finally {
+                reopeningModuleAfterAppExit = false;
+            }
+        }
+        return BackOutcome.LEFT_APP_RECOVERED;
+    }
+
+    /** Back press for steps that must stay inside the app: an app exit is recovered (see guardedBack) and then fails the case. */
+    private void backWithinApp(String purpose) {
+        BackOutcome outcome = guardedBack(purpose);
+        if (outcome == BackOutcome.LEFT_APP_RECOVERED) {
+            throw new AssertionError("Back (" + purpose + ") left the Advisor app; it was brought back and the module reopened,"
+                    + " but the screen this step expected was lost");
+        }
+        if (outcome == BackOutcome.SKIPPED_AT_ROOT) {
+            throw new AssertionError("Back (" + purpose + ") was not pressed: the Manage SIP/SWP root is already showing");
         }
     }
 
@@ -3594,29 +3792,5 @@ public class ManageSipSwpPage {
         }
 
         return message.replace("\n", " ").replace("\r", " ").replaceAll("\\s+", " ").trim();
-    }
-
-    private static class SipCardData {
-        private final String fundName;
-        private final String amount;
-        private final String schedule;
-        private final String tag;
-
-        private SipCardData(String fundName, String amount, String schedule, String tag) {
-            this.fundName = fundName;
-            this.amount = amount;
-            this.schedule = schedule;
-            this.tag = tag;
-        }
-
-        @Override
-        public String toString() {
-            return "SipCardData{"
-                    + "fundName='" + fundName + '\''
-                    + ", amount='" + amount + '\''
-                    + ", schedule='" + schedule + '\''
-                    + ", tag='" + tag + '\''
-                    + '}';
-        }
     }
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Stock Home Module - Lapsed User"
+       verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <test name="Stock Home - Lapsed user SL_001 to SL_006" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.StockHomeTest">
+                <methods>
+                    <!-- Lapsed VRSA user: LapsedUserEmail / LapsedUserPass from config.properties (group lapsed-user) -->
+                    <include name="SL_001_LapsedHeaderAndPortfolioShownNormally"/>
+                    <include name="SL_002_LapsedPortfolioWidgetIfShown"/>
+                    <include name="SL_003_LapsedRecommendationsGated"/>
+                    <include name="SL_004_LapsedBigMovesGated"/>
+                    <include name="SL_005_LapsedRenewCardContent"/>
+                    <include name="SL_006_LapsedNotImportedInsightCards"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

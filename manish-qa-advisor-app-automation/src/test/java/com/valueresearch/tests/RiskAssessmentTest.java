@@ -3,19 +3,157 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.Status;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.RiskAssessmentPage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.DriverManager;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
+import org.openqa.selenium.WebDriverException;
 import org.testng.Assert;
+import org.testng.ITestResult;
 import org.testng.SkipException;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 import org.testng.annotations.Test;
 
+import java.util.Locale;
+
+/**
+ * VRSA Risk Assessment automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ *
+ * Driver health is handled per case, never with a sticky flag: every case starts by creating its Extent node,
+ * replaying any deferred setup/teardown failure, probing the driver and, when it is unhealthy, running the
+ * existing recovery (DriverManager.getDriver + AdvisorAccountSession) once. Only a driver that is still
+ * unhealthy after that recovery skips THAT case, with the root cause in the skip message.
+ */
 public class RiskAssessmentTest extends BaseTest {
 
-    private static boolean firstRiskAssessmentCase = true;
-    private static boolean appiumSessionBroken = false;
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+    private AuthHelper.LoginMethod loginMethod = AuthHelper.LoginMethod.PASSWORD;
+
+    /**
+     * Failure captured by @BeforeMethod. Throwing from a configuration method makes TestNG skip every remaining
+     * case, so it is stored here and handled by the next case right after its Extent node exists.
+     */
+    private Throwable deferredSetupFailure;
+
+    /** Same for @AfterMethod: logged (and recovered from, if infrastructure) at the start of the next case. */
+    private Throwable deferredTeardownFailure;
+
+    /**
+     * Last infrastructure failure, replayed into the next case's Extent node. The retry analyzer in
+     * ExtentTestListener deletes the Extent entry of a failed attempt it retries, so without this replay the
+     * root cause of that attempt would not appear anywhere in the report.
+     */
+    private String pendingInfrastructureNote;
+
+    /** Most recent throwable already written to the report by recordInfrastructureFailure (avoids duplicates). */
+    private Throwable lastRecordedFailure;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+        deferredSetupFailure = null;
+        deferredTeardownFailure = null;
+        pendingInfrastructureNote = null;
+        lastRecordedFailure = null;
+    }
+
+    /**
+     * BaseTest's hook throws (a TestNG configuration failure that skips the rest of the class) when the driver
+     * cannot be created. It now runs inside {@link #prepareRiskAccount} so that failure can be deferred instead.
+     * Re-declared here only so TestNG does not run the throwing version.
+     */
+    @Override
+    @BeforeMethod(alwaysRun = true)
+    public void ensureHealthyDriverBeforeEveryTest() {
+        // Intentionally empty: see prepareRiskAccount.
+    }
+
+    /**
+     * Revalidates/recovers the driver (BaseTest logic), verifies the regression account once per driver session,
+     * completes the app PIN/biometric screen and logs in with password when required. Ends on Hub; every case
+     * opens Risk Assessment from Hub. Never throws: a failure is stored and reported by the next case.
+     */
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareRiskAccount(@Optional("PASSWORD") String loginMethodName) {
+        deferredSetupFailure = null;
+        try {
+            try {
+                loginMethod = AuthHelper.LoginMethod.valueOf(loginMethodName.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException invalid) {
+                throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD", invalid);
+            }
+            super.ensureHealthyDriverBeforeEveryTest();
+            prepareAccount();
+        } catch (RuntimeException | AssertionError failure) {
+            deferredSetupFailure = failure;
+            if (isInfrastructureFailure(failure)) {
+                recordInfrastructureFailure("@BeforeMethod", failure);
+            } else {
+                ReportLogger.debug("Risk Assessment account setup failed; the next case reports it: "
+                        + describeThrowable(failure));
+            }
+        }
+    }
+
+    /**
+     * Notes an infrastructure failure that ended a case (including one thrown outside the case body) so that it is
+     * logged with its full class and message before the next case recovers the driver. Never throws.
+     */
+    @AfterMethod(alwaysRun = true)
+    public void checkDriverAfterCase(ITestResult result) {
+        try {
+            Throwable failure = result == null ? null : result.getThrowable();
+            if (failure == null || failure instanceof SkipException || isAlreadyRecorded(failure)) {
+                return;
+            }
+            if (isInfrastructureFailure(failure)) {
+                recordInfrastructureFailure("@AfterMethod (" + result.getName() + ")", failure);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            deferredTeardownFailure = failure;
+            ReportLogger.debug("Risk Assessment post-case check failed; the next case reports it: "
+                    + describeThrowable(failure));
+        }
+    }
+
+    /** Verifies the account for the current driver session (re-using the verified one when it is still valid). */
+    private void prepareAccount() {
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, loginMethod);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, loginMethod);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
 
     @DataProvider(name = "riskAssessmentPrdCases")
     public Object[][] riskAssessmentPrdCases() {
@@ -295,7 +433,7 @@ public class RiskAssessmentTest extends BaseTest {
         };
     }
 
-    @Test(dataProvider = "riskAssessmentPrdCases")
+    @Test(dataProvider = "riskAssessmentPrdCases", groups = {"risk-assessment", "regression"})
     public void runRiskAssessmentPrdAutomationCases(
             String caseId,
             String title,
@@ -346,21 +484,14 @@ public class RiskAssessmentTest extends BaseTest {
             double expectedScoreFromPrd,
             String expectedRiskProfile
     ) {
-        if (appiumSessionBroken) {
-            throw new SkipException(
-                    "Skipping " + caseId
-                            + " because Appium/UiAutomator2 session is broken from previous test case. "
-                            + "Restart Appium/emulator session and rerun."
-            );
-        }
+        // The Extent node comes first so that every outcome below (skip, setup failure, case failure) is reported
+        // under "<caseId> - <title>" and never under the TestNG method name.
+        ExtentTestManager.setTest(ExtentManager.getExtentReports().createTest(caseId + " - " + title));
+
+        boolean forceRecovery = replayDeferredState(caseId);
+        ensureDriverHealthyOrSkip(caseId, forceRecovery);
 
         try {
-            ExtentTestManager.setTest(
-                    ExtentManager.getExtentReports().createTest(
-                            caseId + " - " + title
-                    )
-            );
-
             double calculatedScore = calculateExpectedScoreFromPrd(
                     essentialExpenseRange,
                     investmentPreference,
@@ -412,22 +543,8 @@ public class RiskAssessmentTest extends BaseTest {
 
             RiskAssessmentPage riskAssessmentPage = new RiskAssessmentPage(driver);
 
-            if (firstRiskAssessmentCase) {
-                ReportLogger.step("Checking Advisor login/session");
-
-                AuthHelper authHelper = new AuthHelper(driver);
-                authHelper.ensureLoggedIn();
-
-                ReportLogger.pass("Advisor login/session confirmed");
-
-                ReportLogger.step("Opening Risk Assessment from Hub for first test case");
-                riskAssessmentPage.openRiskAssessmentFromHub();
-
-                firstRiskAssessmentCase = false;
-            } else {
-                ReportLogger.step("Continuing Risk Assessment directly from current screen");
-                riskAssessmentPage.continueRiskAssessmentFromCurrentScreen();
-            }
+            ReportLogger.step("Opening Risk Assessment from Hub");
+            riskAssessmentPage.openRiskAssessmentFromHub();
 
             riskAssessmentPage.completeRiskAssessmentFlow(
                     age,
@@ -456,11 +573,9 @@ public class RiskAssessmentTest extends BaseTest {
             ReportLogger.fail(caseId + " failed: " + cleanMessage);
 
             if (isInfrastructureFailure(e)) {
-                appiumSessionBroken = true;
-                ReportLogger.fail(
-                        "Infrastructure failure detected. Remaining Risk Assessment test cases will be skipped. "
-                                + "Restart Appium/emulator session and rerun."
-                );
+                recordInfrastructureFailure(caseId, e);
+                ReportLogger.fail("Infrastructure failure in " + caseId + ". The next case health-checks the driver "
+                        + "and runs the existing recovery once; no case is skipped because of this failure.");
             }
 
             throw new RuntimeException(caseId + " failed: " + cleanMessage, e);
@@ -559,23 +674,132 @@ public class RiskAssessmentTest extends BaseTest {
         throw new IllegalArgumentException("Unsupported drawdown option: " + marketCrashReaction);
     }
 
-    private boolean isInfrastructureFailure(Exception e) {
-        String message = e.getMessage();
+    // ---- per-case driver health, deferred setup/teardown failures, infrastructure failure reporting ------------
 
-        if (message == null) {
-            Throwable cause = e.getCause();
-            message = cause != null ? cause.getMessage() : "";
+    /**
+     * Writes the deferred @BeforeMethod / @AfterMethod failures and the previous infrastructure failure into this
+     * case's Extent node. A setup failure that is not an infrastructure failure fails this case (the next case's
+     * @BeforeMethod prepares the account again). Returns true when the driver must be recovered before the case.
+     */
+    private boolean replayDeferredState(String caseId) {
+        boolean recover = false;
+
+        if (pendingInfrastructureNote != null) {
+            ReportLogger.fail("Previous infrastructure failure: " + pendingInfrastructureNote);
+            pendingInfrastructureNote = null;
         }
 
-        if (message == null) {
-            return false;
+        Throwable teardown = deferredTeardownFailure;
+        deferredTeardownFailure = null;
+        if (teardown != null) {
+            ReportLogger.fail("Post-case check of the previous case failed: " + describeThrowable(teardown));
+            recover |= isInfrastructureFailure(teardown);
         }
 
-        return message.contains("socket hang up")
-                || message.contains("instrumentation process is not running")
-                || message.contains("UiAutomator2 server")
-                || message.contains("cannot be proxied")
-                || message.contains("Appium connection crashed");
+        Throwable setup = deferredSetupFailure;
+        deferredSetupFailure = null;
+        if (setup != null) {
+            ReportLogger.fail("Setup before " + caseId + " failed: " + describeThrowable(setup));
+            if (!isInfrastructureFailure(setup)) {
+                throw new AssertionError(caseId + " blocked by account/session setup failure: "
+                        + ReportLogger.summary(setup), setup);
+            }
+            recover = true;
+        }
+        return recover;
+    }
+
+    /**
+     * Lightweight health probe at the start of every case. An unhealthy driver (or a setup/teardown infrastructure
+     * failure) triggers the EXISTING recovery once: DriverManager.getDriver() discards the stale session and
+     * recreates it, then the account is prepared again. Only a driver that is still unhealthy afterwards skips THIS
+     * case, with the root cause in the message.
+     */
+    private void ensureDriverHealthyOrSkip(String caseId, boolean forceRecovery) {
+        String problem = driverProblem();
+        if (problem == null && !forceRecovery) {
+            return;
+        }
+        String reason = problem != null ? problem : "setup/teardown reported an infrastructure failure";
+        ReportLogger.fail(caseId + ": driver needs recovery before the case: " + reason);
+        ReportLogger.step("Running the existing driver recovery once (DriverManager.getDriver + account preparation)");
+
+        try {
+            driver = DriverManager.getDriver();
+            accountSession = null;
+            prepareAccount();
+        } catch (RuntimeException | AssertionError recoveryFailure) {
+            recordInfrastructureFailure(caseId + " driver recovery", recoveryFailure);
+            throw new SkipException(caseId + " skipped: driver was unhealthy (" + reason
+                    + ") and the one recovery failed: " + describeThrowable(recoveryFailure), recoveryFailure);
+        }
+
+        String stillBroken = driverProblem();
+        if (stillBroken != null) {
+            throw new SkipException(caseId + " skipped: driver still unhealthy after the one recovery: " + stillBroken);
+        }
+        ReportLogger.pass("Driver recovered; continuing with " + caseId);
+    }
+
+    /** Null when healthy, otherwise the root cause. Uses the Appium command timeout; no sleeps. */
+    private String driverProblem() {
+        if (driver == null) {
+            return "AndroidDriver is null";
+        }
+        if (driver.getSessionId() == null) {
+            return "AndroidDriver has no Appium session";
+        }
+        try {
+            driver.getCurrentPackage();
+        } catch (WebDriverException unresponsive) {
+            return describeThrowable(unresponsive);
+        }
+        return DriverManager.isDriverHealthy() ? null
+                : "DriverManager health check failed (device offline or UiAutomator2 not responding)";
+    }
+
+    /** Logs the full class and message to the report and console, and keeps it for the next case's Extent node. */
+    private void recordInfrastructureFailure(String where, Throwable failure) {
+        String detail = describeThrowable(failure);
+        ReportLogger.fail("Infrastructure failure (" + where + "): " + detail);
+        pendingInfrastructureNote = where + ": " + detail;
+        lastRecordedFailure = failure;
+    }
+
+    private boolean isAlreadyRecorded(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current == lastRecordedFailure) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isInfrastructureFailure(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            String message = current.getMessage();
+            if (message != null && (message.contains("socket hang up")
+                    || message.contains("instrumentation process is not running")
+                    || message.contains("UiAutomator2 server")
+                    || message.contains("cannot be proxied")
+                    || message.contains("Appium connection crashed"))) {
+                return true;
+            }
+        }
+        return DriverManager.isInfrastructureFailure(failure);
+    }
+
+    /** Fully qualified class and message of the throwable and its causes (at most 6 levels). */
+    private String describeThrowable(Throwable failure) {
+        StringBuilder text = new StringBuilder();
+        int depth = 0;
+        for (Throwable current = failure; current != null && depth < 6; current = current.getCause(), depth++) {
+            if (depth > 0) {
+                text.append(" <- caused by ");
+            }
+            text.append(current.getClass().getName()).append(": ").append(cleanError(current.getMessage()));
+        }
+        return text.toString();
     }
 
     private String cleanError(String message) {

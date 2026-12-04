@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Privacy Policy capture: 02-advisor-picker-sheet.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     Bottom sheet after tapping "Read our privacy policy". Sheet title "Privacy Policy" is NOT unique to the policy page; never use it as the page anchor.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="privacy-policy-advisor-picker-sheet" complete="false">
+  <android.view.View/>
+  <android.view.View content-desc="Privacy Policy"/>
+  <android.view.View/>
+  <android.widget.ImageView content-desc="Fund Advisor"/>
+  <android.widget.ImageView content-desc="Stock Advisor"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

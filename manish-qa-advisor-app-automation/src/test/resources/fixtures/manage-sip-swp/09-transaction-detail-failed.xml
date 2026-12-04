@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 09-transaction-detail-failed.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     Transaction detail opened from a Your Orders row with status FAILED. NO "Edit" button on a failed order; bottom has ImageView "Need help?".
+     Fields use "<Label>\n<value>" descs: "Order Type\n...", "Folio\n...", "Price per unit\n...", "No. of units\n...", "TXN ID\n..." (ImageView, copy icon),
+     "ORDER via\n...". Header: status ("Failed"), "Investor : <name>", fund, amount, "SIP of <amount> per month".
+     Timeline: "SIP Registered" + date, "Order Failed" + "<n>th Instalment <date>", "Failure reason: ...". Need help? = support action; never tap in automation.
+     Row/field VALUES (dates, statuses, fund names, amounts, IDs) are LIVE DATA: read at runtime, never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="transaction-detail-failed" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ScrollView/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Failed"/>
+  <android.view.View content-desc="Investor : Manish Khatri"/>
+  <android.view.View content-desc="HDFC Balanced Advantage Fund - Direct Plan"/>
+  <android.view.View content-desc="₹100"/>
+  <android.view.View content-desc="SIP of ₹100 per month"/>
+  <android.view.View content-desc="Order Type\nSIP Investment"/>
+  <android.view.View content-desc="Folio\n--"/>
+  <android.view.View content-desc="Price per unit\n--"/>
+  <android.view.View content-desc="No. of units\n--"/>
+  <android.widget.ImageView content-desc="TXN ID\nSYSTX202500003863446"/>
+  <android.view.View content-desc="ORDER via\nSTATE BANK OF INDIA *************2657"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="SIP Registered"/>
+  <android.view.View content-desc="12 November, 2025"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Order Failed"/>
+  <android.view.View content-desc="3rd Instalment 22 January, 2026"/>
+  <android.view.View content-desc="Failure reason: Your auto-debit mandate is pending. Please approve it before the next instalment date."/>
+  <android.widget.ImageView content-desc="Need help?"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

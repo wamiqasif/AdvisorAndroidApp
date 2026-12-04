@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Privacy Policy capture: 01-hub-more-section.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     Hub scrolled to the "More" section. All compliance tiles are Buttons with stable content-desc. Privacy Policy tile = "Read our privacy policy".
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="hub-more-section" complete="false">
+  <android.widget.ScrollView/>
+  <android.widget.Button content-desc="Open Market Monitor screen"/>
+  <android.widget.Button content-desc="Open about team"/>
+  <android.view.View content-desc="More"/>
+  <android.widget.Button content-desc="View frequently asked questions"/>
+  <android.widget.Button content-desc="Learn about Value Research"/>
+  <android.widget.Button content-desc="Get in touch with us"/>
+  <android.widget.Button content-desc="Read our privacy policy"/>
+  <android.widget.Button content-desc="View and download your user agreement"/>
+  <android.widget.Button content-desc="View our refund policy"/>
+  <android.widget.Button content-desc="View the investor charter"/>
+  <android.widget.Button content-desc="Submit or track complaint"/>
+  <android.widget.Button content-desc="Open the ODR portal for dispute resolution"/>
+  <android.widget.Button content-desc="View our audit status"/>
+  <android.widget.Button content-desc="Open watchlist"/>
+  <android.widget.ImageView content-desc="Important Disclosures"/>
+</hierarchy>

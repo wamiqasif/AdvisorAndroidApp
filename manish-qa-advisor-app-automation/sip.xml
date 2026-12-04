@@ -1,6 +1,9 @@
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
 
 <suite name="SIP Module Suite" parallel="false">
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+
     <listeners>
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>

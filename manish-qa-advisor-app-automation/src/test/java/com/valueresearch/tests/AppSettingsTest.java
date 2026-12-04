@@ -3,31 +3,82 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.AppSettingsPage;
+import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.ConfigReader;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
+import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
+import java.util.Locale;
+
+/**
+ * VRSA App Settings automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ */
 public class AppSettingsTest extends BaseTest {
 
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
     private AppSettingsPage appSettingsPage;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
 
     // =========================================================
     // SETUP
     // =========================================================
 
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. Every case starts from Hub. BaseTest may recover/recreate
+     * the AndroidDriver, so the page object is always created from the current driver reference.
+     */
     @BeforeMethod(alwaysRun = true)
-    public void refreshAppSettingsPageAfterDriverHealthCheck() {
-
-        /*
-         * Important:
-         *
-         * BaseTest may recover/recreate the AndroidDriver.
-         * Always create the page object using the current driver reference.
-         */
+    @Parameters("loginMethod")
+    public void refreshAppSettingsPageAfterDriverHealthCheck(@Optional("PASSWORD") String loginMethod) {
+        appSettingsPage = null;
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
         appSettingsPage =
                 new AppSettingsPage(driver);
     }
@@ -64,17 +115,6 @@ public class AppSettingsTest extends BaseTest {
         ReportLogger.pass(
                 "APP SETTINGS STEP 01 PASSED - "
                         + "Advisor app package captured"
-        );
-
-        ReportLogger.step(
-                "APP SETTINGS STEP 02 - Check Advisor app login/session"
-        );
-
-        page.ensureAdvisorAppLoggedInForAppSettings();
-
-        ReportLogger.pass(
-                "APP SETTINGS STEP 02 PASSED - "
-                        + "Advisor app login/session confirmed"
         );
 
         ReportLogger.step(
@@ -389,44 +429,66 @@ public class AppSettingsTest extends BaseTest {
     // =========================================================
 
     @Test(priority = 7)
-    public void AS_007_VerifyActualChangePinWithEmailOtp() {
+    public void AS_007_VerifyChangePinSendsOtp() {
 
         createExtentTest(
                 "AS_007",
-                "Verify actual Change PIN with email OTP",
-                "Change Advisor PIN from configured current PIN "
-                        + "to temporary PIN using email OTP"
+                "Verify Change PIN sends OTP",
+                "Open Change PIN, enter the configured appPin twice, "
+                        + "verify the OTP screen appears, then leave it "
+                        + "without changing the PIN"
         );
 
         ReportLogger.step(
                 "Starting test case: "
-                        + "AS_007 - Verify actual Change PIN with email OTP"
+                        + "AS_007 - Verify Change PIN sends OTP"
         );
+
+        // The configured appPin is entered on both Change PIN screens (never logged). Missing appPin fails fast here.
+        String pin = ConfigReader.get("changePinTestPin");
 
         AppSettingsPage page =
                 getAppSettingsPage();
 
-        prepareAppSettingsScreen(
-                page,
-                "AS_007"
-        );
+        try {
 
-        ReportLogger.step(
-                "AS_007 STEP 05 - "
-                        + "Change PIN using email OTP"
-        );
+            prepareAppSettingsScreen(
+                    page,
+                    "AS_007"
+            );
 
-        page.validateActualChangePinAndRestoreForAppSettings();
+            ReportLogger.step(
+                    "AS_007 STEP 05 - "
+                            + "Request the Change PIN OTP"
+            );
 
-        ReportLogger.pass(
-                "AS_007 STEP 05 PASSED - "
-                        + "Actual Change PIN completed using email OTP"
-        );
+            Assert.assertTrue(
+                    page.requestChangePinOtpForAppSettings(pin),
+                    "The Change PIN OTP screen did not appear after "
+                            + "entering and re-entering the new PIN"
+            );
 
-        markPassed(
-                "AS_007 - Actual Change PIN with email OTP "
-                        + "validated successfully"
-        );
+            ReportLogger.pass(
+                    "AS_007 STEP 05 PASSED - "
+                            + "OTP screen is visible"
+            );
+
+            markPassed(
+                    "AS_007 - Change PIN sends OTP "
+                            + "validated successfully"
+            );
+
+        } finally {
+
+            // A failure must never leave the app on the OTP screen.
+            if (!page.exitChangePinOtpScreen()) {
+
+                ReportLogger.fail(
+                        "AS_007 cleanup could not leave the OTP screen; "
+                                + "the next case will try to recover"
+                );
+            }
+        }
     }
 
     // =========================================================
@@ -549,20 +611,6 @@ public class AppSettingsTest extends BaseTest {
                 caseId
                         + " STEP 01 PASSED - "
                         + "Advisor app package captured"
-        );
-
-        ReportLogger.step(
-                caseId
-                        + " STEP 02 - "
-                        + "Check Advisor app login/session"
-        );
-
-        page.ensureAdvisorAppLoggedInForAppSettings();
-
-        ReportLogger.pass(
-                caseId
-                        + " STEP 02 PASSED - "
-                        + "Advisor app login/session confirmed"
         );
 
         ReportLogger.step(

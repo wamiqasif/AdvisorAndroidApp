@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 03-portfolio-stocks-etfs-import.xml. Captured 2026-11-26 from Appium Inspector.
+     Portfolio bottom-nav tab. Inner tabs (HorizontalScrollView, 8 total; only on-screen ones exposed): "Summary, tab 1 of 8",
+     "Funds / SIFs, tab 2 of 8", "Stocks & ETFs, tab 3 of 8", "NPS, tab 4 of 8", ... Use descriptionStartsWith("Funds / SIFs") etc., never the
+     "tab N of 8" suffix and never bare "Funds" (that is the bottom-nav ImageView). Investor selector Button "<name>, Shows investor selection list".
+     DANGER: "Update <tab> Holdings" Buttons start a real holdings import. NEVER tap them.
+     Stocks & ETFs tab for an investor without imported stocks shows the Account Aggregator import form.
+     DANGER: View "Update" submits the import. NEVER tap it; never type in the mobile EditText.
+     Values (portfolio value, amounts, %, fund names, ratings, weights, investor name) are LIVE DATA: never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="portfolio-stocks-etfs-import" complete="false">
+  <android.widget.Button content-desc="Update Stocks &amp; ETFs Holdings"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Import your stocks"/>
+  <android.view.View content-desc="Recommended"/>
+  <android.view.View content-desc="Directly import all your stocks from Account Aggregator using your PAN and mobile number."/>
+  <android.widget.Button content-desc="Seema Khatri, Select Investor, Shows investor selection list"/>
+  <android.view.View content-desc="Enter Mobile"/>
+  <android.view.View content-desc="+91"/>
+  <android.widget.EditText/>
+  <android.view.View/>
+  <android.view.View content-desc="Update"/>
+  <android.view.View content-desc="Know more about this import method"/>
+  <android.widget.ImageView content-desc="View other methods"/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+  <android.widget.ImageView content-desc="Hub"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

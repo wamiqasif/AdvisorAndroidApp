@@ -7,6 +7,7 @@ import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.OutputType;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
@@ -20,7 +21,11 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
+import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.StringReader;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,7 +55,7 @@ import java.util.regex.Pattern;
  */
 public class StockHomePage {
 
-    public static final String BUILD_VERSION = "STOCK_HOME_V6_UPDATE_BUTTON_20261029";
+    public static final String BUILD_VERSION = "STOCK_HOME_V12_LAPSED_INVESTOR_SWITCH_20261122";
 
     // ---------------------------------------------------------
     // Timing (explicit waits only, no Thread.sleep)
@@ -74,10 +79,17 @@ public class StockHomePage {
     // A section heading is parked at this height before working inside the section.
     private static final double HEADING_PARK_Y = 0.22;
 
+    // Sticky Renew bar (lapsed user): drawn over the feed, above the bottom nav. The node "₹<price> for one year" is the
+    // PARENT container of the whole ScrollView (about full-screen bounds), so its bounds say nothing about where the
+    // bar is. The bar's position comes only from the exact "Renew" button; the price node is only read for its text.
+    private static final double STICKY_BAR_LOWER_REGION = 0.70; // the Renew button must be centred below this height
+    private static final double STICKY_BAR_MIN_TOP = 0.50;      // a button top above this cannot be the bottom bar
+    // The button top sits below the bar's own padding and shadow; keep this much extra clearance.
+    private static final double STICKY_BAR_CLEARANCE = 0.02;
+
     // ---------------------------------------------------------
     // Confirmed locators (already used by working modules in this framework)
     // ---------------------------------------------------------
-    private static final By HUB_TAB = AppiumBy.accessibilityId("Hub");
     private static final By FUNDS_TAB = AppiumBy.accessibilityId("Funds");
     private static final By STOCKS_TAB = AppiumBy.accessibilityId("Stocks");
     private static final By BACK_BUTTON = AppiumBy.accessibilityId("Go back");
@@ -92,6 +104,10 @@ public class StockHomePage {
     private static final Pattern ONE_D_CHANGE_FIND = ci("1 ?d change");
     // XML: Button "My Investment - 5, Shows investor selection list"
     private static final Pattern PROFILE_BUTTON = ci("^.+, shows investor selection list$");
+    private static final Pattern PROFILE_NAME = ci("^(.+), shows investor selection list$");
+    // XML (investor sheet): Button "<Name> (<PAN>)", clickable=false; the sheet also has "Choose Investor", Switch
+    // "Multiple" (kept OFF) and ImageView "Add Investor".
+    private static final Pattern INVESTOR_OPTION_ANY = ci("^.+ \\(.+\\)$");
     private static final Pattern PROFILE_IS_INVESTMENT_5 = ci("^my investment - 5,.*");
     private static final Pattern CHOOSE_INVESTOR = ci("^choose investor$");
     private static final Pattern OLD_LABELS = ci("^old labels$");
@@ -121,6 +137,8 @@ public class StockHomePage {
     private static final Pattern VIEW_MORE = ci("^view more$");
     // XML: "Supriya Lifescience\nMoved from\nHOLD\nBUY"
     private static final Pattern RECOMMENDATION_CARD = ci("^.+ moved from (buy|hold|sell) (buy|hold|sell)$");
+    // PRD: "Added to" or "Moved from" label; the company name may be missing for a lapsed user.
+    private static final Pattern RECOMMENDATION_ITEM = ci("^(.+ )?(moved from (buy|hold|sell) (buy|hold|sell)|added to( .+)?)$");
     private static final Pattern ANALYSTS_CHOICE = ci("^(stock )?analyst'?s choice$");
 
     private static final Pattern BIG_MOVES = ci("^big moves$");
@@ -183,6 +201,42 @@ public class StockHomePage {
     private static final Pattern USERS_GUIDE = ci("^user'?s guide$");
     private static final int EXPECTED_USERS_GUIDE_ARTICLES = 4;
 
+    // ---------------------------------------------------------
+    // Lapsed user variant (PRD "Stocks home page" - Lapsed user variant).
+    // NOT YET CONFIRMED against a lapsed-account Inspector XML - see the request list in the chat.
+    // ---------------------------------------------------------
+    // PRD: a user who has not imported holdings sees an import widget instead of Portfolio Value.
+    // XML (lapsed account without holdings): button "Import Portfolio"
+    private static final Pattern IMPORT_WIDGET = ci("^import (your )?(stocks|portfolio).*");
+    // PRD: subscription card inserted in Latest Recommendations; copy is owned by marketing, so match the intent.
+    private static final Pattern SUBSCRIBE_CTA = ci("^(subscribe|subscribe now|re-?subscribe|renew|renew now|renew subscription"
+            + "|unlock|unlock now|upgrade|upgrade now|buy now|join now|get access|activate|activate now|subscribe to unlock"
+            + "|view plans?|see plans?|explore plans?)( .*)?$");
+    private static final Pattern SUBSCRIPTION_CARD = ci(".*(subscri|renew|unlock|upgrade|expired|lapsed|get access|plans?\\b).*");
+    private static final Pattern PURCHASE_FLOW = ci(".*(subscri|renew|choose (a|your) plan|select (a|your) plan|payment|pay now|checkout"
+            + "|proceed to pay|per year|/ ?year|annual|yearly|offer|coupon|\u20B9 ?[0-9]).*");
+    // XML (lapsed): Renew card inside Latest Recommendations. Text is compared after normalize()
+    // (curly apostrophes become straight, new lines become spaces).
+    private static final String RENEW_TITLE = "Our research didn't stop. Your access did.";
+    private static final String RENEW_SUBTITLE = "Renew and everything below switches back on today.";
+    private static final List<String> RENEW_BENEFITS = List.of(
+            "You won't hear from us if our view changes on a stock you own",
+            "You can't read our new buy, hold and sell recommendations",
+            "You won't know when we recommend selling a stock",
+            "Ekram's weekly newsletter has stopped reaching you",
+            "You can't join Stock Analyst Live sessions");
+    private static final String PRICE = "(\u20B9 ?[0-9][0-9,]*(\\.[0-9]+)?)";
+    private static final Pattern RENEW_CARD_CTA = ci("^renew for " + PRICE + "$");          // "Renew for \u20B99,990"
+    private static final Pattern RENEW_CARD_PRICE = ci("^" + PRICE + "$");                   // "\u20B99,990 "
+    private static final Pattern RENEW_CARD_PERIOD = ci("^for one year$");                   // "for one year"
+    private static final Pattern RENEW_BAR_PRICE = ci("^" + PRICE + " for one year$");       // sticky bar
+    private static final Pattern RENEW_BAR_BUTTON = ci("^renew$");                           // sticky bar button
+
+    // Big Moves / recommendation name area is considered blurred when its edge energy is below this share of a
+    // sharp reference area on the same screenshot. Tune after the first lapsed run (ratios are logged).
+    private static final double BLUR_EDGE_RATIO = 0.35;
+    private static final int MAX_BIG_MOVES_ROWS = 5;
+
     private static final Pattern SCROLL_TOP_ICON = ci("^(scroll to top|back to top|go to top|top|arrow up(ward)?|up)$");
 
     // Expected top-to-bottom order of the feed (from the sheet); only used to pick the scroll direction.
@@ -216,6 +270,8 @@ public class StockHomePage {
     private final AdvisorAccountSession preparedSession;
     private String appPackage;
     private Dimension screen;
+    // Top edge (with clearance) of the sticky Renew bar in the latest snapshot; -1 when there is none (active user).
+    private int stickyBarEdge = -1;
 
     public StockHomePage(AndroidDriver driver) {
         this(driver, null);
@@ -604,7 +660,7 @@ public class StockHomePage {
         for (UiNode node : sectionNodes(snapshot(), BIG_MOVES)) {
             if (PERIOD_CHIP.matcher(node.label).matches() && keys.add(chipKey(node))) chips.add(node);
         }
-        chips.sort(Comparator.comparingInt(UiNode::cx));
+        chips.sort(Comparator.comparingInt((UiNode chip) -> chip.cx()));
         return chips;
     }
 
@@ -823,6 +879,688 @@ public class StockHomePage {
             throw new AssertionError("Upward arrow did not return to the top of Stocks home; visible=" + visibleLabels());
         }
         ReportLogger.pass("Upward arrow returned to the top of Stocks home (Portfolio Value visible)");
+    }
+
+    // =========================================================
+    // Lapsed user (PRD: Lapsed user variant)
+    // =========================================================
+
+    /** SL_001: header and the user's own portfolio data show normally (not gated) for a lapsed user. */
+    public void verifyLapsedHeaderAndPortfolio() {
+        // Run 2: the header was checked ~1 s after the page opened, while the default layout ("Portfolio Value" without
+        // an amount) was still being replaced by the lapsed layout. Wait for the final layout first.
+        ReportLogger.step("Waiting for the lapsed Stocks home to finish rendering (import widget or Portfolio Value with amounts)");
+        boolean rendered = waitUntil(() -> isLapsedHomeRendered(snapshot()), PAGE_READY_WAIT_MS);
+        List<UiNode> nodes = settledSnapshot();
+        // The lapsed layout without holdings has no "Portfolio Value" heading, which scrollToTop() needs as its anchor.
+        if (!any(nodes, IMPORT_WIDGET)) {
+            scrollToTop();
+            nodes = settledSnapshot();
+        }
+        if (rendered) {
+            ReportLogger.pass("Lapsed Stocks home is rendered");
+        } else {
+            ReportLogger.info("Lapsed Stocks home did not reach a final layout within " + PAGE_READY_WAIT_MS / 1000
+                    + " s; checking what is shown");
+        }
+
+        ReportLogger.step("Verifying the header: investor picker, notifications bell and search icon");
+        UiNode profile = find(nodes, PROFILE_BUTTON);
+        if (profile == null) {
+            throw new AssertionError("Investor picker ('..., Shows investor selection list') not shown on the lapsed Stocks home"
+                    + " (layout rendered=" + rendered + "); the PRD says the lapsed header is unchanged; visible=" + visibleLabels());
+        }
+        List<UiNode> icons = topBarIconCandidates();
+        if (icons.size() < 2) {
+            throw new AssertionError("Expected the notifications bell and search icon in the header, found "
+                    + icons.size() + " icon(s) (layout rendered=" + rendered + "); visible=" + visibleLabels());
+        }
+        ReportLogger.pass("Header shows the investor picker ('" + profile.label + "'), bell and search icons");
+
+        ReportLogger.step("Verifying the user's own portfolio data is shown normally");
+        // Both can be present while the layout swaps; this account has no holdings, so the import widget wins.
+        UiNode importWidget = find(nodes, IMPORT_WIDGET);
+        if (importWidget != null) {
+            ReportLogger.pass("Holdings not imported: the import widget '" + importWidget.label
+                    + "' is shown in place of Portfolio Value");
+        } else if (any(nodes, PORTFOLIO_VALUE)) {
+            PortfolioBlock block = readPortfolioBlock(nodes);
+            assertPortfolioNumbersShown(block);
+            ReportLogger.pass("Lapsed user's Portfolio Value '" + block.portfolioAmount + "', 1D change '"
+                    + block.dayAmount + "' and '" + block.dayPercent + "' are shown (not gated)");
+        } else {
+            throw new AssertionError("Neither Portfolio Value nor the import widget is shown; visible=" + visibleLabels());
+        }
+    }
+
+    /**
+     * Final lapsed layout: the investor picker (header) together with the import widget, or with Portfolio Value and its
+     * 1D change numbers. The picker is part of the wait so the header is never read from a first, half-rendered snapshot.
+     */
+    private boolean isLapsedHomeRendered(List<UiNode> nodes) {
+        if (find(nodes, PROFILE_BUTTON) == null) return false;
+        if (any(nodes, IMPORT_WIDGET)) return true;
+        return any(nodes, PORTFOLIO_VALUE) && readPortfolioBlock(nodes).allShown();
+    }
+
+    // =========================================================
+    // Lapsed, holdings not imported: insight carousel under the Import Portfolio banner
+    // =========================================================
+
+    // XML (lapsed, not imported): 4 clickable cards with identical bounds, auto-rotating; only ~3 are in the tree at a
+    // time. Compared after normalize(): curly quotes straight, new lines as spaces, the em dash kept.
+    private static final List<String> INSIGHT_CARD_TEXTS = List.of(
+            "Don't leave your portfolio to chance—get real-time insights on what to Buy, Hold and Sell.",
+            "What's your portfolio geared to achieve? Know whether your portfolio aligns with your financial goals and risk appetite.",
+            "Gain clarity on how your investments are spread across asset classes. Equity Debt Commodities Real estate Cash",
+            "And much more... What to do with your dividends? Need cash? Plan your exit in the most cost effective way"
+                    + " Identify hidden costs in your investments Your performance vs. benchmark comparison");
+    private static final int MAX_CAROUSEL_SWIPES = 8;
+    private static final double CAROUSEL_CARD_MIN_WIDTH = 0.80; // share of the screen width
+
+    // The 4 cards are shown only to an investor who never touched "Import Portfolio". On the lapsed account this is
+    // "Pratham Kumar"; "Wamiq Azeem Asif" started an import, so the app knows he has stocks and hides the cards.
+    private static final String NOT_IMPORTED_INVESTOR = "Pratham Kumar";
+
+    /**
+     * SL_006: selects the never-imported investor, verifies the insight carousel, and always switches back to the investor
+     * that was selected before so the other lapsed cases keep their usual state.
+     */
+    public void verifyNotImportedInsightCarousel() {
+        String original = currentInvestorName();
+        ReportLogger.info("Investor selected before this case: '" + original + "' (it is restored at the end)");
+        Throwable failure = null;
+        try {
+            selectInvestor(NOT_IMPORTED_INVESTOR);
+            ReportLogger.info("Investor used for this case: '" + NOT_IMPORTED_INVESTOR + "'. The insight cards are shown only to"
+                    + " an investor who has never started an import; one who has (e.g. 'Wamiq Azeem Asif') does not see them");
+            checkInsightCarouselOnScreen();
+        } catch (RuntimeException | AssertionError caseFailure) {
+            failure = caseFailure;
+            throw caseFailure;
+        } finally {
+            restoreInvestor(original, failure);
+        }
+    }
+
+    /** Switches back to the investor that was selected before the case; a failure never hides the case's own failure. */
+    private void restoreInvestor(String investorName, Throwable caseFailure) {
+        try {
+            if (any(snapshot(), CHOOSE_INVESTOR)) {   // the case failed with the investor sheet still open
+                driver.navigate().back();
+                waitUntil(() -> !any(snapshot(), CHOOSE_INVESTOR), CHANGE_WAIT_MS);
+            }
+            if (find(snapshot(), PROFILE_BUTTON) == null) scrollLapsedHomeToTop();
+            selectInvestor(investorName);
+        } catch (RuntimeException | AssertionError restoreFailure) {
+            ReportLogger.fail("Could not switch back to investor '" + investorName + "': " + restoreFailure.getMessage());
+            if (caseFailure != null) caseFailure.addSuppressed(restoreFailure);
+            else throw restoreFailure;   // the case itself passed, but later cases would start on the wrong investor
+        }
+    }
+
+    // =========================================================
+    // Investor picker
+    // =========================================================
+
+    /** Name of the investor shown on the header picker ("<Name>, Shows investor selection list"); waits for the picker. */
+    private String currentInvestorName() {
+        return investorNameOf(waitForInvestorPicker().label);
+    }
+
+    private UiNode waitForInvestorPicker() {
+        waitUntil(() -> find(snapshot(), PROFILE_BUTTON) != null, PAGE_READY_WAIT_MS);
+        UiNode picker = find(snapshot(), PROFILE_BUTTON);
+        if (picker == null) {
+            throw new AssertionError("Investor picker ('..., Shows investor selection list') not shown; visible=" + visibleLabels());
+        }
+        return picker;
+    }
+
+    private static String investorNameOf(String pickerLabel) {
+        Matcher m = PROFILE_NAME.matcher(pickerLabel);
+        return m.matches() ? m.group(1).trim() : pickerLabel;
+    }
+
+    private static boolean pickerShowsInvestor(String pickerLabel, String investorName) {
+        return pickerLabel.toLowerCase(Locale.ROOT).startsWith((normalize(investorName) + ",").toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Selects an investor from the header picker's "Choose Investor" sheet (the "Multiple" switch is left OFF).
+     * Returns the name of the investor that was selected before; returns it without any tap when already selected.
+     */
+    public String selectInvestor(String investorName) {
+        UiNode picker = waitForInvestorPicker();
+        String previous = investorNameOf(picker.label);
+        if (pickerShowsInvestor(picker.label, investorName)) {
+            ReportLogger.pass("Investor '" + investorName + "' is already selected");
+            return previous;
+        }
+        ReportLogger.step("Switching investor from '" + previous + "' to '" + investorName + "'");
+        tap(picker, "investor picker");
+        if (!waitUntil(() -> any(snapshot(), CHOOSE_INVESTOR), SHORT_WAIT_MS)) {
+            throw new AssertionError("Choose Investor sheet did not open; visible=" + visibleLabels());
+        }
+        Pattern wanted = ci("^" + Pattern.quote(normalize(investorName)) + " \\(.*\\)$");   // PAN is not hardcoded
+        UiNode option = null;
+        for (int attempt = 0; attempt <= 3; attempt++) {
+            List<UiNode> nodes = settledSnapshot();
+            option = find(nodes, wanted);
+            if (option != null && option.cy() <= screen().getHeight() * 0.92) break;
+            if (attempt < 3) dragFeedBy((int) (screen().getHeight() * 0.25));
+        }
+        if (option == null) {
+            List<String> investors = new ArrayList<>();
+            for (String label : labelsOf(snapshot())) if (INVESTOR_OPTION_ANY.matcher(label).matches()) investors.add(label);
+            throw new AssertionError("Investor '" + investorName + "' is not in the Choose Investor list; investors shown="
+                    + investors);
+        }
+        tap(option, "investor '" + investorName + "'");   // the investor Buttons report clickable=false; tap at the bounds' centre
+        if (!waitUntil(() -> {
+            List<UiNode> nodes = snapshot();
+            UiNode current = find(nodes, PROFILE_BUTTON);
+            return current != null && pickerShowsInvestor(current.label, investorName)
+                    && !any(nodes, CHOOSE_INVESTOR) && isStocksHomeReady(nodes);
+        }, PAGE_READY_WAIT_MS)) {
+            throw new AssertionError("'" + investorName + "' was tapped but the header picker did not change or the sheet did not"
+                    + " close; visible=" + visibleLabels());
+        }
+        settledSnapshot();
+        ReportLogger.pass("Investor '" + investorName + "' selected (was '" + previous + "')");
+        return previous;
+    }
+
+    /** The carousel checks for the investor that is currently selected. */
+    private void checkInsightCarouselOnScreen() {
+        ReportLogger.step("Waiting for the lapsed Stocks home to finish rendering (investor picker and Import Portfolio)");
+        waitUntil(() -> isLapsedHomeRendered(snapshot()), PAGE_READY_WAIT_MS);
+        scrollLapsedHomeToTop();
+        List<UiNode> current = settledSnapshot();
+
+        UiNode importButton = find(current, IMPORT_WIDGET);
+        if (importButton == null) {
+            throw new AssertionError("'Import Portfolio' is not shown: " + NOT_IMPORTED_INVESTOR + " is expected to have never"
+                    + " started an import (the insight carousel is only for investors who have not); visible=" + visibleLabels());
+        }
+        ReportLogger.pass("Holdings are not imported: '" + importButton.label + "' is shown");
+        ReportLogger.info("Card titles ('Make The Right Call!', 'All Investments - Entire Family - One Place'), inner chips and "
+                + "page dots are not exposed to accessibility, so only the exposed card text is verified");
+
+        ReportLogger.step("Reading the carousel cards between Import Portfolio and Latest Recommendations");
+        Set<String> matched = new LinkedHashSet<>();   // expected texts found
+        Set<String> seen = new LinkedHashSet<>();      // every card-like label found
+        int carouselTop = Integer.MAX_VALUE;
+        int carouselBottom = Integer.MIN_VALUE;
+        int anchorBottom = 0;
+        int anchorTop = 0;
+        for (int attempt = 0; ; attempt++) {
+            UiNode importNow = find(current, IMPORT_WIDGET);
+            UiNode recommendations = find(current, LATEST_RECOMMENDATIONS);
+            if (importNow == null || recommendations == null) {
+                throw new AssertionError("Cannot locate the carousel: 'Import Portfolio' "
+                        + (importNow == null ? "is missing" : "is shown") + " and 'Latest Recommendations' "
+                        + (recommendations == null ? "is not on screen below the carousel" : "is shown") + "; visible="
+                        + abbreviate(labelsOf(current), 20));
+            }
+            anchorBottom = importNow.bottom;
+            anchorTop = recommendations.top;
+            List<UiNode> cards = insightCards(current, importNow, recommendations);
+            for (UiNode card : cards) {
+                seen.add(card.label);
+                carouselTop = Math.min(carouselTop, card.top);
+                carouselBottom = Math.max(carouselBottom, card.bottom);
+                for (String expected : INSIGHT_CARD_TEXTS) {
+                    if (expected.equalsIgnoreCase(card.label)) matched.add(expected);
+                }
+            }
+            ReportLogger.debug("Carousel read " + (attempt + 1) + ": cards in tree=" + cards.size() + ", expected cards found so far="
+                    + matched.size() + "/" + INSIGHT_CARD_TEXTS.size());
+            if (matched.size() == INSIGHT_CARD_TEXTS.size() || attempt == MAX_CAROUSEL_SWIPES) break;
+            // Slow right-to-left swipe at the cards' centre height; the carousel also rotates by itself between reads.
+            int swipeY = !cards.isEmpty() ? cards.get(0).cy() : (importNow.bottom + recommendations.top) / 2;
+            swipeHorizontal(swipeY, true);
+            current = settledSnapshot();
+        }
+
+        List<String> missing = new ArrayList<>(INSIGHT_CARD_TEXTS);
+        missing.removeAll(matched);
+        List<String> unexpected = new ArrayList<>();
+        for (String label : seen) {
+            boolean known = false;
+            for (String expected : INSIGHT_CARD_TEXTS) if (expected.equalsIgnoreCase(label)) { known = true; break; }
+            if (!known) unexpected.add(label);
+        }
+        if (!missing.isEmpty() || !unexpected.isEmpty()) {
+            throw new AssertionError("Insight carousel must show exactly " + INSIGHT_CARD_TEXTS.size() + " cards with the expected text;"
+                    + " missing=" + missing + ", unexpected=" + unexpected + ", labels seen=" + new ArrayList<>(seen));
+        }
+        ReportLogger.pass("Insight carousel shows all " + INSIGHT_CARD_TEXTS.size() + " expected cards (exposed text)");
+
+        if (carouselTop < anchorBottom || carouselBottom > anchorTop) {
+            throw new AssertionError("Carousel (y=" + carouselTop + ".." + carouselBottom + ") is not between the Import Portfolio banner"
+                    + " (bottom y=" + anchorBottom + ") and Latest Recommendations (top y=" + anchorTop + ")");
+        }
+        ReportLogger.pass("Carousel (y=" + carouselTop + ".." + carouselBottom + ") sits between the Import Portfolio banner (bottom y="
+                + anchorBottom + ") and Latest Recommendations (top y=" + anchorTop + ")");
+    }
+
+    /**
+     * Carousel cards on screen: wide labelled clickable nodes below the Import Portfolio button and above the Latest
+     * Recommendations heading. De-duplicated by label.
+     */
+    private List<UiNode> insightCards(List<UiNode> nodes, UiNode importButton, UiNode recommendations) {
+        int minWidth = (int) (screen().getWidth() * CAROUSEL_CARD_MIN_WIDTH);
+        List<UiNode> cards = new ArrayList<>();
+        Set<String> labels = new LinkedHashSet<>();
+        for (UiNode node : nodes) {
+            if (node.label.isEmpty() || node.width() < minWidth || !(node.clickable || node.cls.endsWith("ImageView"))) continue;
+            if (node.top < importButton.bottom || node.bottom > recommendations.top) continue;
+            if (labels.add(node.label)) cards.add(node);
+        }
+        cards.sort(Comparator.comparingInt((UiNode n) -> n.left));
+        return cards;
+    }
+
+    /**
+     * Brings the top of the lapsed home on screen. The final no-holdings layout has no "Portfolio Value" heading (which
+     * scrollToTop() needs), so the Import Portfolio button or Portfolio Value is the anchor. Never throws: the caller
+     * decides what a missing anchor means.
+     */
+    private void scrollLapsedHomeToTop() {
+        List<UiNode> nodes = snapshot();
+        if (any(nodes, IMPORT_WIDGET) || any(nodes, PORTFOLIO_VALUE)) return;
+        ReportLogger.step("Scrolling Stocks home to the top");
+        String previous = fingerprint(nodes);
+        for (int i = 0; i < MAX_FEED_SWIPES; i++) {
+            swipeFeed(false);
+            nodes = settledSnapshot();
+            if (any(nodes, IMPORT_WIDGET) || any(nodes, PORTFOLIO_VALUE)) return;
+            String current = fingerprint(nodes);
+            if (current.equals(previous)) return;
+            previous = current;
+        }
+    }
+
+    /** SL_002: the import or update widget behaves as for an active user (it is the user's own data). */
+    public void verifyLapsedPortfolioWidgetIfPresent() {
+        scrollToTop();
+        UiNode importWidget = waitUntil(() -> any(snapshot(), IMPORT_WIDGET), CHANGE_WAIT_MS) ? find(snapshot(), IMPORT_WIDGET) : null;
+        if (importWidget == null) {
+            verifyUpdateStocksPortfolioCardIfPresent();
+            return;
+        }
+        String label = importWidget.label;
+        tapAndLeave(importWidget, "import widget '" + abbreviateText(label, 40) + "'");
+        List<UiNode> opened = waitForDestinationContent();
+        ReportLogger.pass("Import widget opened the import flow: " + articleTitle(opened));
+        returnToStocksHome("import flow");
+    }
+
+    /** SL_003: recommendation identities are blurred and a subscription card leads to the purchase flow. */
+    public void verifyLapsedRecommendationsGated() {
+        ReportLogger.step("Scrolling to Latest Recommendations");
+        UiNode heading = revealHeadingNearTop(LATEST_RECOMMENDATIONS, "Latest Recommendations");
+        ReportLogger.pass("Latest Recommendations is shown for the lapsed user");
+
+        List<UiNode> section = sectionNodes(settledSnapshot(), LATEST_RECOMMENDATIONS);
+        List<UiNode> items = new ArrayList<>();
+        for (UiNode node : section) {
+            if (RECOMMENDATION_ITEM.matcher(node.label).matches()) items.add(node);
+        }
+        if (items.isEmpty()) {
+            ReportLogger.info("No recommendation item is exposed in the accessibility tree (identities hidden); section="
+                    + abbreviate(labelsOf(section), 12));
+        }
+        UiNode headingNow = find(snapshot(), LATEST_RECOMMENDATIONS);
+        UiNode reference = headingNow != null ? headingNow : heading;
+        for (UiNode item : items) {
+            int w = item.width();
+            // Name sits after the logo on the first line; the section heading is the sharp reference.
+            int[] nameArea = {item.left + (int) (w * 0.20), item.top, item.left + (int) (w * 0.60), item.top + item.height() / 2};
+            int[] refArea = {reference.left, reference.top, reference.right, reference.bottom};
+            assertIdentityGated(item, "recommendation", nameArea, refArea);
+        }
+
+        UiNode cta = subscribeCtaIn(LATEST_RECOMMENDATIONS);
+        ReportLogger.pass("Subscription card is shown in Latest Recommendations: '" + abbreviateText(cta.label, 80) + "'");
+        tapAndLeave(cta, "subscription card CTA");
+        waitUntil(() -> {
+            List<UiNode> n = snapshot();
+            return any(n, PURCHASE_FLOW) || (appPackage != null && !appPackage.equals(driver.getCurrentPackage()));
+        }, PAGE_READY_WAIT_MS);
+        List<UiNode> purchase = waitForDestinationContent();
+        boolean otherApp = appPackage != null && !appPackage.equals(driver.getCurrentPackage());
+        if (!otherApp && !any(purchase, PURCHASE_FLOW)) {
+            throw new AssertionError("Subscription CTA did not open a purchase flow (no plan / price / subscribe text); visible="
+                    + abbreviate(labelsOf(purchase), 20));
+        }
+        ReportLogger.pass("Subscription CTA opened the purchase flow" + (otherApp ? " in another app/browser" : "")
+                + ": " + articleTitle(purchase));
+        returnToStocksHome("purchase flow");
+    }
+
+    /** SL_004: Big Moves stock names are blurred while return percentages stay visible, for Gainers and Losers. */
+    public void verifyLapsedBigMovesGated() {
+        ReportLogger.step("Scrolling to Big Moves");
+        revealHeadingNearTop(BIG_MOVES, "Big Moves");
+        ensureBigMovesMode(true);
+        verifyBigMovesRowsGated("Top Gainers");
+        ensureBigMovesMode(false);
+        verifyBigMovesRowsGated("Top Losers");
+        ensureBigMovesMode(true);
+    }
+
+    /**
+     * Run 2: the 3rd mover sat under the sticky Renew bar, so its screenshot crop measured the bar's sharp text and the
+     * name looked readable. Only rows fully inside the clear band (below the Returns header, above the bar) are
+     * measured; the feed is dragged up to bring the remaining rows into that band until the section ends.
+     */
+    private void verifyBigMovesRowsGated(String modeName) {
+        revealHeadingNearTop(BIG_MOVES, "Big Moves");
+        findInSection(BIG_MOVES, RETURNS_COLUMN, "Returns column (" + modeName + ")");
+        Set<String> movers = new LinkedHashSet<>();   // every distinct mover seen in the section (de-duplicated by label)
+        Set<String> measured = new LinkedHashSet<>();
+        String previous = "";
+        for (int drag = 0; drag <= MAX_SECTION_DRAGS; drag++) {
+            List<UiNode> nodes = settledSnapshot();
+            UiNode header = find(nodes, RETURNS_COLUMN);
+            UiNode heading = find(nodes, BIG_MOVES);
+            int top = Math.max(header != null ? header.bottom : 0, heading != null ? heading.bottom : 0);
+            UiNode next = nextHeadingBelow(nodes, top, BIG_MOVES);
+            int sectionLimit = next != null ? next.top : screen().getHeight();
+            int clearTop = Math.max(top, bandTop());
+            int clearBottom = bandBottom();   // ends above the sticky Renew bar when there is one
+
+            List<UiNode> rows = new ArrayList<>();
+            for (UiNode node : nodes) {
+                if (node.cy() > top && node.cy() < sectionLimit && PERCENT.matcher(node.label).find()) rows.add(node);
+            }
+            rows.sort(Comparator.comparingInt((UiNode n) -> n.top));
+            for (UiNode row : rows) movers.add(row.label);
+            if (movers.size() > MAX_BIG_MOVES_ROWS) {
+                throw new AssertionError(modeName + ": expected at most " + MAX_BIG_MOVES_ROWS + " movers, found "
+                        + movers.size() + ": " + abbreviate(new ArrayList<>(movers), MAX_BIG_MOVES_ROWS + 3));
+            }
+            ReportLogger.debug(modeName + ": measuring band y=" + clearTop + ".." + clearBottom
+                    + (stickyBarEdge > 0 ? " (ends above the sticky Renew bar)" : "") + ", rows on screen=" + rows.size());
+
+            for (UiNode row : rows) {
+                if (measured.contains(row.label)) continue;
+                if (row.top < clearTop || row.bottom > clearBottom) continue;   // clipped or under the bar: measure later
+                Matcher pct = PERCENT.matcher(row.label);
+                pct.find();
+                int w = row.width();
+                // Name on the left of the row; the return % on the right stays visible and is the sharp reference.
+                int[] nameArea = {row.left + (int) (w * 0.02), row.top, row.left + (int) (w * 0.55), row.bottom};
+                int[] refArea = {row.left + (int) (w * 0.70), row.top, row.right, row.bottom};
+                assertIdentityGated(row, modeName + " mover " + pct.group().trim(), nameArea, refArea);
+                measured.add(row.label);
+            }
+
+            boolean pending = !measured.containsAll(movers);
+            if (next != null && !pending) break;   // section end is on screen and every row has been measured
+            String current = fingerprint(nodes);
+            if (current.equals(previous) || drag == MAX_SECTION_DRAGS) break;   // end of feed / drag budget used
+            previous = current;
+            dragFeedBy((int) (screen().getHeight() * 0.25));
+        }
+
+        if (movers.isEmpty()) {
+            // PRD: Big Moves can be an empty list with no error message.
+            ReportLogger.pass(modeName + ": the list is empty (allowed by the PRD; no error message shown)");
+            return;
+        }
+        if (!measured.containsAll(movers)) {
+            List<String> unmeasured = new ArrayList<>(movers);
+            unmeasured.removeAll(measured);
+            throw new AssertionError(modeName + ": could not bring these movers into the clear band above the sticky bar to measure"
+                    + " them: " + abbreviate(unmeasured, MAX_BIG_MOVES_ROWS));
+        }
+        ReportLogger.pass(modeName + ": " + measured.size() + " movers show their return % with the stock name gated");
+    }
+
+    /**
+     * Passes when a stock identity is gated: either the name is not exposed in the accessibility tree, or the
+     * name area is visually blurred compared with a sharp reference area on the same screenshot.
+     */
+    private void assertIdentityGated(UiNode row, String what, int[] nameArea, int[] refArea) {
+        String nameText = row.label.replaceAll("[0-9.,%+\\-\u20B9]", " ")
+                .replaceAll("(?i)\\b(moved from|added to|buy|sell|hold)\\b", " ").trim();
+        if (!HAS_LETTERS.matcher(nameText).matches()) {
+            ReportLogger.pass(what + ": stock name is not exposed (label '" + abbreviateText(row.label, 40) + "')");
+            return;
+        }
+        BufferedImage shot = screenshotImage();
+        double name = edgeEnergy(shot, nameArea);
+        double ref = edgeEnergy(shot, refArea);
+        double ratio = ref <= 0 ? 1.0 : name / ref;
+        String metrics = String.format(Locale.ROOT, "name edge %.1f / reference %.1f = %.2f (blurred below %.2f)",
+                name, ref, ratio, BLUR_EDGE_RATIO);
+        if (ratio >= BLUR_EDGE_RATIO) {
+            throw new AssertionError(what + ": stock name looks readable for a lapsed user; label='"
+                    + abbreviateText(row.label, 40) + "', " + metrics);
+        }
+        ReportLogger.pass(what + ": stock name is blurred (" + metrics + ")");
+    }
+
+    private UiNode subscribeCtaIn(Pattern heading) {
+        // Run 2: the sticky bar's "Renew" button was picked instead of the card's "Renew for ₹<price>" button.
+        UiNode renewCardCta = renewCardCtaIn(heading);
+        if (renewCardCta != null) return renewCardCta;
+        revealHeadingNearTop(heading, "section heading");
+        for (int attempt = 0; attempt < 3; attempt++) {
+            List<UiNode> nodes = settledSnapshot();
+            UiNode headingNode = find(nodes, heading);
+            int top = headingNode != null ? headingNode.top : bandTop();
+            int bottom = sectionBottom(nodes, top + 1, heading);
+            UiNode button = null;
+            UiNode card = null;
+            for (UiNode node : nodes) {
+                if (node.cy() < top || node.cy() > bottom || node.label.isEmpty() || overlapsStickyBar(node)) continue;
+                if (SUBSCRIBE_CTA.matcher(node.label).matches() && node.label.length() <= 40
+                        && (button == null || node.area() < button.area())) button = node;
+                if (SUBSCRIPTION_CARD.matcher(node.label).matches() && (card == null || node.area() < card.area())) card = node;
+            }
+            if (button != null) return button;
+            if (card != null) return card;
+            dragFeedBy((int) (screen().getHeight() * 0.25));
+        }
+        throw new AssertionError("Subscription card not found in Latest Recommendations for the lapsed user; section="
+                + abbreviate(labelsOf(sectionNodes(snapshot(), heading)), 20));
+    }
+
+    /**
+     * The card's "Renew for ₹<price>" button inside the section, fully clear of the sticky bar. The card is taller than
+     * the screen, so the section is scrolled until the button is in the clear band. Returns null when the section has
+     * no such button (the caller then falls back to a generic subscription CTA).
+     */
+    private UiNode renewCardCtaIn(Pattern heading) {
+        revealHeadingNearTop(heading, "section heading");
+        String previous = "";
+        for (int drag = 0; drag <= MAX_SECTION_DRAGS; drag++) {
+            List<UiNode> nodes = settledSnapshot();
+            UiNode headingNode = find(nodes, heading);
+            int top = headingNode != null ? headingNode.top : bandTop();
+            int bottom = sectionBottom(nodes, top + 1, heading);
+            UiNode cta = null;
+            for (UiNode node : nodes) {
+                if (node.cy() < top || node.cy() > bottom || overlapsStickyBar(node)) continue;
+                if (RENEW_CARD_CTA.matcher(node.label).matches() && (cta == null || node.area() < cta.area())) cta = node;
+            }
+            if (cta != null) return cta;
+            UiNode next = nextHeadingBelow(nodes, top + 1, heading);
+            if (next != null && next.top < bandBottom()) return null;   // section ends on screen without the card button
+            String current = fingerprint(nodes);
+            if (current.equals(previous) || drag == MAX_SECTION_DRAGS) return null;
+            previous = current;
+            dragFeedBy((int) (screen().getHeight() * 0.25));
+        }
+        return null;
+    }
+
+    /** SL_005: Renew card in Latest Recommendations (copy, CTA, price) and the sticky Renew bar. */
+    public void verifyLapsedRenewCard() {
+        ReportLogger.step("Scrolling to Latest Recommendations");
+        revealHeadingNearTop(LATEST_RECOMMENDATIONS, "Latest Recommendations");
+
+        // The card is taller than the screen: collect the section labels while scrolling to Big Moves.
+        List<String> labels = new ArrayList<>();
+        String previous = "";
+        for (int drag = 0; drag <= MAX_SECTION_DRAGS; drag++) {
+            List<UiNode> nodes = settledSnapshot();
+            UiNode heading = find(nodes, LATEST_RECOMMENDATIONS);
+            int top = heading != null ? heading.top : bandTop();
+            boolean sectionEnded = false;
+            List<UiNode> ordered = new ArrayList<>(nodes);
+            ordered.sort(Comparator.comparingInt((UiNode n) -> n.top));
+            for (UiNode node : ordered) {
+                if (node.label.isEmpty() || node.cy() < top || node.cy() > bandBottom()) continue;
+                if (BIG_MOVES.matcher(node.label).matches() || GAINERS.matcher(node.label).matches()) { sectionEnded = true; continue; }
+                if (!labels.contains(node.label)) labels.add(node.label);
+            }
+            if (sectionEnded) break;
+            String current = fingerprint(nodes);
+            if (current.equals(previous)) break;
+            previous = current;
+            dragFeedBy((int) (screen().getHeight() * 0.30));
+        }
+
+        ReportLogger.step("Verifying the Renew card copy");
+        List<String> missing = new ArrayList<>();
+        for (String expected : concat(List.of(RENEW_TITLE, RENEW_SUBTITLE), RENEW_BENEFITS)) {
+            if (!containsIgnoreCase(labels, expected)) missing.add(expected);
+        }
+        if (!missing.isEmpty()) {
+            throw new AssertionError("Renew card text missing: " + missing + "; section=" + abbreviate(labels, 25));
+        }
+        ReportLogger.pass("Renew card shows the title, subtitle and all " + RENEW_BENEFITS.size() + " benefits");
+
+        String ctaPrice = null;
+        String cardPrice = null;
+        boolean period = false;
+        for (String label : labels) {
+            Matcher cta = RENEW_CARD_CTA.matcher(label);
+            if (cta.matches() && ctaPrice == null) ctaPrice = priceKey(cta.group(1));
+            Matcher price = RENEW_CARD_PRICE.matcher(label);
+            if (price.matches() && cardPrice == null) cardPrice = priceKey(price.group(1));
+            if (RENEW_CARD_PERIOD.matcher(label).matches()) period = true;
+        }
+        if (ctaPrice == null) throw new AssertionError("'Renew for \u20B9<price>' button not found; section=" + abbreviate(labels, 25));
+        if (cardPrice == null || !period) {
+            throw new AssertionError("Price line '\u20B9<price> for one year' not found under the Renew button; section="
+                    + abbreviate(labels, 25));
+        }
+        if (!ctaPrice.equals(cardPrice)) {
+            throw new AssertionError("Renew button price " + ctaPrice + " differs from the price line " + cardPrice);
+        }
+        ReportLogger.pass("Renew button 'Renew for " + ctaPrice + "' matches the price line '" + cardPrice + " for one year'");
+
+        ReportLogger.step("Verifying the sticky Renew bar above the bottom navigation");
+        // The combined label "₹<price> for one year" exists only in the bar (the card splits it in two nodes). That node
+        // is the full-screen parent of the ScrollView, so it is used for its text only; the bar's position is the
+        // Renew button's (exact label, lower part of the screen).
+        StickyBar stickyBar = findStickyBar(settledSnapshot());
+        UiNode barPrice = stickyBar.price;
+        UiNode barButton = stickyBar.button;
+        if (barPrice == null || barButton == null) {
+            throw new AssertionError("Sticky Renew bar not shown at the bottom (price=" + (barPrice != null)
+                    + ", Renew button=" + (barButton != null) + "); visible=" + visibleLabels());
+        }
+        Matcher bar = RENEW_BAR_PRICE.matcher(barPrice.label);
+        bar.matches();
+        String barKey = priceKey(bar.group(1));
+        if (!barKey.equals(ctaPrice)) {
+            throw new AssertionError("Sticky bar price " + barKey + " differs from the Renew card price " + ctaPrice);
+        }
+        ReportLogger.pass("Sticky bar shows '" + barPrice.label + "' with a Renew button; price matches the card");
+    }
+
+    /**
+     * Sticky Renew bar parts in a snapshot. Button: the exact "Renew" node centred in the lower part of the screen (it
+     * locates the bar). Price: the combined "₹<price> for one year" node, read for its text only (its bounds are the
+     * whole ScrollView's, so no position test is applied to it).
+     */
+    private StickyBar findStickyBar(List<UiNode> nodes) {
+        int lower = (int) (screen().getHeight() * STICKY_BAR_LOWER_REGION);
+        UiNode price = null;
+        UiNode button = null;
+        for (UiNode node : nodes) {
+            if (node.label.isEmpty()) continue;
+            if (RENEW_BAR_BUTTON.matcher(node.label).matches()) {
+                if (node.cy() > lower && (button == null || node.top > button.top)) button = node;
+            } else if (RENEW_BAR_PRICE.matcher(node.label).matches() && (price == null || node.area() < price.area())) {
+                price = node;
+            }
+        }
+        return new StickyBar(price, button);
+    }
+
+    /** True when the node reaches into the sticky Renew bar (or is the bar itself). Always false without a bar. */
+    private boolean overlapsStickyBar(UiNode node) {
+        return stickyBarEdge > 0 && node.bottom > stickyBarEdge;
+    }
+
+    private static String priceKey(String price) {
+        return price.replace(" ", "").trim();
+    }
+
+    private static boolean containsIgnoreCase(List<String> labels, String expected) {
+        for (String label : labels) if (label.equalsIgnoreCase(expected)) return true;
+        return false;
+    }
+
+    private static List<String> concat(List<String> first, List<String> second) {
+        List<String> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
+    }
+
+    private BufferedImage screenshotImage() {
+        try {
+            byte[] png = driver.getScreenshotAs(OutputType.BYTES);
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+            if (image == null) throw new AssertionError("Screenshot could not be decoded");
+            return image;
+        } catch (IOException unreadable) {
+            throw new AssertionError("Screenshot could not be read: " + unreadable.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Edge strength of a screen area: 98th percentile of the absolute Laplacian. Sharp text has strong edges;
+     * blurred text has weak ones. A high percentile ignores how much empty space surrounds the text.
+     */
+    private double edgeEnergy(BufferedImage image, int[] area) {
+        double scaleX = (double) image.getWidth() / screen().getWidth();
+        double scaleY = (double) image.getHeight() / screen().getHeight();
+        int l = Math.max(1, (int) (area[0] * scaleX));
+        int t = Math.max(1, (int) (area[1] * scaleY));
+        int r = Math.min(image.getWidth() - 2, (int) (area[2] * scaleX));
+        int b = Math.min(image.getHeight() - 2, (int) (area[3] * scaleY));
+        if (r - l < 6 || b - t < 6) return 0;
+        int[] histogram = new int[1021];
+        long count = 0;
+        for (int y = t; y <= b; y++) {
+            for (int x = l; x <= r; x++) {
+                int c = gray(image, x, y);
+                int lap = 4 * c - gray(image, x - 1, y) - gray(image, x + 1, y) - gray(image, x, y - 1) - gray(image, x, y + 1);
+                histogram[Math.min(1020, Math.abs(lap))]++;
+                count++;
+            }
+        }
+        long target = (long) Math.ceil(count * 0.98);
+        long seen = 0;
+        for (int value = 0; value < histogram.length; value++) {
+            seen += histogram[value];
+            if (seen >= target) return value;
+        }
+        return 1020;
+    }
+
+    private static int gray(BufferedImage image, int x, int y) {
+        int rgb = image.getRGB(x, y);
+        return (((rgb >> 16) & 0xFF) * 299 + ((rgb >> 8) & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000;
     }
 
     // =========================================================
@@ -1341,15 +2079,6 @@ public class StockHomePage {
         return best;
     }
 
-    private List<UiNode> wideLabelledNodes(List<UiNode> band) {
-        List<UiNode> wide = new ArrayList<>();
-        for (UiNode node : band) {
-            if (!node.label.isEmpty() && node.width() > screen().getWidth() * 0.6
-                    && !VIEW_MORE.matcher(node.label).matches()) wide.add(node);
-        }
-        return wide;
-    }
-
     private boolean isHorizontalRow(List<UiNode> cards) {
         if (cards.size() == 1) return cards.get(0).width() < screen().getWidth() * 0.85;
         UiNode first = cards.get(0);
@@ -1375,7 +2104,10 @@ public class StockHomePage {
     // =========================================================
 
     private PortfolioBlock readPortfolioBlock() {
-        List<UiNode> nodes = snapshot();
+        return readPortfolioBlock(snapshot());
+    }
+
+    private PortfolioBlock readPortfolioBlock(List<UiNode> nodes) {
         UiNode heading = find(nodes, PORTFOLIO_VALUE);
         if (heading == null) {
             throw new AssertionError("Portfolio Value heading is not visible; visible=" + abbreviate(labelsOf(nodes), 20));
@@ -1465,7 +2197,7 @@ public class StockHomePage {
                 unlabelled.add(node);
             }
         }
-        unlabelled.sort(Comparator.comparingInt(UiNode::cx).reversed());
+        unlabelled.sort(Comparator.comparingInt((UiNode icon) -> icon.cx()).reversed());
         result.addAll(unlabelled);
         return result;
     }
@@ -1576,7 +2308,18 @@ public class StockHomePage {
         } catch (Exception parseFailure) {
             ReportLogger.debug("Page source parse failed: " + parseFailure.getClass().getSimpleName());
         }
+        if (!nodes.isEmpty()) updateStickyBarEdge(nodes);
         return nodes;
+    }
+
+    /** Tracks the sticky Renew bar from every snapshot; stays -1 on the active user's home (no bar). */
+    private void updateStickyBarEdge(List<UiNode> nodes) {
+        int edge = findStickyBar(nodes).edge(screen().getHeight());
+        if (edge != stickyBarEdge) {
+            stickyBarEdge = edge;
+            ReportLogger.debug(edge > 0 ? "Sticky Renew bar detected; usable area ends at y=" + edge
+                    : "No sticky Renew bar on screen");
+        }
     }
 
     /** Waits until two consecutive snapshots are identical (scroll/animation finished). */
@@ -1683,7 +2426,8 @@ public class StockHomePage {
         int x = (int) (screen().getWidth() * 0.15);
         int max = (int) (h * 0.62);
         int distance = Math.max(-max, Math.min(max, dy));
-        int startY = distance > 0 ? (int) (h * 0.80) : (int) (h * 0.18);
+        // Dragging up starts low on the screen; with the sticky bar that point would land on the bar, so start above it.
+        int startY = distance > 0 ? Math.min((int) (h * 0.80), bandBottom() - (int) (h * 0.02)) : (int) (h * 0.18);
         performSwipe(x, startY, x, startY - distance, 900L, 300L);
         waitForSettled();
     }
@@ -1714,7 +2458,11 @@ public class StockHomePage {
 
     private int bandTop() { return (int) (screen().getHeight() * TAP_BAND_TOP); }
 
-    private int bandBottom() { return (int) (screen().getHeight() * TAP_BAND_BOTTOM); }
+    /** Bottom of the usable band: the fixed fraction, or the top of the sticky Renew bar when that is higher. */
+    private int bandBottom() {
+        int fixed = (int) (screen().getHeight() * TAP_BAND_BOTTOM);
+        return stickyBarEdge > 0 ? Math.min(fixed, stickyBarEdge) : fixed;
+    }
 
     private void requirePreparedSession() {
         if (driver.getSessionId() == null) throw new IllegalStateException("AndroidDriver session is unavailable");
@@ -1909,6 +2657,23 @@ public class StockHomePage {
 
         boolean contains(UiNode other) {
             return left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom;
+        }
+    }
+
+    /** Sticky Renew bar: price node (text only, full-screen container) and Renew button; either can be null. */
+    private static final class StickyBar {
+        final UiNode price;
+        final UiNode button;
+
+        StickyBar(UiNode price, UiNode button) {
+            this.price = price;
+            this.button = button;
+        }
+
+        /** Top edge to keep clear (Renew button top minus clearance), or -1 when there is no bar. Never uses the price node. */
+        int edge(int screenHeight) {
+            if (button == null || button.top <= (int) (screenHeight * STICKY_BAR_MIN_TOP)) return -1;
+            return button.top - (int) (screenHeight * STICKY_BAR_CLEARANCE);
         }
     }
 

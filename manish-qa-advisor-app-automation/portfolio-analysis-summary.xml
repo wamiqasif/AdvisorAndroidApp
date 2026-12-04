@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Portfolio Analysis - Summary Suite"
+       verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+
+    <test name="Portfolio Analysis Summary Tests (PA_SUM_001 to PA_SUM_011)" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.PortfolioAnalysisTest">
+                <methods>
+                    <include name="PA_SUM_001_OpenPortfolioAnalysisSummaryFromHub"/>
+                    <include name="PA_SUM_002_ChangeInvestorToManishKhatri"/>
+                    <include name="PA_SUM_003_VerifyOverallPortfolioPerformanceCard"/>
+                    <include name="PA_SUM_004_VerifyBenchmarkDropdownOptions"/>
+                    <include name="PA_SUM_005_VerifyPortfolioProfileCard"/>
+                    <include name="PA_SUM_006_VerifyPortfolioProfileMoreDetailPage"/>
+                    <include name="PA_SUM_007_VerifyRetirementProjectionCard"/>
+                    <include name="PA_SUM_008_VerifyWithdrawalIncomeCard"/>
+                    <include name="PA_SUM_009_VerifyRiskProfileCard"/>
+                    <include name="PA_SUM_010_VerifyAssetMixCard"/>
+                    <include name="PA_SUM_011_VerifyAssetMixCompositionSections"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

@@ -3,20 +3,81 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.Status;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.SipCalculatorPage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 import org.testng.annotations.Test;
 
+import java.util.Locale;
+
+/**
+ * VRSA SIP Calculator automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ *
+ * The first case opens SIP Calculator from Hub; later cases reuse the open screen. Whenever the account
+ * session is re-prepared (relaunch/recovery) the screen is no longer open, so the next case reopens it
+ * from Hub.
+ */
 public class SipCalculatorTest extends BaseTest {
 
-    /*
-     * Same approach as TaxCalculatorTest:
-     * First SIP test opens calculator from Hub.
-     * Next SIP tests reuse/reset SIP Calculator screen.
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+    private SipCalculatorPage sipCalculatorPage;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. The SIP Calculator screen is kept only when the verified
+     * session is already on it; otherwise runCase reopens it from Hub.
      */
-    private static boolean firstSipCase = true;
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareSipAccount(@Optional("PASSWORD") String loginMethod) {
+        sipCalculatorPage = null;
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        SipCalculatorPage page = new SipCalculatorPage(driver);
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method, page::isSipCalculatorScreenVisible);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method, page::isSipCalculatorScreenVisible);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+        sipCalculatorPage = page;
+    }
 
     @Test
     public void SIP_POS_001_DefaultValidSipOnly() {
@@ -487,23 +548,12 @@ public class SipCalculatorTest extends BaseTest {
                         + testCase.getDescription()
         );
 
-        SipCalculatorPage sipCalculatorPage = new SipCalculatorPage(driver);
-
-        if (firstSipCase) {
-            ReportLogger.step("Checking Advisor login/session");
-
-            AuthHelper authHelper = new AuthHelper(driver);
-            authHelper.ensureLoggedIn();
-
-            ReportLogger.pass("Advisor login/session confirmed");
-
+        if (!sipCalculatorPage.isSipCalculatorScreenVisible()) {
             ReportLogger.step("Opening SIP Calculator from Hub");
 
             sipCalculatorPage.openSipCalculatorFromHub();
 
             ReportLogger.pass("SIP Calculator opened from Hub");
-
-            firstSipCase = false;
         } else {
             ReportLogger.step("Preparing fresh SIP Calculator for next test case");
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contact Us VRSA capture: 02-dropdown-open.xml. Captured 2026-11-25 from Appium Inspector.
+     Service dropdown opened. Options are Buttons with the bare service name.
+     FLATTENED: original nesting not preserved; bounds only where captured.
+     "\n" inside content-desc is a literal line break in the app. -->
+<hierarchy screen="contact-us-dropdown-open" complete="false">
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.Button content-desc="Value Research Fund Advisor"/>
+  <android.widget.Button content-desc="Value Research Stock Advisor"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

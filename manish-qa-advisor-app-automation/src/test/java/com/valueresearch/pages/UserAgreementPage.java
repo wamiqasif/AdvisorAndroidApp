@@ -1,6 +1,5 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.AppiumBy;
@@ -38,14 +37,6 @@ public class UserAgreementPage {
         ReportLogger.pass("Advisor app package captured: " + advisorAppPackage);
     }
 
-    public void ensureAdvisorAppLoggedInForUserAgreement() {
-        ReportLogger.step("Checking Advisor app login/session state");
-
-        AuthHelper authHelper = new AuthHelper(driver);
-        authHelper.ensureLoggedIn();
-
-        ReportLogger.pass("Advisor app login/session confirmed");
-    }
 
 
     public void openHubFromBottomNavigationForUserAgreement() {
@@ -335,7 +326,6 @@ public class UserAgreementPage {
         ReportLogger.step("Verifying User Agreement PDF flow from Hub");
 
         captureAdvisorAppPackageForUserAgreement();
-        ensureAdvisorAppLoggedInForUserAgreement();
         openHubFromBottomNavigationForUserAgreement();
         scrollToUserAgreementInHubForUserAgreement();
         tapUserAgreementForUserAgreement();

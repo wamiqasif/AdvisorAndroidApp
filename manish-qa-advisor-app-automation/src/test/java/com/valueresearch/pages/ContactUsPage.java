@@ -1,5 +1,10 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AppPackageResolver;
+import com.valueresearch.utils.ExecutionProfile;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.interactions.Pause;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
 import io.appium.java_client.AppiumBy;
@@ -22,14 +27,21 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 public class ContactUsPage {
 
     private final AndroidDriver driver;
+    private final String advisorAppPackage;   // resolved once per page instance
     private final WebDriverWait wait;
 
     private static final String TEST_MESSAGE = "Automation test message. Please ignore.";
-    private static final String ADVISOR_APP_PACKAGE = "com.valueresearch.advisor";
+    private static final long CONTACT_US_TRANSITION_GRACE_MS = 3_000L;
+    private static final int HUB_MAX_SWIPES = 6;
+    private static final double HUB_TILE_READY_TOP = 0.10;     // tile centre must be in the middle of the ScrollView,
+    private static final double HUB_TILE_READY_BOTTOM = 0.85;  // clear of the bottom navigation bar
+    private static final Duration HUB_SETTLE_WAIT = Duration.ofSeconds(2);
 
     // Exact Contact us screen text values used for detailed Extent report logging.
     private static final String TXT_CONTACT_US_TITLE = "Contact us";
@@ -66,7 +78,10 @@ public class ContactUsPage {
     private final By contactUsHubTile = AppiumBy.accessibilityId(HUB_CONTACT_US_DESC);
 
     // Current Hub semantic labels confirmed from the same Inspector hierarchy.
-    private final By hubStocksSection = AppiumBy.accessibilityId("Stocks");
+    // Top-of-Hub anchors, as AdvisorAccountSession uses them (a Hub that opens at the top shows none of the More anchors).
+    private final By hubAccountEntry = AppiumBy.accessibilityId("View and edit your account details");
+    private final By hubOpenTiles = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Open \")");
+    private final By hubScrollView = AppiumBy.className("android.widget.ScrollView");
     private final By moreLabelDesc = AppiumBy.accessibilityId("More");
     private final By faqsDesc = AppiumBy.accessibilityId("View frequently asked questions");
     private final By aboutUsDesc = AppiumBy.accessibilityId("Learn about Value Research");
@@ -110,6 +125,7 @@ public class ContactUsPage {
 
     public ContactUsPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorAppPackage = AppPackageResolver.resolve(driver);
         this.wait = new WebDriverWait(driver, Duration.ofSeconds(12));
     }
 
@@ -154,8 +170,8 @@ public class ContactUsPage {
                 );
 
                 try {
-                    driver.activateApp(ADVISOR_APP_PACKAGE);
-                    sleep(900);
+                    driver.activateApp(advisorAppPackage);
+                    waitUntil(this::isAdvisorAppForeground, ExecutionProfile.shortWait());
                 } catch (Exception activateError) {
                     ReportLogger.debug(
                             "Advisor activateApp failed during Contact us recovery: "
@@ -196,7 +212,7 @@ public class ContactUsPage {
             // failed Contact Us tile tap because that tile tap may have left us on Hub already.
             if (attempt < 2) {
                 pressBackSafely();
-                sleep(350);
+                waitUntil(() -> isElementPresent(hubTab), ExecutionProfile.shortWait());
             }
         }
 
@@ -204,54 +220,108 @@ public class ContactUsPage {
     }
 
     private boolean waitForHubContent(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-
-        while (System.currentTimeMillis() < deadline) {
-            // Prevent stale Advisor hierarchy from being accepted while another app is foreground.
-            if (!isAdvisorAppForeground()) {
-                sleep(200);
-                continue;
-            }
-
-            if (isElementPresent(hubStocksSection)
-                    || isElementPresent(moreLabelDesc)
-                    || isElementPresent(contactUsHubTile)
-                    || isElementPresent(faqsDesc)) {
-                return true;
-            }
-
-            sleep(200);
-        }
-
-        return false;
+        // Prevent stale Advisor hierarchy from being accepted while another app is foreground.
+        return waitUntil(this::isHubAreaVisible, Duration.ofMillis(timeoutMillis));
     }
+
 
     private void tapContactUsFromHubMoreSection() {
         ReportLogger.step("Finding Contact Us inside Hub More section");
 
-        // FAST PATH: try the exact semantic locator before doing any gesture.
-        if (tapVisibleContactUsTile("accessibility id on current Hub viewport")) {
+        // Never continue Hub gestures if the destination is already active (delayed Flutter transition).
+        if (waitForContactUsPageVisible(500)) {
+            ReportLogger.pass("Contact us page became active before another Hub gesture was required");
             return;
         }
 
-        // Controlled, device-independent fallback. We intentionally avoid UiScrollable here because
-        // Flutter can expose the scrollable parent as the result of scrollIntoView(), producing a
-        // full-screen semantic container instead of the actual Contact Us tile.
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            ReportLogger.step("Contact Us not visible. Controlled Hub scroll attempt: " + attempt);
-            swipeUpW3C();
-            sleep(400);
-
-            if (tapVisibleContactUsTile("accessibility id after controlled scroll " + attempt)) {
+        // Bounded scroll-and-find inside the Hub ScrollView: Flutter only exposes tiles that are on screen, so a Hub
+        // that opens at the top (Profile / Investor Accounts) does not show "Get in touch with us" until it is scrolled.
+        // The tile is tapped only when its centre is in the middle of the ScrollView, clear of the bottom navigation.
+        int swipes = 0;
+        while (true) {
+            Optional<Double> position = contactUsTilePosition();
+            if (position.isPresent() && position.get() >= HUB_TILE_READY_TOP && position.get() <= HUB_TILE_READY_BOTTOM
+                    && tapVisibleContactUsTile("accessibility id after " + swipes + " Hub swipe(s)")) {
                 return;
             }
+            if (waitForContactUsPageVisible(0)) {
+                ReportLogger.pass("Contact us page detected before Hub swipe " + (swipes + 1));
+                return;
+            }
+            if (swipes >= HUB_MAX_SWIPES) {
+                break;
+            }
+            Rectangle area = hubScrollRect();
+            if (area == null) {
+                captureScreenshot("CU_Hub_Scroll_View_Not_Found");
+                throw new RuntimeException("The Hub ScrollView is not displayed; cannot scroll to the Contact Us tile. "
+                        + "Current package=" + safeCurrentPackage());
+            }
+            // A tile above the middle zone needs the content moved down; otherwise move toward the bottom of the page.
+            swipeWithinHub(area, position.isPresent() && position.get() < HUB_TILE_READY_TOP);
+            swipes++;
+            waitUntil(() -> contactUsTilePosition().filter(p -> p >= HUB_TILE_READY_TOP && p <= HUB_TILE_READY_BOTTOM).isPresent()
+                    || isContactUsPageVisible(), HUB_SETTLE_WAIT);
         }
 
+        if (waitForContactUsPageVisible(CONTACT_US_TRANSITION_GRACE_MS)) {
+            ReportLogger.pass("Contact us page detected after the final Hub swipe");
+            return;
+        }
         captureScreenshot("CU_Contact_Us_Menu_Not_Found_In_Hub");
-        throw new RuntimeException(
-                "Contact Us Hub tile was not found/opened. Expected content-desc: " + HUB_CONTACT_US_DESC
-        );
+        throw new RuntimeException("Contact Us Hub tile was not found/opened after " + swipes
+                + " swipes of the Hub ScrollView. Locator: accessibilityId(\"" + HUB_CONTACT_US_DESC + "\")"
+                + " | Hub anchors visible: " + isHubAreaVisible());
     }
+
+    /** The tile's centre as a fraction of the Hub ScrollView's height (0 = top, 1 = bottom); empty when not on screen. */
+    private Optional<Double> contactUsTilePosition() {
+        Rectangle area = hubScrollRect();
+        if (area == null || area.getHeight() <= 0) {
+            return Optional.empty();
+        }
+        try {
+            for (WebElement tile : driver.findElements(contactUsHubTile)) {
+                if (tile.isDisplayed()) {
+                    Rectangle rect = tile.getRect();
+                    return Optional.of((rect.getY() + rect.getHeight() / 2.0 - area.getY()) / area.getHeight());
+                }
+            }
+        } catch (StaleElementReferenceException stale) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    private Rectangle hubScrollRect() {
+        try {
+            for (WebElement scroll : driver.findElements(hubScrollView)) {
+                if (scroll.isDisplayed()) {
+                    return scroll.getRect();
+                }
+            }
+        } catch (StaleElementReferenceException stale) {
+            return null;
+        }
+        return null;
+    }
+
+    /** W3C drag inside the Hub ScrollView (centre x, 75% to 30% of its height) with a pause before release (no fling). */
+    private void swipeWithinHub(Rectangle area, boolean towardTop) {
+        int x = area.getX() + area.getWidth() / 2;
+        int from = area.getY() + (int) Math.round(area.getHeight() * (towardTop ? 0.30 : 0.75));
+        int to = area.getY() + (int) Math.round(area.getHeight() * (towardTop ? 0.75 : 0.30));
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence drag = new Sequence(finger, 0)
+                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, from))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(finger.createPointerMove(Duration.ofMillis(800), PointerInput.Origin.viewport(), x, to))
+                .addAction(new Pause(finger, Duration.ofMillis(300)))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(Collections.singletonList(drag));
+        ReportLogger.step("Hub swipe: y " + from + " -> " + to + " at x=" + x);
+    }
+
 
     private boolean tapVisibleContactUsTile(String strategy) {
         try {
@@ -352,20 +422,10 @@ public class ContactUsPage {
     }
 
     private boolean waitForContactUsPageVisible(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-
-        while (System.currentTimeMillis() < deadline) {
-            // pageTitle is the strongest marker; Your Message is an additional fast marker for builds
-            // where the title semantic node appears a fraction later.
-            if (isElementPresent(pageTitle) || isElementPresent(yourMessageLabel)) {
-                return true;
-            }
-
-            sleep(200);
-        }
-
-        return false;
+        // isContactUsPageVisible() checks every strong Contact us marker and the Advisor package gate.
+        return waitUntil(this::isContactUsPageVisible, Duration.ofMillis(Math.max(timeoutMillis, 1L)));
     }
+
 
     private void waitForContactUsPage() {
         ReportLogger.step("Waiting for Contact us page to load");
@@ -1239,23 +1299,19 @@ public class ContactUsPage {
             return false;
         }
 
-        // Do not treat the bottom-nav Hub button alone as proof that the Hub content is open; the
-        // bottom navigation can remain visible on other screens. Prefer Hub-specific semantic nodes.
-        if (isElementPresent(hubStocksSection)
-                || isElementPresent(moreLabelDesc)
+        // Do not treat the bottom-nav buttons (Hub, Stocks, ...) as proof that Hub content is open: the bottom
+        // navigation is shown on every screen. Only Hub-specific semantic nodes count: the "More" section anchors,
+        // and the top-of-Hub anchors for a Hub that opens scrolled to the top (account entry and "Open ..." tiles,
+        // as AdvisorAccountSession recognises Hub).
+        return isElementPresent(moreLabelDesc)
                 || isElementPresent(contactUsHubTile)
                 || isElementPresent(faqsDesc)
                 || isElementPresent(aboutUsDesc)
-                || isElementPresent(privacyPolicyDesc)) {
-            return true;
-        }
-
-        String source = safePageSource();
-        return containsIgnoreCase(source, "View frequently asked questions")
-                || containsIgnoreCase(source, "Learn about Value Research")
-                || containsIgnoreCase(source, "Get in touch with us")
-                || containsIgnoreCase(source, "Read our privacy policy");
+                || isElementPresent(privacyPolicyDesc)
+                || isElementPresent(hubAccountEntry)
+                || isElementPresent(hubOpenTiles);
     }
+
 
     private void assertPresentOnCurrentScreen(By locator, String elementName) {
         if (isElementPresent(locator)) {
@@ -1891,7 +1947,7 @@ public class ContactUsPage {
         // real devices and emulators and avoids trying Hub navigation while Chrome/Dialer/etc. is active.
         try {
             ReportLogger.step("Back recovery did not restore Contact us. Activating Advisor app.");
-            driver.activateApp(ADVISOR_APP_PACKAGE);
+            driver.activateApp(advisorAppPackage);
             sleep(900);
         } catch (Exception e) {
             ReportLogger.debug(
@@ -1925,10 +1981,22 @@ public class ContactUsPage {
         ReportLogger.pass("Contact us page restored through Hub");
     }
 
+    /** Explicit wait for a condition; false on timeout (the caller decides). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new org.openqa.selenium.support.ui.WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
+    }
+
     private boolean isAdvisorAppForeground() {
         String currentPackage = safeCurrentPackage();
         return currentPackage != null
-                && ADVISOR_APP_PACKAGE.equalsIgnoreCase(currentPackage.trim());
+                && advisorAppPackage.equalsIgnoreCase(currentPackage.trim());
     }
 
     private String safeCurrentPackage() {

@@ -3,6 +3,9 @@
 
 <suite name="Risk Assessment PRD Automation Suite" verbose="1" preserve-order="true">
 
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+
     <listeners>
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>

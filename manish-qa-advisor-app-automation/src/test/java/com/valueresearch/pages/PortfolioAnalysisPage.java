@@ -1,20 +1,29 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.pages.components.AdvisorSheetFlow;
+import com.valueresearch.pages.components.AppExitGuard;
+import com.valueresearch.utils.ConfigReader;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
-import io.appium.java_client.android.nativekey.AndroidKey;
-import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
+import org.openqa.selenium.ElementNotInteractableException;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.Rectangle;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
+import org.testng.SkipException;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -30,20 +39,86 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PortfolioAnalysisPage {
 
+    /**
+     * Exact content-desc of the Hub tile, used only as the AdvisorSheetFlow tile id for its bounded Hub scroll (the same
+     * tile PortfolioAnalysisFaPage taps). The tap itself still goes through this page's own {@link #portfolioAnalysisMenu}
+     * locator, which is unchanged.
+     */
+    private static final String HUB_TILE_ID = "Open portfolio analysis screen";
+
+    /** Bound for settling after a back press: the guard has already waited for the screen to change. */
+    private static final Duration BACK_SETTLE = Duration.ofSeconds(2);
+
+    /** Bound for the soft wait after a tab tap (target content or Import screen); the 30 s marker wait follows. */
+    private static final Duration TAB_SWITCH_SETTLE = Duration.ofSeconds(3);
+
+    /** Bound for the wait after a swipe for the text that the next check looks for (returns as soon as it shows). */
+    private static final Duration SWIPE_SETTLE = Duration.ofMillis(900);
+
+    /** Bounds for probing whether a probe tap opened the investor sheet (early exit when it opens). */
+    private static final Duration TAP_PROBE_SETTLE = Duration.ofMillis(900);
+    private static final Duration COORDINATE_PROBE_SETTLE = Duration.ofMillis(650);
+
+    /**
+     * Real transaction, account-change and external-flow actions that this module only verifies as visible: the tap
+     * helpers refuse to touch them (exact content-desc/text/label, ignoring case). Navigation taps (Hub, tabs, investor
+     * rows, benchmark rows, "More", the toolbar back) never equal one of these.
+     */
+    /** Config key (config.properties; placeholder in config.example.properties): the investor every PA_STK case runs against. */
+    private static final String STOCKS_INVESTOR_KEY = "paStocksInvestorName";
+    private static final String STOCKS_TAB_NAME = "Stocks";
+    /** Letters, spaces, hyphen and apostrophe only: the name is turned into a UiSelector regex, so nothing else is accepted. */
+    private static final Pattern INVESTOR_NAME_ALLOWED = Pattern.compile("[\\p{L}][\\p{L} '-]*");
+    private static final Pattern PAN_IN_LABEL = Pattern.compile("\\(?[A-Z]{5}[0-9]{4}[A-Z]\\)?");
+
+    /** Suffix of the closed benchmark dropdown's content-desc: "<benchmark>, Select". */
+    private static final String BENCHMARK_SELECT_SUFFIX = ", Select";
+
+    /**
+     * The benchmarks the dropdown offers, in order. A static product list (fixture 02-summary-benchmark-open.xml);
+     * the currently selected one is live and is read at runtime.
+     */
+    private static final List<String> BENCHMARK_OPTIONS = List.of(
+            "BSE Sensex TRI", "BSE 500 TRI", "BSE 100 TRI", "BSE Midcap 150 TRI",
+            "BSE Small Cap 250 TRI", "Fixed Deposit", "Inflation");
+
+    /**
+     * Chevron position inside the retirement header node, as fractions of that node's own bounds. Fixture 03 gives the
+     * collapsed header bounds [74,1337][1207,1648] (height/width = 0.2745); the chevron sits at the right end of the
+     * first row. The expanded header node can be taller, so the height is capped at the collapsed ratio.
+     */
+    private static final double RETIREMENT_COLLAPSED_HEIGHT_TO_WIDTH = 0.2745;
+    private static final double RETIREMENT_CHEVRON_X_FRACTION = 0.90;
+    private static final double RETIREMENT_CHEVRON_Y_FRACTION = 0.30;
+
+    private static final List<String> NEVER_TAP = List.of(
+            "Sell", "Buy", "Invest", "Invest more", "Cancel", "Delete", "Submit",
+            "Add Investor", "Update Assessment", "Plan it here", "Loan Against Mutual Fund",
+            "Need Cash? Know which stocks to sell",
+            // Import Stocks empty state (an investor without stocks): only ever detected, never operated.
+            "Update", "Import", "Import Stocks", "Import your stocks",
+            // Sell Planner (opened by "Need Cash? Know which stocks to sell"): never select holdings or start a sale.
+            "Sell Now", "Sell Stocks", "Sell Selected", "Sell All", "Select All", "Proceed", "Continue", "Confirm", "Place Order");
+
     private final AndroidDriver driver;
     private final WebDriverWait wait;
+    private final AppExitGuard backGuard;
 
     public PortfolioAnalysisPage(AndroidDriver driver) {
         this.driver = driver;
         this.wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        // Back at the module root would leave the module; an app exit is recovered and the module reopened from Hub.
+        this.backGuard = new AppExitGuard(driver, this::isModuleScreenVisible, this::openPortfolioAnalysisFromHub);
     }
 
     private final By hubTab = AppiumBy.accessibilityId("Hub");
+    private final By goBackButton = AppiumBy.accessibilityId("Go back");
     private final By portfolioAnalysisMenu = AppiumBy.androidUIAutomator(
             "new UiSelector().descriptionContains(\"portfolio analysis\")"
     );
@@ -65,17 +140,30 @@ public class PortfolioAnalysisPage {
     private final By manishInvestorByName = byDesc("Manish Khatri");
     private final By lalitInvestorByName = byDesc("Lalit Kumar Khatri");
     private final By lalitInvestorByPan = byDesc("ANAPK3082D");
-    private final By vinitInvestorByName = byDesc("Vinit Sharma");
-    private final By vinitInvestorByPan = byDesc("MCXPS3372L");
 
     // Summary
     private final By overallPortfolioPerformance = byDesc("Overall Portfolio Performance");
     private final By youVsMarket = byDesc("You vs Market");
-    private final By benchmarkSensexTri = AppiumBy.accessibilityId("BSE Sensex TRI");
     private final By yourPortfolioReturn = byDesc("Your Portfolio Return");
     private final By yourPortfolioProfile = byDesc("Your Portfolio Profile");
     private final By portfolioProfileDetailTitle = AppiumBy.accessibilityId("Portfolio Profile");
-    private final By retirementCard = byDesc("At 60, you will have");
+    /** Retirement card header: the age is live data, so it is matched by pattern (fixture 03-retirement-projection-collapsed.xml). */
+    private final By retirementHeader = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"At [0-9]+, you will have\")");
+    // Expanded content (fixture 04-retirement-projection-expanded.xml); values in it are live/user data and are never asserted.
+    private final By retirementAssumingLabel = byDesc("Assuming monthly investment till retirement");
+    private final By retirementYearLabel = byDesc("Year of retirement");
+    private final By retirementAmountField = AppiumBy.className("android.widget.EditText");
+    private final By retirementAmountStep = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionMatches(\"₹[0-9]+([.][0-9]+)?[kKLl]?\")");
+    private final By retirementYearStep = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionMatches(\"[0-9]+Y\")");
+    private final By retirementReturnNote = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionMatches(\"Assumes [0-9.]+% annual return based on your current asset mix\")");
+
+    /** Closed benchmark dropdown = Button whose desc is "<current benchmark>, Select" (fixture 01-benchmark-closed.xml). */
+    private final By benchmarkClosedDropdown = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.Button\").descriptionMatches(\".*, Select\")");
     private final By supportIncome = byDesc("which can support income of");
     private final By yourRiskProfile = byDesc("Your Risk Profile");
     private final By assetMix = byDesc("Asset Mix");
@@ -99,12 +187,7 @@ public class PortfolioAnalysisPage {
     public void openPortfolioAnalysisFromHub() {
         try {
             ReportLogger.step("Opening Portfolio Analysis from Hub");
-            tap(hubTab, "Hub tab");
-            sleep(1200);
-
-            if (!tapIfVisible(portfolioAnalysisMenu, "Portfolio Analysis")) {
-                scrollToAndTapPortfolioAnalysis();
-            }
+            openTileFromHubTab();
 
             waitForVisible(portfolioAnalysisHeader, "Portfolio Analysis header");
             waitForVisible(summaryTab, "Summary tab");
@@ -117,6 +200,14 @@ public class PortfolioAnalysisPage {
         }
     }
 
+    /**
+     * Positive anchor for ModuleScreenKeeper: the "Portfolio Analysis" header (accessibility id) together
+     * with the Summary tab, so the Hub tile of the same name is not mistaken for the module screen.
+     */
+    public boolean isModuleScreenVisible() {
+        return isElementVisible(portfolioAnalysisHeader) && isElementVisible(summaryTab);
+    }
+
     public void recoverPortfolioAnalysisIfNeeded() {
         try {
             if (isElementVisible(portfolioAnalysisHeader) && (isElementVisible(summaryTab) || isElementVisible(fundsTab) || isElementVisible(stocksTab))) {
@@ -125,14 +216,13 @@ public class PortfolioAnalysisPage {
             }
             ReportLogger.step("Portfolio Analysis not active. Attempting safe recovery.");
             for (int i = 1; i <= 2; i++) {
-                pressBackSafely();
-                sleep(700);
+                pressBackSafely("recover Portfolio Analysis " + i + "/2");
+                waitUntil(() -> isElementVisible(portfolioAnalysisHeader), BACK_SETTLE);
                 if (isElementVisible(portfolioAnalysisHeader)) return;
             }
+            // The Hub bottom-nav icon exists on every screen: it is only used to tap the tab, never as proof that Hub is open.
             if (isElementVisible(hubTab)) {
-                tap(hubTab, "Hub tab");
-                sleep(1000);
-                if (!tapIfVisible(portfolioAnalysisMenu, "Portfolio Analysis")) scrollToAndTapPortfolioAnalysis();
+                openTileFromHubTab();
                 waitForVisible(portfolioAnalysisHeader, "Portfolio Analysis header after recovery");
                 return;
             }
@@ -196,7 +286,7 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
                 tap(manishInvestorByName, "Manish Khatri investor by name");
             }
 
-            sleep(1800);
+            waitForInvestorSwitched("Manish");
 
             waitForVisible(portfolioAnalysisHeader, "Portfolio Analysis header after investor selection");
             verifyTextPresentOnCurrentScreen("Manish", "Selected investor Manish in header");
@@ -214,11 +304,10 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
         try {
             ReportLogger.step("Validating Overall Portfolio Performance card");
             ensureOnPortfolioAnalysisSummaryPage();
-            waitForVisible(overallPortfolioPerformance, "Overall Portfolio Performance");
-            waitForVisible(youVsMarket, "You vs Market");
-            waitForVisible(benchmarkSensexTri, "BSE Sensex TRI dropdown");
-            waitForVisible(yourPortfolioReturn, "Your Portfolio Return");
-            ReportLogger.pass("Overall Portfolio Performance card validated");
+            // Placeholders (labels) only. The benchmark name, returns and the "Your Portfolio Return" label (not shown while data loads) are not asserted.
+            verifyPlaceholderVisible(overallPortfolioPerformance, "Overall Portfolio Performance");
+            verifyPlaceholderVisible(youVsMarket, "You vs Market");
+            ReportLogger.pass("Overall Portfolio Performance card placeholders validated (data not asserted, it is live)");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_SUM_003_Overall_Performance_Failure");
             throw new AssertionError("Overall Portfolio Performance validation failed: " + cleanError(e.getMessage()), e);
@@ -226,25 +315,174 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
     }
 
     public void verifyBenchmarkDropdownOptions() {
+        String originalBenchmark = null;
         try {
             ReportLogger.step("Validating benchmark dropdown options");
             ensureOnPortfolioAnalysisSummaryPage();
-            tap(benchmarkSensexTri, "BSE Sensex TRI dropdown");
-            sleep(1200);
-            verifyTextPresentOnCurrentScreen("BSE Sensex TRI", "BSE Sensex TRI option");
-            verifyTextPresentOnCurrentScreen("BSE 500 TRI", "BSE 500 TRI option");
-            verifyTextPresentOnCurrentScreen("BSE 100 TRI", "BSE 100 TRI option");
-            verifyTextPresentOnCurrentScreen("BSE Midcap 150 TRI", "BSE Midcap 150 TRI option");
-            verifyTextPresentOnCurrentScreen("BSE Small Cap 250 TRI", "BSE Small Cap 250 TRI option");
-            verifyTextPresentOnCurrentScreen("Fixed Deposit", "Fixed Deposit option");
-            verifyTextPresentOnCurrentScreen("Inflation", "Inflation option");
-            tap(benchmarkSensexTri, "BSE Sensex TRI option");
-            sleep(1200);
-            waitForVisible(overallPortfolioPerformance, "Overall Portfolio Performance after dropdown close");
+            if (!isElementVisible(youVsMarket)) {
+                scrollToVisible(overallPortfolioPerformance, "Overall Portfolio Performance");
+            }
+
+            originalBenchmark = readCurrentBenchmark();
+            if (!BENCHMARK_OPTIONS.contains(originalBenchmark)) {
+                throw new RuntimeException("Current benchmark '" + originalBenchmark
+                        + "' is not one of the offered options " + BENCHMARK_OPTIONS);
+            }
+
+            openBenchmarkSheet();
+            verifyBenchmarkOptionsInOrder();
+
+            String different = BENCHMARK_OPTIONS.get(0).equals(originalBenchmark)
+                    ? BENCHMARK_OPTIONS.get(1) : BENCHMARK_OPTIONS.get(0);
+            selectBenchmarkOption(different);
+            ReportLogger.pass("Dropdown now shows the selected benchmark: " + different);
+
+            openBenchmarkSheet();
+            selectBenchmarkOption(originalBenchmark);
+            ReportLogger.pass("Original benchmark restored: " + originalBenchmark);
             ReportLogger.pass("Benchmark dropdown options validated");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_SUM_004_Benchmark_Dropdown_Failure");
+            restoreBenchmarkAfterFailure(originalBenchmark);
             throw new AssertionError("Benchmark dropdown validation failed: " + cleanError(e.getMessage()), e);
+        }
+    }
+
+    /**
+     * The closed dropdown: the Button whose desc ends with ", Select" on the same row as "You vs Market". Located by
+     * structure, never by a benchmark name. Null while it is not on screen.
+     */
+    private WebElement findBenchmarkDropdown() {
+        try {
+            WebElement label = null;
+            for (WebElement candidate : driver.findElements(youVsMarket)) {
+                if (candidate.isDisplayed()) {
+                    label = candidate;
+                    break;
+                }
+            }
+            if (label == null) {
+                return null;
+            }
+            Rectangle labelRect = label.getRect();
+            int labelCentreY = labelRect.getY() + labelRect.getHeight() / 2;
+            WebElement best = null;
+            int bestDistance = Integer.MAX_VALUE;
+            int bestHeight = 0;
+            for (WebElement button : driver.findElements(benchmarkClosedDropdown)) {
+                if (!button.isDisplayed()) {
+                    continue;
+                }
+                Rectangle rect = button.getRect();
+                int distance = Math.abs(rect.getY() + rect.getHeight() / 2 - labelCentreY);
+                if (distance < bestDistance) {
+                    best = button;
+                    bestDistance = distance;
+                    bestHeight = rect.getHeight();
+                }
+            }
+            return best != null && bestDistance <= Math.max(labelRect.getHeight(), bestHeight) ? best : null;
+        } catch (StaleElementReferenceException staleNode) {
+            return null; // the caller polls again
+        }
+    }
+
+    /** The selected benchmark read from the closed dropdown ("<benchmark>, Select" minus the suffix); null if not shown. */
+    private String currentBenchmarkOrNull() {
+        WebElement dropdown = findBenchmarkDropdown();
+        if (dropdown == null) {
+            return null;
+        }
+        try {
+            String desc = normalizeSpaces(dropdown.getAttribute("content-desc"));
+            return desc.endsWith(BENCHMARK_SELECT_SUFFIX)
+                    ? desc.substring(0, desc.length() - BENCHMARK_SELECT_SUFFIX.length()).trim() : null;
+        } catch (StaleElementReferenceException staleNode) {
+            return null;
+        }
+    }
+
+    private String readCurrentBenchmark() {
+        if (!waitUntil(() -> currentBenchmarkOrNull() != null, ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Benchmark dropdown (Button '<benchmark>, Select' next to 'You vs Market') not visible");
+        }
+        String current = currentBenchmarkOrNull();
+        if (current == null || current.isBlank()) {
+            throw new RuntimeException("Benchmark dropdown is visible but its current value could not be read");
+        }
+        ReportLogger.pass("Benchmark dropdown found; current value read at runtime: " + current);
+        return current;
+    }
+
+    private By benchmarkOption(String name) {
+        return AppiumBy.androidUIAutomator(
+                "new UiSelector().className(\"android.widget.Button\").description(\"" + name + "\")");
+    }
+
+    private boolean isBenchmarkSheetOpen() {
+        return isElementVisible(benchmarkOption(BENCHMARK_OPTIONS.get(0)))
+                && isElementVisible(benchmarkOption(BENCHMARK_OPTIONS.get(BENCHMARK_OPTIONS.size() - 1)));
+    }
+
+    private void openBenchmarkSheet() {
+        if (isBenchmarkSheetOpen()) {
+            return;
+        }
+        WebElement dropdown = findBenchmarkDropdown();
+        if (dropdown == null) {
+            throw new RuntimeException("Benchmark dropdown not visible; cannot open the option sheet");
+        }
+        guardAgainstForbiddenTap(dropdown, "Benchmark dropdown");
+        clickWithCentreFallback(dropdown, "Benchmark dropdown");
+        if (!waitUntil(this::isBenchmarkSheetOpen, ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Benchmark option sheet did not open after tapping the dropdown");
+        }
+        ReportLogger.pass("Benchmark option sheet opened");
+    }
+
+    /** The offered options are present with non-blank names and appear top to bottom in the expected order. */
+    private void verifyBenchmarkOptionsInOrder() {
+        int previousY = Integer.MIN_VALUE;
+        for (String name : BENCHMARK_OPTIONS) {
+            if (name.isBlank()) {
+                throw new RuntimeException("Benchmark option name is blank");
+            }
+            List<WebElement> found = driver.findElements(benchmarkOption(name));
+            if (found.isEmpty()) {
+                throw new RuntimeException("Benchmark option missing from the sheet: " + name);
+            }
+            int y = found.get(0).getRect().getY();
+            if (y <= previousY) {
+                throw new RuntimeException("Benchmark option out of order: " + name + " (expected order " + BENCHMARK_OPTIONS + ")");
+            }
+            previousY = y;
+            ReportLogger.pass("Verified benchmark option: " + name);
+        }
+    }
+
+    /** Taps an option in the open sheet and waits until the closed dropdown shows it ("<option>, Select"). */
+    private void selectBenchmarkOption(String name) {
+        tap(benchmarkOption(name), "Benchmark option " + name);
+        if (!waitUntil(() -> name.equals(currentBenchmarkOrNull()), ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Closed dropdown did not show '" + name + BENCHMARK_SELECT_SUFFIX
+                    + "' after selecting it (it shows: " + currentBenchmarkOrNull() + ")");
+        }
+    }
+
+    /** Best effort after a failed case: close the sheet and put the original benchmark back. Logs, never throws. */
+    private void restoreBenchmarkAfterFailure(String originalBenchmark) {
+        if (originalBenchmark == null) {
+            return;
+        }
+        try {
+            if (!isBenchmarkSheetOpen() && originalBenchmark.equals(currentBenchmarkOrNull())) {
+                return;
+            }
+            openBenchmarkSheet();
+            selectBenchmarkOption(originalBenchmark);
+            ReportLogger.step("Benchmark restored to " + originalBenchmark + " after the failure");
+        } catch (RuntimeException | AssertionError cleanupFailure) {
+            ReportLogger.debug("Could not restore benchmark " + originalBenchmark + ": " + cleanError(cleanupFailure.getMessage()));
         }
     }
 
@@ -253,8 +491,9 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
             ReportLogger.step("Validating Your Portfolio Profile card");
             ensureOnPortfolioAnalysisSummaryPage();
             scrollToVisible(yourPortfolioProfile, "Your Portfolio Profile");
-            verifyTextPresentOnCurrentScreen("Your asset allocation is suitable for long term wealth creation", "Portfolio profile recommendation");
-            ReportLogger.pass("Your Portfolio Profile card validated");
+            // The profile recommendation sentence is live data; only the card title placeholder is asserted.
+            verifyPlaceholderVisible(yourPortfolioProfile, "Your Portfolio Profile");
+            ReportLogger.pass("Your Portfolio Profile card placeholder validated (recommendation text not asserted, it is live)");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_SUM_005_Portfolio_Profile_Card_Failure");
             throw new AssertionError("Portfolio Profile card validation failed: " + cleanError(e.getMessage()), e);
@@ -267,15 +506,13 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
             ensureOnPortfolioAnalysisSummaryPage();
             scrollToVisible(yourPortfolioProfile, "Your Portfolio Profile");
             tapNearestMoreBelow(yourPortfolioProfile, "Portfolio Profile More");
-            sleep(1500);
             waitForVisible(portfolioProfileDetailTitle, "Portfolio Profile detail title");
             verifyTextPresentOnCurrentScreen("Suitable for", "Suitable for");
-            verifyTextPresentOnCurrentScreen("Long-term wealth creation", "Long-term wealth creation");
             verifyTextPresentOnCurrentScreen("For fund-specific views", "For fund-specific views");
             verifyTextPresentOnCurrentScreen("For stock-specific views", "For stock-specific views");
             verifyTextPresentOnCurrentScreen("Plan it here", "Plan it here button");
             tapTopLeftBackButton("Back from Portfolio Profile detail");
-            sleep(1200);
+            waitForModuleRoot();
             waitForVisible(portfolioAnalysisHeader, "Portfolio Analysis header after back");
             ReportLogger.pass("Portfolio Profile More detail page validated");
         } catch (Exception e) {
@@ -288,17 +525,237 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
         try {
             ReportLogger.step("Validating retirement projection card");
             ensureOnPortfolioAnalysisSummaryPage();
-            scrollToVisible(retirementCard, "At 60, you will have");
-            ensureExpandableSectionContentVisible(retirementCard, "Assuming monthly investment till retirement", "Retirement Projection");
-            verifyTextPresentOnCurrentScreen("Assuming monthly investment till retirement", "Monthly investment till retirement");
-            verifyTextPresentWithSmallScrollDown("₹5k", "₹5k step control");
-            verifyTextPresentWithSmallScrollDown("Year of retirement", "Year of retirement");
-            verifyTextPresentWithSmallScrollDown("5Y", "5Y step control");
+            scrollToVisible(retirementHeader, "Retirement projection header");
+
+            expandRetirementCard();
+
+            // Expanded structure, top to bottom. Amounts, year and return are live/user data: only their presence is checked.
+            verifyVisibleWithSmallScroll(retirementAssumingLabel, "Assuming monthly investment till retirement");
+            verifyVisibleWithSmallScroll(retirementAmountField, "Monthly amount field (EditText)");
+            verifyVisibleWithSmallScroll(retirementAmountStep, "Monthly amount step label (e.g. \u20B95k)");
+            verifyVisibleWithSmallScroll(retirementYearLabel, "Year of retirement");
+            verifyVisibleWithSmallScroll(retirementYearStep, "Year step label (e.g. 5Y)");
+            verifyVisibleWithSmallScroll(retirementReturnNote, "Assumed annual return note");
+
+            collapseRetirementCard();
             ReportLogger.pass("Retirement projection card validated");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_SUM_007_Retirement_Projection_Failure");
             throw new AssertionError("Retirement projection card validation failed: " + cleanError(e.getMessage()), e);
         }
+    }
+
+    private boolean isRetirementExpanded() {
+        return isElementVisible(retirementAssumingLabel);
+    }
+
+    private WebElement findDisplayedRetirementHeader() {
+        try {
+            for (WebElement header : driver.findElements(retirementHeader)) {
+                if (header.isDisplayed()) {
+                    return header;
+                }
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            return null; // callers re-read on their next attempt
+        }
+        return null;
+    }
+
+    /** Bottom edge of the sticky Summary/Funds/Stocks tab row (tab nodes in the upper part of the screen); -1 if not found. */
+    private int stickyTabBarBottom(int windowHeight) {
+        int bottom = -1;
+        for (By tab : List.of(summaryTab, fundsTab, stocksTab)) {
+            try {
+                for (WebElement node : driver.findElements(tab)) {
+                    if (!node.isDisplayed()) {
+                        continue;
+                    }
+                    Rectangle rect = node.getRect();
+                    if (rect.getY() + rect.getHeight() / 2 <= windowHeight * 0.35) {
+                        bottom = Math.max(bottom, rect.getY() + rect.getHeight());
+                    }
+                }
+            } catch (StaleElementReferenceException staleNode) {
+                // the tab row is re-read on the next positioning attempt
+            }
+        }
+        return bottom;
+    }
+
+    /** Top of the Android navigation bar (screen height minus the bar); a ratio only when the bar node is not in the tree. */
+    private int usableScreenBottom(int windowHeight) {
+        try {
+            for (WebElement bar : driver.findElements(AppiumBy.id("android:id/navigationBarBackground"))) {
+                if (bar.isDisplayed()) {
+                    return Math.min(windowHeight, bar.getRect().getY());
+                }
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            // fall through to the ratio
+        }
+        return (int) (windowHeight * 0.94);
+    }
+
+    /**
+     * Controlled vertical drag of the page content (pause before release, so no fling). deltaY &gt; 0 moves the content UP
+     * (finger drags up), deltaY &lt; 0 moves it DOWN. The finger stays between the tab bar and the navigation bar.
+     */
+    private void dragContentBy(int deltaY, int tabBottom, int usableBottom) {
+        int band = usableBottom - tabBottom;
+        int distance = Math.min(Math.abs(deltaY), (int) (band * 0.6));
+        int x = driver.manage().window().getSize().getWidth() / 2;
+        int startY = deltaY > 0 ? tabBottom + (int) (band * 0.85) : tabBottom + (int) (band * 0.15);
+        int endY = deltaY > 0 ? startY - distance : startY + distance;
+        try {
+            PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+            Sequence drag = new Sequence(finger, 1);
+            drag.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+            drag.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+            drag.addAction(finger.createPointerMove(Duration.ofMillis(600), PointerInput.Origin.viewport(), x, endY));
+            drag.addAction(new Pause(finger, Duration.ofMillis(250)));
+            drag.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(Collections.singletonList(drag));
+        } catch (WebDriverException e) {
+            throw new RuntimeException("Content drag failed: " + cleanError(e.getMessage()), e);
+        }
+    }
+
+    /**
+     * Brings the retirement header's tap point (right part of the header, from its own bounds) between the sticky tab bar
+     * and the navigation bar, and returns that point. Re-reads and logs the header rect on every attempt; header under the
+     * tab bar -> drag the content down, too low -> drag it up; at most 3 corrections.
+     */
+    private int[] positionRetirementHeaderForTap(String actionName) {
+        Dimension window = driver.manage().window().getSize();
+        int windowHeight = window.getHeight();
+        int tabBottom = stickyTabBarBottom(windowHeight);
+        boolean tabFallback = tabBottom < 0;
+        if (tabFallback) {
+            tabBottom = (int) (windowHeight * 0.28);
+        }
+        int usableBottom = usableScreenBottom(windowHeight);
+        int margin = (int) (windowHeight * 0.03);
+        int minY = tabBottom + margin;
+        int maxY = usableBottom - margin;
+        ReportLogger.step("Retirement header positioning (" + actionName + "): sticky tab bar bottom=" + tabBottom
+                + (tabFallback ? " (tab nodes not found, ratio fallback)" : "") + ", usable bottom (above nav bar)="
+                + usableBottom + ", screen height=" + windowHeight + " -> tap point must be within y=[" + minY + "," + maxY + "]");
+
+        String lastState = "header not displayed";
+        for (int attempt = 0; attempt <= 3; attempt++) {
+            WebElement header = findDisplayedRetirementHeader();
+            if (header == null) {
+                ReportLogger.step("Retirement header not displayed (attempt " + attempt + "); dragging the content down to find it");
+                if (attempt == 3) {
+                    break;
+                }
+                dragContentBy(-(int) (windowHeight * 0.3), tabBottom, usableBottom);
+                waitUntil(() -> findDisplayedRetirementHeader() != null, SWIPE_SETTLE);
+                continue;
+            }
+            Rectangle rect = header.getRect();
+            int collapsedHeight = Math.min(rect.getHeight(), (int) (rect.getWidth() * RETIREMENT_COLLAPSED_HEIGHT_TO_WIDTH));
+            int x = rect.getX() + (int) (rect.getWidth() * RETIREMENT_CHEVRON_X_FRACTION);
+            int y = rect.getY() + (int) (collapsedHeight * RETIREMENT_CHEVRON_Y_FRACTION);
+            lastState = "header rect x=" + rect.getX() + " y=" + rect.getY() + " w=" + rect.getWidth() + " h=" + rect.getHeight()
+                    + ", tap point=(" + x + "," + y + ")";
+            ReportLogger.step("Retirement header (attempt " + attempt + "): " + lastState + ", tappable y=[" + minY + "," + maxY + "]");
+            if (y >= minY && y <= maxY) {
+                return new int[] {x, y};
+            }
+            if (attempt == 3) {
+                break;
+            }
+            int targetY = minY + (int) ((maxY - minY) * 0.35);
+            int delta = y - targetY;
+            ReportLogger.step(y < minY
+                    ? "Header is under the tab bar: small swipe DOWN by " + Math.abs(delta) + " px"
+                    : "Header is too low: small swipe UP by " + delta + " px");
+            final int topBefore = rect.getY();
+            dragContentBy(delta, tabBottom, usableBottom);
+            waitUntil(() -> {
+                WebElement current = findDisplayedRetirementHeader();
+                return current != null && current.getRect().getY() != topBefore;
+            }, SWIPE_SETTLE);
+        }
+        throw new RuntimeException("Retirement projection header could not be brought into a tappable position ("
+                + lastState + "; tab bar bottom=" + tabBottom + ", usable bottom=" + usableBottom + ")");
+    }
+
+    /** W3C pointer tap at a screen point (the point comes from the header's own bounds). */
+    private void tapPointW3C(int x, int y, String actionName) {
+        try {
+            PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+            Sequence tap = new Sequence(finger, 1);
+            tap.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, y));
+            tap.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+            tap.addAction(new Pause(finger, Duration.ofMillis(80)));
+            tap.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(Collections.singletonList(tap));
+        } catch (WebDriverException e) {
+            throw new RuntimeException(actionName + " W3C tap failed: " + cleanError(e.getMessage()), e);
+        }
+        ReportLogger.step(actionName + " W3C tap at x=" + x + ", y=" + y);
+        sleep(250);
+    }
+
+    /** Positions the header, then taps the chevron point inside its own bounds. */
+    private void tapRetirementChevron(String actionName) {
+        int[] point = positionRetirementHeaderForTap(actionName);
+        WebElement header = findDisplayedRetirementHeader();
+        if (header != null) {
+            guardAgainstForbiddenTap(header, actionName);
+        }
+        tapPointW3C(point[0], point[1], actionName);
+    }
+
+    private void expandRetirementCard() {
+        if (isRetirementExpanded()) {
+            ReportLogger.pass("Retirement projection card already expanded");
+            return;
+        }
+        tapRetirementChevron("Retirement projection header (expand)");
+        if (waitUntil(this::isRetirementExpanded, ExecutionProfile.shortWait())) {
+            ReportLogger.pass("Retirement projection card expanded");
+            return;
+        }
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            smallSwipeUpW3C();
+            if (waitUntil(this::isRetirementExpanded, SWIPE_SETTLE)) {
+                ReportLogger.pass("Retirement projection card expanded");
+                return;
+            }
+        }
+        throw new RuntimeException("Retirement projection did not expand: 'Assuming monthly investment till retirement' not visible after tapping the header");
+    }
+
+    private void collapseRetirementCard() {
+        for (int attempt = 1; attempt <= 4 && !isElementVisible(retirementHeader); attempt++) {
+            swipeDownInsideContentArea();
+            waitUntil(() -> isElementVisible(retirementHeader), SWIPE_SETTLE);
+        }
+        tapRetirementChevron("Retirement projection header (collapse)");
+        if (!waitUntil(() -> !isRetirementExpanded(), ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Retirement projection did not collapse after tapping the header again");
+        }
+        ReportLogger.pass("Retirement projection card collapsed again");
+    }
+
+    /** The node is visible now or after at most three small scrolls (explicit wait after each). */
+    private void verifyVisibleWithSmallScroll(By locator, String elementName) {
+        if (!isElementVisible(locator)) {
+            boolean found = false;
+            for (int attempt = 1; attempt <= 3 && !found; attempt++) {
+                ReportLogger.step("Small scroll down to find: " + elementName + " | Attempt: " + attempt);
+                smallSwipeUpW3C();
+                found = waitUntil(() -> isElementVisible(locator), SWIPE_SETTLE);
+            }
+            if (!found) {
+                throw new RuntimeException(elementName + " not visible in the expanded retirement card");
+            }
+        }
+        ReportLogger.pass("Verified: " + elementName);
     }
 
     public void verifyWithdrawalIncomeCard() {
@@ -309,7 +766,6 @@ public void changeInvestorToManishKhatriFromSummaryPage() {
             ensureExpandableSectionContentVisible(supportIncome, "Withdrawal rate per annum", "Withdrawal Income");
             verifyTextPresentOnCurrentScreen("Withdrawal rate per annum", "Withdrawal rate per annum");
             verifyTextPresentWithSmallScrollDown("1%", "1% withdrawal step control");
-            verifyTextPresentWithSmallScrollDown("Good", "Good withdrawal status");
             ReportLogger.pass("Withdrawal income card validated");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_SUM_008_Withdrawal_Income_Failure");
@@ -327,22 +783,18 @@ public void verifyRiskProfileCard() {
             verifyTextPresentOnCurrentScreen("Manish Khatri", "Investor name in risk profile");
 
             /*
-             * Risk card may be partially visible after previous test scroll position.
-             * Bring the card content into view before checking the lower text/buttons.
+             * The risk level itself (Moderate, Aggressive, ...) is live data. Assert only the sentence pattern
+             * "You are a <level> investor". The card may be partially visible, so bring it into view first.
              */
-            if (!isTextPresentOnCurrentScreen("Moderate")) {
+            String investorSentence = "(?i)You are an?\\s+.+\\s+investor";
+            if (!isRegexPresentOnCurrentScreen(investorSentence)) {
                 smallSwipeUpW3C();
-                sleep(700);
+                waitUntil(() -> isRegexPresentOnCurrentScreen(investorSentence), SWIPE_SETTLE);
             }
-
-            verifyTextPresentOnCurrentScreen("Moderate", "Moderate risk profile");
-
-            if (!isTextPresentOnCurrentScreen("You are a Moderate investor")) {
-                smallSwipeUpW3C();
-                sleep(700);
+            if (!isRegexPresentOnCurrentScreen(investorSentence)) {
+                throw new RuntimeException("Risk profile sentence 'You are a <level> investor' not present");
             }
-
-            verifyTextPresentOnCurrentScreen("You are a Moderate investor", "Moderate investor text");
+            ReportLogger.pass("Verified: risk profile sentence pattern 'You are a <level> investor'");
 
             verifyTextPresentWithSmallScrollDown("Update Assessment", "Update Assessment button");
 
@@ -378,11 +830,11 @@ public void verifyRiskProfileCard() {
             ensureOnPortfolioAnalysisSummaryPage();
             scrollToVisible(assetMix, "Asset Mix");
             tapMoreBesideSection(assetMix, "Asset Mix More");
-            sleep(1800);
+            waitForNestedPageOpened();
             verifyTextPresentWithScroll("Equity Composition", "Equity Composition");
             verifyTextPresentWithScroll("Debt Composition", "Debt Composition");
             tapTopLeftBackButton("Back from Asset Mix detail");
-            sleep(1200);
+            waitForModuleRoot();
             waitForVisible(portfolioAnalysisHeader, "Portfolio Analysis header after back from Asset Mix detail");
             ReportLogger.pass("Asset Mix composition detail sections validated");
         } catch (Exception e) {
@@ -435,7 +887,7 @@ public void changeInvestorToLalitKumarKhatriFromFundsPage() {
                 tap(lalitInvestorByName, "Lalit Kumar Khatri investor by name");
             }
 
-            sleep(2500);
+            waitForInvestorSwitched("Lalit");
 
             waitForVisible(fundPortfolioPerformance, "Fund Portfolio Performance after investor switch");
             verifyTextPresentOnCurrentScreen("Lalit", "Selected investor Lalit in header");
@@ -452,12 +904,13 @@ public void changeInvestorToLalitKumarKhatriFromFundsPage() {
         try {
             ReportLogger.step("Validating Fund Portfolio Performance card");
             ensureOnFundsTab();
-            scrollToVisible(fundPortfolioPerformance, "Fund Portfolio Performance");
-            waitForVisible(youVsMarket, "You vs Market");
-            waitForVisible(benchmarkSensexTri, "BSE Sensex TRI dropdown");
-            waitForVisible(yourPortfolioReturn, "Your Portfolio Return");
-            verifyDynamicBenchmarkComparisonMessage("Fund benchmark comparison message");
-            ReportLogger.pass("Fund Portfolio Performance card validated");
+            // Placeholders (labels) only. The benchmark name, returns and the beat/failed-to-beat message are live data.
+            if (!isElementVisible(fundPortfolioPerformance)) {
+                scrollToVisible(fundPortfolioPerformance, "Fund Portfolio Performance");
+            }
+            verifyPlaceholderVisible(fundPortfolioPerformance, "Fund Portfolio Performance");
+            verifyPlaceholderVisible(youVsMarket, "You vs Market");
+            ReportLogger.pass("Fund Portfolio Performance card placeholders validated (data not asserted, it is live)");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_FUN_003_Performance_Card_Failure");
             throw new AssertionError("Fund Portfolio Performance validation failed: " + cleanError(e.getMessage()), e);
@@ -613,7 +1066,7 @@ public void changeInvestorToLalitKumarKhatriFromFundsPage() {
             ensureOnFundsTab();
             scrollToVisible(liquidity, "Liquidity");
             tapMoreBesideSection(liquidity, "Funds Liquidity More");
-            sleep(2000);
+            waitForNestedPageOpened();
             waitForVisible(liquidity, "Liquidity detail page title");
 
             Set<String> liveLabels = collectLabelsAcrossCurrentScrollablePage(
@@ -656,12 +1109,12 @@ public void changeInvestorToLalitKumarKhatriFromFundsPage() {
             }
 
             tapTopLeftBackButton("Back from Funds Liquidity detail page");
-            sleep(1500);
+            waitForModuleRoot();
             waitForVisible(fundsTab, "Funds tab after back from Liquidity detail");
             ReportLogger.pass("Funds Liquidity More detail page validated using live data");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_FUN_007_Liquidity_More_Detail_Failure");
-            try { tapTopLeftBackButton("Cleanup back from Funds Liquidity detail after failure"); } catch (Exception ignored) {}
+            try { tapTopLeftBackButton("Cleanup back from Funds Liquidity detail after failure"); waitForModuleRoot(); } catch (Exception ignored) {}
             throw new AssertionError("Funds Liquidity More detail validation failed: " + cleanError(e.getMessage()), e);
         }
     }
@@ -669,142 +1122,55 @@ public void changeInvestorToLalitKumarKhatriFromFundsPage() {
     // ================= STOCKS =================
 
 
-public void prepareStocksFlowFromFundsPage() {
-        try {
-            ReportLogger.step("Preparing Stocks flow from Funds page");
-
-            /*
-             * Confirmed flow:
-             * After the last Funds test returns to Funds page, reset Funds to top once,
-             * change investor to Vinit Sharma from Funds page, then navigate to Stocks.
-             */
-            moveBackToPortfolioTabsIfNeeded();
-
-            tapTabAndWaitForExactTop(
-                    fundsTab,
-                    fundPortfolioPerformance,
-                    "Funds",
-                    "Fund Portfolio Performance before Vinit investor switch"
-            );
-
-            ensureOnFundsTabStrictTop();
-
-            if (!openInvestorDropdownIfPossible()) {
-                throw new RuntimeException("Investor dropdown did not open from Funds page before Stocks navigation");
-            }
-
-            waitForInvestorSheetOpen();
-
-            if (!tapIfVisible(vinitInvestorByPan, "Vinit Sharma investor by PAN")) {
-                tap(vinitInvestorByName, "Vinit Sharma investor by name");
-            }
-
-            sleep(2500);
-
-            waitForVisible(fundPortfolioPerformance, "Fund Portfolio Performance after Vinit investor switch");
-            verifyTextPresentOnCurrentScreen("Vinit", "Selected investor Vinit on Funds header");
-
-            /*
-             * Now changing tab Funds -> Stocks. This performs the only Stocks top reset.
-             */
-            navigateToStocksTab();
-
-            verifyTextPresentOnCurrentScreen("Vinit", "Selected investor Vinit on Stocks header");
-
-            ReportLogger.pass("Stocks flow prepared successfully from Funds page with Vinit Sharma investor");
-        } catch (Exception e) {
-            captureScreenshotAndAttach("PA_STK_001_Prepare_Stocks_From_Funds_Failure");
-            throw new AssertionError("Failed to prepare Stocks flow from Funds page: " + cleanError(e.getMessage()), e);
-        }
+/**
+ * The investor the Stocks cases run against (config key paStocksInvestorName). Fails fast, before any UI work, when the
+ * key is missing/empty or the value is not a plain name.
+ */
+public static String configuredStocksInvestor() {
+    String name = ConfigReader.getOptional(STOCKS_INVESTOR_KEY, "").trim().replaceAll("\\s+", " ");
+    if (name.isEmpty()) {
+        throw new IllegalStateException("Config key " + STOCKS_INVESTOR_KEY + " is missing or empty. Set it in config.properties"
+                + " (see config.example.properties) to an investor of the REGRESSION account that has stocks");
     }
-
-
-
-public void navigateToStocksTab() {
-        try {
-            ReportLogger.step("Navigating to Stocks tab");
-            moveBackToPortfolioTabsIfNeeded();
-            ensureOnPortfolioAnalysisScreen();
-
-            /*
-             * Option A: reset scroll only when changing tab Funds -> Stocks.
-             */
-            tapTabAndWaitForExactTop(
-                    stocksTab,
-                    stockPortfolioPerformance,
-                    "Stocks",
-                    "Stock Portfolio Performance"
-            );
-
-            ReportLogger.pass("Stocks tab opened at top successfully");
-        } catch (Exception e) {
-            captureScreenshotAndAttach("PA_STK_001_Navigate_To_Stocks_Tab_Failure");
-            throw new AssertionError("Failed to navigate to Stocks tab: " + cleanError(e.getMessage()), e);
-        }
+    if (!INVESTOR_NAME_ALLOWED.matcher(name).matches()) {
+        throw new IllegalStateException("Config key " + STOCKS_INVESTOR_KEY + " must be a plain investor name (letters, spaces,"
+                + " hyphen, apostrophe), but is: '" + name + "'");
     }
+    return name;
+}
 
+/** First word of the investor name: what the (truncated) header shows, e.g. "Sahil". */
+private static String firstName(String investorName) {
+    return investorName.split(" ")[0];
+}
 
-    public void changeInvestorToVinitSharmaFromStocksPage() {
+/** First name of the configured Stocks investor, or "" when the key is not set (for generic helpers that must not fail). */
+private static String optionalStocksInvestorFirstName() {
+    String name = ConfigReader.getOptional(STOCKS_INVESTOR_KEY, "").trim();
+    return name.isEmpty() || !INVESTOR_NAME_ALLOWED.matcher(name).matches() ? "" : name.split("\\s+")[0];
+}
+
+/** Row of the investor sheet by name; tolerant of repeated spaces ("Sahil  Verma") and of a trailing "(PAN)". */
+private By investorRowByName(String investorName) {
+    String regex = "(?i).*" + String.join("[ ]+", investorName.split(" ")) + ".*";
+    return AppiumBy.androidUIAutomator("new UiSelector().descriptionMatches(\"" + regex + "\")");
+}
+
+    public void verifyConfiguredInvestorOnStocksPage() {
+        String investor = configuredStocksInvestor();
         try {
-            ReportLogger.step("Changing investor to Vinit Sharma from Stocks page");
-
-            /*
-             * Defensive fix:
-             * Always force the real Stocks tab top before opening investor dropdown.
-             */
-            tapTabAndWaitForExactTop(
-                    stocksTab,
-                    stockPortfolioPerformance,
-                    "Stocks",
-                    "Stock Portfolio Performance before investor switch"
-            );
-
-            ensureOnStocksTabStrictTop();
-
-            if (!openInvestorDropdownIfPossible()) {
-                throw new RuntimeException("Investor dropdown did not open from Stocks page");
-            }
-
-            waitForInvestorSheetOpen();
-
-            if (!tapIfVisible(vinitInvestorByPan, "Vinit Sharma investor by PAN")) {
-                tap(vinitInvestorByName, "Vinit Sharma investor by name");
-            }
-
-            sleep(2500);
-
-            tapTabAndWaitForExactTop(
-                    stocksTab,
-                    stockPortfolioPerformance,
-                    "Stocks",
-                    "Stock Portfolio Performance after investor switch"
-            );
-
-            verifyTextPresentOnCurrentScreen("Vinit", "Selected investor Vinit in header");
-
-            ReportLogger.pass("Investor changed to Vinit Sharma on Stocks page");
-
-        } catch (Exception e) {
-            captureScreenshotAndAttach("PA_STK_002_Change_Investor_Vinit_Failure");
-            throw new AssertionError("Failed to change investor to Vinit Sharma: " + cleanError(e.getMessage()), e);
-        }
-    }
-
-
-    public void verifyVinitInvestorOnStocksPage() {
-        try {
-            ReportLogger.step("Verifying Vinit Sharma is selected on Stocks page");
+            ReportLogger.step("Verifying " + investor + " is selected on Stocks page");
 
             ensureOnStocksTab();
 
-            verifyTextPresentOnCurrentScreen("Vinit", "Selected investor Vinit in Stocks header");
+            verifyTextPresentOnCurrentScreen(firstName(investor), "Selected investor " + investor + " in Stocks header");
             waitForVisible(stockPortfolioPerformance, "Stock Portfolio Performance");
 
-            ReportLogger.pass("Vinit Sharma investor verified on Stocks page");
+            ReportLogger.pass(investor + " investor verified on Stocks page");
 
         } catch (Exception e) {
-            captureScreenshotAndAttach("PA_STK_002_Verify_Vinit_Investor_Failure");
-            throw new AssertionError("Vinit Sharma investor verification failed on Stocks page: " + cleanError(e.getMessage()), e);
+            captureScreenshotAndAttach("PA_STK_002_Verify_Investor_Failure");
+            throw new AssertionError(investor + " investor verification failed on Stocks page: " + cleanError(e.getMessage()), e);
         }
     }
 
@@ -815,14 +1181,14 @@ public void navigateToStocksTab() {
 
             ensureOnStocksTab();
 
-            scrollToVisible(stockPortfolioPerformance, "Stock Portfolio Performance");
-            waitForVisible(youVsMarket, "You vs Market");
-            waitForVisible(benchmarkSensexTri, "BSE Sensex TRI dropdown");
-            waitForVisible(yourPortfolioReturn, "Your Portfolio Return");
+            // Placeholders (labels) only. The benchmark name, returns and the comparison message are live data.
+            if (!isElementVisible(stockPortfolioPerformance)) {
+                scrollToVisible(stockPortfolioPerformance, "Stock Portfolio Performance");
+            }
+            verifyPlaceholderVisible(stockPortfolioPerformance, "Stock Portfolio Performance");
+            verifyPlaceholderVisible(youVsMarket, "You vs Market");
 
-            verifyDynamicBenchmarkComparisonMessage("Stock benchmark comparison message");
-
-            ReportLogger.pass("Stock Portfolio Performance card validated");
+            ReportLogger.pass("Stock Portfolio Performance card placeholders validated (data not asserted, it is live)");
 
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_STK_003_Performance_Card_Failure");
@@ -834,29 +1200,14 @@ public void navigateToStocksTab() {
     }
     public void verifyStocksPortfolioInsightsSection() {
         try {
-            ReportLogger.step("Validating Stocks Portfolio Insights section with dynamic FY data");
+            ReportLogger.step("Validating Stocks Portfolio Insights section placeholder");
             ensureOnStocksTab();
-            scrollToVisible(portfolioInsights, "Portfolio Insights");
-
-            Set<String> insightLabels = collectLabelsFromCurrentPositionDown(
-                    "Stocks Portfolio Insights",
-                    10
-            );
-
-            requireLabelContains(insightLabels, "Dividend received", "Dividend received insight");
-
-            List<String> fiscalYears = findLabelsMatching(
-                    insightLabels,
-                    "\\bFY\\s+20\\d{2}-\\d{2}\\b"
-            );
-
-            if (fiscalYears.isEmpty()) {
-                throw new RuntimeException("Dividend insight is visible but no dynamic FY row was found");
+            // Which insights appear (dividend, re-invest, FY rows) depends on the live portfolio; only the section title is asserted.
+            if (!isElementVisible(portfolioInsights)) {
+                scrollToVisible(portfolioInsights, "Portfolio Insights");
             }
-
-            ReportLogger.pass("Captured live dividend FY rows: " + String.join(" | ", fiscalYears));
-            requireLabelContains(insightLabels, "Best stocks to re-invest in", "Best stocks to re-invest in insight");
-            ReportLogger.pass("Stocks Portfolio Insights section validated with live fiscal-year data");
+            verifyPlaceholderVisible(portfolioInsights, "Portfolio Insights");
+            ReportLogger.pass("Stocks Portfolio Insights placeholder validated (insight data not asserted, it is live)");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_STK_004_Portfolio_Insights_Failure");
             throw new AssertionError("Stocks Portfolio Insights validation failed: " + cleanError(e.getMessage()), e);
@@ -878,39 +1229,318 @@ public void navigateToStocksTab() {
     }
 
     public void verifyStocksLiquidityMoreDetailPage() {
+        String investor = configuredStocksInvestor();
         try {
             ReportLogger.step("Validating Stocks Liquidity More detail page with live stock rows");
-            ensureOnStocksTab();
+            ensureOnPortfolioAnalysisScreen();
             scrollToVisible(liquidity, "Liquidity");
-            tapMoreBesideSection(liquidity, "Stocks Liquidity More");
-            sleep(2000);
-            waitForVisible(liquidity, "Liquidity detail page title");
+            tapMoreInHeadingRow(liquidity, "Stocks Liquidity More");
 
-            Set<String> liveLabels = collectLabelsAcrossCurrentScrollablePage(
-                    "Stocks Liquidity detail",
-                    18
-            );
-
-            requireLabelContains(liveLabels, "Vinit", "Selected investor on Stocks Liquidity detail");
-            requireLabelContains(liveLabels, "Need Cash? Know which stocks to sell", "Need Cash CTA");
-            requireLabelContains(liveLabels, "Sellable in 1 day", "Sellable in 1 day section");
-
-            List<String> liveStockRows = extractLikelyStockLabels(liveLabels);
-            if (liveStockRows.isEmpty()) {
-                throw new RuntimeException("Stocks Liquidity detail opened, but no live stock-row label could be captured");
+            if (!waitUntil(() -> !isModuleScreenVisible(), ExecutionProfile.shortWait())) {
+                throw new RuntimeException("Liquidity More did not open a detail page (the Portfolio Analysis tabs are still shown)");
             }
 
-            logCapturedRows("Live stock rows", liveStockRows);
+            // Anchors: title "Liquidity", the investor selector "<investor>, Shows investor selection list", "Sellable in 1 day".
+            verifyPlaceholderVisible(liquidity, "Liquidity detail title");
+            By investorSelector = AppiumBy.androidUIAutomator("new UiSelector().className(\"android.widget.Button\")"
+                    + ".descriptionMatches(\".*" + String.join("[ ]+", investor.split(" ")) + ".*Shows investor selection list.*\")");
+            verifyPlaceholderVisible(investorSelector, "Investor selector for " + investor);
+            verifyVisibleWithSmallScroll(byDesc("Sellable in 1 day"), "Sellable in 1 day");
+
+            // At least one stock row: name, "₹<amount>" and "<n> shares" (values read at runtime, never asserted).
+            List<String> rows = readStockRows();
+            for (int attempt = 1; attempt <= 4 && rows.isEmpty(); attempt++) {
+                ReportLogger.step("No stock row yet; small scroll down. Attempt: " + attempt);
+                smallSwipeUpW3C();
+                waitUntil(() -> !readStockRows().isEmpty(), SWIPE_SETTLE);
+                rows = readStockRows();
+            }
+            if (rows.isEmpty()) {
+                throw new RuntimeException("Liquidity detail has no stock row (name + \u20B9 amount + shares). Visible: "
+                        + describeVisibleDescs());
+            }
+            logCapturedRows("Live stock rows (name | amount | shares)", rows);
 
             tapTopLeftBackButton("Back from Stocks Liquidity detail page");
-            sleep(1500);
-            waitForVisible(stocksTab, "Stocks tab after back from Liquidity detail");
+            waitForModuleRoot();
+            if (!waitUntil(() -> findInnerTab("Stocks") != null, ExecutionProfile.shortWait())) {
+                throw new RuntimeException("Stocks tab not visible again after back from Liquidity detail. Visible: "
+                        + describeVisibleDescs());
+            }
             ReportLogger.pass("Stocks Liquidity More detail page validated using live stock data");
         } catch (Exception e) {
             captureScreenshotAndAttach("PA_STK_006_Liquidity_More_Detail_Failure");
-            try { tapTopLeftBackButton("Cleanup back from Stocks Liquidity detail after failure"); } catch (Exception ignored) {}
+            try { tapTopLeftBackButton("Cleanup back from Stocks Liquidity detail after failure"); waitForModuleRoot(); } catch (Exception ignored) {}
             throw new AssertionError("Stocks Liquidity More detail validation failed: " + cleanError(e.getMessage()), e);
         }
+    }
+
+    /**
+     * The section-level "More" in the heading's ROW BAND (same rule as Fund Details sections): its centre lies within the
+     * heading's top..bottom +/- 20 px (heading height capped at 140), right of the heading's centre and in the right half of
+     * the screen. A "More" below the heading belongs to a card and is never chosen. No coordinate fallback: fails when absent.
+     */
+    private void tapMoreInHeadingRow(By headingLocator, String actionName) {
+        WebElement heading = null;
+        for (WebElement candidate : driver.findElements(headingLocator)) {
+            if (candidate.isDisplayed()) {
+                heading = candidate;
+                break;
+            }
+        }
+        if (heading == null) {
+            throw new RuntimeException("Heading for " + actionName + " not visible");
+        }
+        Rectangle headingRect = heading.getRect();
+        int bandTop = headingRect.getY() - 20;
+        int bandBottom = headingRect.getY() + Math.min(headingRect.getHeight(), 140) + 20;
+        int headingCentreX = headingRect.getX() + headingRect.getWidth() / 2;
+        int headingCentreY = headingRect.getY() + headingRect.getHeight() / 2;
+        int screenWidth = driver.manage().window().getSize().getWidth();
+
+        WebElement best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        List<String> ignored = new ArrayList<>();
+        for (WebElement more : driver.findElements(moreButton)) {
+            if (!more.isDisplayed() || !more.isEnabled()) {
+                continue;
+            }
+            Rectangle rect = more.getRect();
+            int centreX = rect.getX() + rect.getWidth() / 2;
+            int centreY = rect.getY() + rect.getHeight() / 2;
+            if (centreY >= bandTop && centreY <= bandBottom && centreX > headingCentreX && centreX > screenWidth / 2) {
+                int distance = Math.abs(centreY - headingCentreY);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = more;
+                }
+            } else {
+                ignored.add("More@" + centreX + "," + centreY);
+            }
+        }
+        ReportLogger.step(actionName + ": heading band y=" + bandTop + ".." + bandBottom + " | "
+                + (best == null ? "no More in the band" : "More chosen") + " | ignored: " + ignored);
+        if (best == null) {
+            throw new RuntimeException("No 'More' in the heading row of " + actionName + ". Visible: " + describeVisibleDescs());
+        }
+        tapElementCenter(best);
+        ReportLogger.step(actionName + " clicked using the More node in the heading row");
+    }
+
+    private static final Pattern STOCK_AMOUNT = Pattern.compile("\u20B9\\s?[0-9][0-9,.]*\\s?[A-Za-z]{0,3}");
+    private static final Pattern STOCK_SHARES = Pattern.compile("(?i)[0-9][0-9,]*\\s+shares?");
+    private static final Pattern STOCK_ROW_MERGED = Pattern.compile("(?is).+\u20B9\\s?[0-9].*[0-9][0-9,]*\\s+shares?.*");
+    private static final Pattern DESC_NODE_CLASS_BOUNDS = Pattern.compile(
+            "class=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)\"[^>]*?bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"");
+
+    /**
+     * Stock rows on the Liquidity detail page, read from one page source: a "<n> shares" node with a "\u20B9<amount>" node
+     * and a name node (View/ImageView desc) in the same row band, or one merged node holding name, amount and shares.
+     * Returns "name | amount | shares" per row; the values are live data.
+     */
+    private List<String> readStockRows() {
+        List<String> rows = new ArrayList<>();
+        List<Object[]> nodes = new ArrayList<>(); // {class, desc, top, bottom}
+        Matcher matcher = DESC_NODE_CLASS_BOUNDS.matcher(safePageSource());
+        while (matcher.find()) {
+            String desc = normalizeSpaces(decodeXmlText(matcher.group(2)));
+            if (!desc.isEmpty()) {
+                nodes.add(new Object[] {matcher.group(1), desc, Integer.parseInt(matcher.group(4)), Integer.parseInt(matcher.group(6))});
+            }
+        }
+        for (Object[] node : nodes) {
+            String desc = (String) node[1];
+            if (STOCK_ROW_MERGED.matcher(desc).matches()) {
+                rows.add(desc);
+            }
+        }
+        for (Object[] shares : nodes) {
+            if (!STOCK_SHARES.matcher((String) shares[1]).matches()) {
+                continue;
+            }
+            int bandTop = (int) shares[2] - 150;
+            int bandBottom = (int) shares[3] + 150;
+            String amount = null;
+            String name = null;
+            for (Object[] other : nodes) {
+                String desc = (String) other[1];
+                int top = (int) other[2];
+                int bottom = (int) other[3];
+                if (top < bandTop || bottom > bandBottom) {
+                    continue;
+                }
+                if (amount == null && STOCK_AMOUNT.matcher(desc).matches()) {
+                    amount = desc;
+                } else if (name == null && isStockNameNode((String) other[0], desc)) {
+                    name = desc;
+                }
+            }
+            if (amount != null && name != null) {
+                rows.add(name + " | " + amount + " | " + shares[1]);
+            }
+        }
+        return rows;
+    }
+
+    private boolean isStockNameNode(String nodeClass, String desc) {
+        String lower = desc.toLowerCase(java.util.Locale.ROOT);
+        return (nodeClass.endsWith("ImageView") || nodeClass.endsWith("View"))
+                && desc.length() >= 2 && desc.length() <= 80 && desc.matches(".*[A-Za-z].*")
+                && !STOCK_AMOUNT.matcher(desc).matches() && !STOCK_SHARES.matcher(desc).matches()
+                && !lower.contains("liquidity") && !lower.contains("sellable") && !lower.contains("need cash")
+                && !lower.contains("shows investor selection list") && !lower.equals("more") && !lower.equals("go back")
+                && !lower.contains("locked in") && !lower.contains("portfolio analysis");
+    }
+
+    // ================= PER-CASE PRECONDITIONS =================
+    // Each case sets its own tab and investor with the existing flows, so no case depends on what an earlier case left.
+
+    /** Selects the Summary tab (tapped only when Summary content is not already showing; no scroll reset). */
+    public void navigateToSummaryTab() {
+        try {
+            ReportLogger.step("Navigating to Summary tab");
+            moveBackToPortfolioTabsIfNeeded();
+            ensureOnPortfolioAnalysisScreen();
+            if (isSummaryContentVisible()) {
+                ReportLogger.pass("Summary tab is already showing");
+                return;
+            }
+            tapTabAndWaitForExactTop(summaryTab, overallPortfolioPerformance, "Summary", "Overall Portfolio Performance");
+            ReportLogger.pass("Summary tab opened at top successfully");
+        } catch (Exception e) {
+            captureScreenshotAndAttach("PA_Navigate_To_Summary_Tab_Failure");
+            throw new AssertionError("Failed to navigate to Summary tab: " + cleanError(e.getMessage()), e);
+        }
+    }
+
+    /** Summary tab with investor Manish Khatri (the investor is changed only when the header does not show it). */
+    public void ensureSummaryTabForManishKhatri() {
+        navigateToSummaryTab();
+        if (isInvestorShownInHeader("Manish")) {
+            ReportLogger.pass("Investor Manish Khatri is already selected");
+            return;
+        }
+        changeInvestorToManishKhatriFromSummaryPage();
+    }
+
+    /** Funds tab (at top) with investor Lalit Kumar Khatri (the investor is changed only when the header does not show it). */
+    public void ensureFundsTabForLalitKumarKhatri() {
+        navigateToFundsTab();
+        if (isInvestorShownInHeader("Lalit")) {
+            ReportLogger.pass("Investor Lalit Kumar Khatri is already selected");
+            return;
+        }
+        changeInvestorToLalitKumarKhatriFromFundsPage();
+    }
+
+    /**
+     * Precondition of every PA_STK case, from whatever Portfolio Analysis tab is showing (no detour through Funds):
+     * 1. Portfolio Analysis is visible (bounded recovery otherwise);
+     * 2. the configured investor (config key paStocksInvestorName) is selected through the header investor dropdown and
+     *    verified in the header;
+     * 3. the inner Stocks tab is opened and proved by its Stocks-only anchor. An investor without stocks shows the Import
+     *    Stocks empty state: SkipException (nothing on it is tapped or typed into).
+     * The whole set-up is capped at 60 s; every phase is bounded and the budget is checked between phases.
+     */
+    public void ensureStocksTabForConfiguredInvestor() {
+        String investor = configuredStocksInvestor(); // fails fast before any UI work
+        final long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        try {
+            ReportLogger.step("Stocks set-up for investor " + investor);
+            if (!isModuleScreenVisible()) {
+                recoverPortfolioAnalysisIfNeeded();
+            }
+            moveBackToPortfolioTabsIfNeeded();
+            ensureOnPortfolioAnalysisScreen();
+            checkSetupBudget(deadline, "select investor");
+
+            selectInvestorViaHeader(investor);
+            checkSetupBudget(deadline, "open Stocks tab");
+
+            openStocksInnerTab("Stock Portfolio Performance");
+        } catch (SkipException noStocks) {
+            throw noStocks;
+        } catch (Exception e) {
+            captureScreenshotAndAttach("PA_STK_Setup_Failure");
+            throw new AssertionError("Stocks set-up failed for investor " + investor + ": " + cleanError(e.getMessage()), e);
+        }
+    }
+
+    private void checkSetupBudget(long deadlineNanos, String nextPhase) {
+        if (System.nanoTime() > deadlineNanos) {
+            throw new RuntimeException("Stocks set-up exceeded 60 s before '" + nextPhase + "'. Visible: " + describeVisibleDescs());
+        }
+    }
+
+    /** The investor's name is shown on the header row (right of the "Portfolio Analysis" title). */
+    private boolean isInvestorShownInHeaderRow(String nameHint) {
+        int[] row = headerRowBounds();
+        if (row == null) {
+            return false;
+        }
+        int slack = Math.max(40, row[1] - row[0]);
+        int centreY = (row[0] + row[1]) / 2;
+        int screenWidth = driver.manage().window().getSize().getWidth();
+        try {
+            for (WebElement node : driver.findElements(byDesc(nameHint))) {
+                if (!node.isDisplayed()) {
+                    continue;
+                }
+                Rectangle rect = node.getRect();
+                if (Math.abs(rect.getY() + rect.getHeight() / 2 - centreY) <= slack
+                        && rect.getX() + rect.getWidth() / 2 >= screenWidth / 2) {
+                    return true;
+                }
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            return false;
+        }
+        return false;
+    }
+
+    /** Selects the investor through the header dropdown (no-op when the header already shows it) and verifies the header. */
+    private void selectInvestorViaHeader(String investor) {
+        String hint = firstName(investor);
+        if (isInvestorShownInHeaderRow(hint)) {
+            ReportLogger.pass("Investor " + investor + " is already selected in the header");
+            return;
+        }
+        if (!openInvestorDropdownIfPossible()) {
+            throw new RuntimeException("Investor dropdown did not open. Visible: " + describeVisibleDescs());
+        }
+        waitForInvestorSheetOpen();
+        selectInvestorInSheet(investor);
+        waitForInvestorSwitched(hint);
+        if (!waitUntil(() -> isInvestorShownInHeaderRow(hint), ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Investor " + investor + " is not shown in the header after selecting it. Visible: "
+                    + describeVisibleDescs());
+        }
+        ReportLogger.pass("Selected investor verified in the header: " + investor);
+    }
+
+    private boolean isSummaryContentVisible() {
+        return isElementVisible(overallPortfolioPerformance)
+                || isElementVisible(yourPortfolioProfile)
+                || isElementVisible(retirementHeader)
+                || isElementVisible(yourRiskProfile)
+                || isElementVisible(assetMix);
+    }
+
+    /** The selected investor's name is shown in the sticky header band (the band the investor dropdown is tapped in). */
+    private boolean isInvestorShownInHeader(String nameHint) {
+        try {
+            for (WebElement element : driver.findElements(byDesc(nameHint))) {
+                if (element.isDisplayed()) {
+                    int y = element.getRect().getY();
+                    if (y >= 120 && y <= 430) {
+                        return true;
+                    }
+                }
+            }
+        } catch (StaleElementReferenceException stale) {
+            return false;
+        }
+        return false;
     }
 
     // ================= COMMON HELPERS =================
@@ -1016,13 +1646,16 @@ private boolean openInvestorDropdownIfPossible() {
          * First try selected investor text in the header area.
          * This avoids blind coordinate tapping when investor name is visible.
          */
-        String[] investorHeaderHints = {
-                "Manish",
-                "Lalit",
-                "Vinit",
-                "Khatri",
-                "Sharma"
-        };
+        // Name-independent first: the node to the right of the "Portfolio Analysis" title on the same row.
+        if (tapInvestorDropdownInHeaderRow()) {
+            return true;
+        }
+
+        List<String> investorHeaderHints = new ArrayList<>(List.of("Manish", "Lalit", "Khatri"));
+        String stocksInvestorHint = optionalStocksInvestorFirstName();
+        if (!stocksInvestorHint.isEmpty() && !investorHeaderHints.contains(stocksInvestorHint)) {
+            investorHeaderHints.add(stocksInvestorHint);
+        }
 
         for (String hint : investorHeaderHints) {
             if (tryTapInvestorTextInHeaderBand(hint)) {
@@ -1093,7 +1726,7 @@ private boolean tryTapInvestorTextInHeaderBand(String textHint) {
                 }
 
                 tapElementCenter(element);
-                sleep(900);
+                waitUntil(this::isInvestorDropdownOpen, TAP_PROBE_SETTLE);
 
                 if (isInvestorDropdownOpen()) {
                     ReportLogger.pass("Investor dropdown opened by tapping header text: " + textHint);
@@ -1101,7 +1734,7 @@ private boolean tryTapInvestorTextInHeaderBand(String textHint) {
                 }
 
                 tapElementByPercent(element, 0.90, 0.50);
-                sleep(900);
+                waitUntil(this::isInvestorDropdownOpen, TAP_PROBE_SETTLE);
 
                 if (isInvestorDropdownOpen()) {
                     ReportLogger.pass("Investor dropdown opened by tapping right side of header text: " + textHint);
@@ -1122,80 +1755,127 @@ private boolean tryTapInvestorTextInHeaderBand(String textHint) {
 }
 
 private boolean tapTopRightHeaderBandForInvestorDropdown() {
-    try {
-        int screenWidth = driver.manage().window().getSize().getWidth();
-
-        /*
-         * Top-right header scan.
-         * Do not use one fixed coordinate because Summary/Funds/Stocks header
-         * position can shift slightly after tab reset or scroll recovery.
-         */
-        int[] yPoints = {
-                155,
-                185,
-                215,
-                245,
-                275,
-                305,
-                335
-        };
-
-        int[] xOffsetsFromRight = {
-                520,
-                440,
-                360,
-                280,
-                200,
-                120,
-                60
-        };
-
-        for (int y : yPoints) {
-            for (int offset : xOffsetsFromRight) {
-                int x = screenWidth - offset;
-
-                if (x < 40) {
-                    x = 40;
-                }
-
-                if (x > screenWidth - 30) {
-                    x = screenWidth - 30;
-                }
-
-                tapByCoordinate(x, y, "Investor dropdown dynamic header fallback");
-                sleep(650);
-
-                if (isInvestorDropdownOpen()) {
-                    ReportLogger.pass("Investor dropdown opened at x=" + x + ", y=" + y);
-                    return true;
-                }
-            }
-        }
-
-        return false;
-
-    } catch (Exception e) {
-        ReportLogger.debug("Investor dynamic header fallback failed: " + cleanError(e.getMessage()));
+    /*
+     * Last resort. Points are taken on the "Portfolio Analysis" title row only (its y is read at runtime). The old grid
+     * tapped fixed y=155..335, which is the toolbar (back / search) on a 2800 px screen, and spent ~80 s doing it.
+     */
+    int[] row = headerRowBounds();
+    if (row == null) {
+        ReportLogger.debug("Investor dropdown fallback skipped: Portfolio Analysis title row not found");
         return false;
     }
+    int screenWidth = driver.manage().window().getSize().getWidth();
+    int y = (row[0] + row[1]) / 2;
+    for (double fraction : new double[] {0.72, 0.80, 0.88, 0.94}) {
+        int x = (int) (screenWidth * fraction);
+        tapByCoordinate(x, y, "Investor dropdown header-row fallback");
+        if (waitUntil(this::isInvestorDropdownOpen, Duration.ofSeconds(2))) {
+            ReportLogger.pass("Investor dropdown opened at x=" + x + ", y=" + y);
+            return true;
+        }
+    }
+    return false;
 }
 
-
-
-
-    private void scrollToAndTapPortfolioAnalysis() {
-        Exception lastError = null;
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            try {
-                ReportLogger.step("Searching Portfolio Analysis in Hub. Attempt: " + attempt);
-                if (tapIfVisible(portfolioAnalysisMenu, "Portfolio Analysis")) return;
-                swipeUpW3C(); sleep(900);
-            } catch (Exception e) {
-                lastError = e;
-                ReportLogger.debug("Portfolio Analysis search attempt failed: " + cleanError(e.getMessage()));
+/** The "Portfolio Analysis" title row: {top, bottom, right edge}; null when the title is not displayed. */
+private int[] headerRowBounds() {
+    try {
+        for (WebElement title : driver.findElements(portfolioAnalysisHeader)) {
+            if (title.isDisplayed()) {
+                Rectangle rect = title.getRect();
+                return new int[] {rect.getY(), rect.getY() + rect.getHeight(), rect.getX() + rect.getWidth()};
             }
         }
-        throw new RuntimeException("Portfolio Analysis menu not found in Hub" + (lastError == null ? "" : ": " + cleanError(lastError.getMessage())), lastError);
+    } catch (StaleElementReferenceException staleNode) {
+        return null; // the caller re-reads on its next attempt
+    }
+    return null;
+}
+
+private static final Pattern DESC_NODE_BOUNDS =
+        Pattern.compile("content-desc=\"([^\"]*)\"[^>]*?bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"");
+
+/**
+ * Opens the investor sheet without knowing who is selected: the dropdown is the described node to the right of the
+ * "Portfolio Analysis" title on the same row (its y is read at runtime). Taps that node's centre, then its right end
+ * (chevron), then fixed fractions of the screen width on that row.
+ */
+private boolean tapInvestorDropdownInHeaderRow() {
+    int[] row = headerRowBounds();
+    if (row == null) {
+        ReportLogger.debug("Investor dropdown: Portfolio Analysis title row not found");
+        return false;
+    }
+    int screenWidth = driver.manage().window().getSize().getWidth();
+    int rowCentreY = (row[0] + row[1]) / 2;
+    int slack = Math.max(40, row[1] - row[0]);
+
+    int[] best = null;
+    Matcher matcher = DESC_NODE_BOUNDS.matcher(safePageSource());
+    while (matcher.find()) {
+        String desc = matcher.group(1).trim();
+        if (desc.isEmpty() || desc.contains("Portfolio Analysis")) {
+            continue;
+        }
+        int left = Integer.parseInt(matcher.group(2));
+        int top = Integer.parseInt(matcher.group(3));
+        int right = Integer.parseInt(matcher.group(4));
+        int bottom = Integer.parseInt(matcher.group(5));
+        int centreX = (left + right) / 2;
+        int centreY = (top + bottom) / 2;
+        boolean sameRow = Math.abs(centreY - rowCentreY) <= slack;
+        if (sameRow && centreX >= screenWidth / 2 && (best == null || right - left > best[2] - best[0])) {
+            best = new int[] {left, top, right, bottom};
+        }
+    }
+
+    List<int[]> points = new ArrayList<>();
+    if (best != null) {
+        int bestY = (best[1] + best[3]) / 2;
+        points.add(new int[] {(best[0] + best[2]) / 2, bestY});
+        points.add(new int[] {best[0] + (int) ((best[2] - best[0]) * 0.9), bestY});
+    }
+    points.add(new int[] {(int) (screenWidth * 0.80), rowCentreY});
+    points.add(new int[] {(int) (screenWidth * 0.92), rowCentreY});
+    ReportLogger.step("Investor dropdown: title row y=[" + row[0] + "," + row[1] + "], node right of the title: "
+            + (best == null ? "none found" : "x=[" + best[0] + "," + best[2] + "] y=[" + best[1] + "," + best[3] + "]"));
+
+    for (int[] point : points) {
+        tapByCoordinate(point[0], point[1], "Investor dropdown (header row)");
+        if (waitUntil(this::isInvestorDropdownOpen, Duration.ofSeconds(2))) {
+            ReportLogger.pass("Investor dropdown opened from the header row at x=" + point[0] + ", y=" + point[1]);
+            return true;
+        }
+    }
+    return false;
+}
+
+    /**
+     * Taps the Hub tab, waits for a Hub-only anchor (AdvisorSheetFlow.isHubVisible: More, account entry, "Open ..." tiles,
+     * app-settings tile; the Hub bottom-nav icon proves nothing), then taps the Portfolio Analysis tile, scrolling the Hub
+     * with the shared bounded scroll-and-find when the tile is not on screen.
+     */
+    private void openTileFromHubTab() {
+        tap(hubTab, "Hub tab");
+        AdvisorSheetFlow hubFlow = new AdvisorSheetFlow(driver, HUB_TILE_ID);
+        if (!waitUntil(hubFlow::isHubVisible, ExecutionProfile.defaultWait())) {
+            throw new RuntimeException("Hub did not open after tapping the Hub tab (no Hub-only anchor shown); current screen: "
+                    + hubFlow.describeScreen());
+        }
+        ReportLogger.pass("Verified: Hub is showing");
+        if (!tapIfVisible(portfolioAnalysisMenu, "Portfolio Analysis")) {
+            scrollToAndTapPortfolioAnalysis(hubFlow);
+        }
+    }
+
+    /** Bounded Hub scroll (at most 6 swipes, shared AdvisorSheetFlow logic), then the module's own tile tap. */
+    private void scrollToAndTapPortfolioAnalysis(AdvisorSheetFlow hubFlow) {
+        ReportLogger.step("Portfolio Analysis tile not on screen; scrolling the Hub");
+        boolean tileInView = hubFlow.scrollToTile();
+        if (!tapIfVisible(portfolioAnalysisMenu, "Portfolio Analysis")) {
+            throw new RuntimeException("Portfolio Analysis menu not found in Hub after " + hubFlow.swipesUsed()
+                    + " swipes (tile accessibilityId \"" + HUB_TILE_ID + "\" in view: " + tileInView + ")");
+        }
     }
 
     private void scrollToVisible(By locator, String elementName) {
@@ -1269,8 +1949,11 @@ private boolean tapTopRightHeaderBandForInvestorDropdown() {
     
 private void tapTabAndWaitForExactTop(By tabLocator, By expectedTopMarker, String tabName, String expectedTopName) {
         Exception lastError = null;
+        // Hard caps: 3 attempts, at most 2 recoveries from the Import screen, 60 s in total.
+        final long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        int importRecoveries = 0;
 
-        for (int attempt = 1; attempt <= 4; attempt++) {
+        for (int attempt = 1; attempt <= 3 && System.nanoTime() < deadline; attempt++) {
             try {
                 ReportLogger.step("Opening " + tabName + " tab and resetting scroll. Attempt: " + attempt);
 
@@ -1278,28 +1961,48 @@ private void tapTabAndWaitForExactTop(By tabLocator, By expectedTopMarker, Strin
                 ensureOnPortfolioAnalysisScreen();
 
                 tap(tabLocator, tabName + " tab");
-                sleep(1500);
+                waitForTabContentOrImportScreen(expectedTopMarker);
 
+                failIfStocksImportScreen(tabName);
                 if (isImportStocksScreenVisible()) {
-                    ReportLogger.step("Import Stocks screen detected while opening " + tabName + ". Going back and retrying.");
+                    if (++importRecoveries > 2) {
+                        throw new RuntimeException("Import Stocks screen still showing while opening " + tabName
+                                + " after 2 recoveries. Visible: " + describeVisibleDescs());
+                    }
+                    ReportLogger.step("Import Stocks screen detected while opening " + tabName + ". Going back (recovery "
+                            + importRecoveries + "/2).");
                     tapTopLeftBackButton("Back from Import Stocks screen");
-                    sleep(1500);
+                    waitForModuleRoot();
                     continue;
                 }
 
                 scrollCurrentScrollViewToBeginning(tabName);
-                sleep(1000);
+                waitForTabContentOrImportScreen(expectedTopMarker);
 
+                failIfStocksImportScreen(tabName);
                 if (isImportStocksScreenVisible()) {
-                    ReportLogger.step("Import Stocks screen detected after scroll reset. Going back and retrying.");
+                    if (++importRecoveries > 2) {
+                        throw new RuntimeException("Import Stocks screen still showing while opening " + tabName
+                                + " after 2 recoveries. Visible: " + describeVisibleDescs());
+                    }
+                    ReportLogger.step("Import Stocks screen detected after scroll reset. Going back (recovery "
+                            + importRecoveries + "/2).");
                     tapTopLeftBackButton("Back from Import Stocks screen after reset");
-                    sleep(1500);
+                    waitForModuleRoot();
                     continue;
                 }
 
+                // Short wait, then one swipe-down, instead of a 30 s wait that ended in a full retry of the tab open.
+                if (!waitUntil(() -> isElementVisible(expectedTopMarker), Duration.ofSeconds(3))) {
+                    ReportLogger.step(expectedTopName + " not visible after top reset. One swipe-down, then re-check.");
+                    swipeDownInsideContentArea();
+                    waitUntil(() -> isElementVisible(expectedTopMarker), Duration.ofSeconds(3));
+                }
                 waitForVisible(expectedTopMarker, expectedTopName);
                 ReportLogger.pass(tabName + " tab opened at top: " + expectedTopName);
                 return;
+            } catch (SkipException noStocks) {
+                throw noStocks;
             } catch (Exception e) {
                 lastError = e;
                 ReportLogger.debug(tabName + " open/reset attempt failed: " + cleanError(e.getMessage()));
@@ -1308,7 +2011,8 @@ private void tapTabAndWaitForExactTop(By tabLocator, By expectedTopMarker, Strin
 
         throw new RuntimeException(
                 "Unable to open " + tabName + " tab at top. Expected marker: " + expectedTopName
-                        + (lastError == null ? "" : ". Last error: " + cleanError(lastError.getMessage())),
+                        + (lastError == null ? "" : ". Last error: " + cleanError(lastError.getMessage()))
+                        + ". Visible: " + describeVisibleDescs(),
                 lastError
         );
     }
@@ -1318,7 +2022,6 @@ private void tapTabAndWaitForExactTop(By tabLocator, By expectedTopMarker, Strin
 
 private void bringCurrentTabToRealTop(By expectedTopMarker, String expectedTopName) {
         scrollCurrentScrollViewToBeginning(expectedTopName);
-        sleep(1000);
         waitForVisible(expectedTopMarker, expectedTopName);
         ReportLogger.pass("ScrollView beginning confirmed for " + expectedTopName);
     }
@@ -1361,28 +2064,265 @@ private void bringCurrentTabToRealTop(By expectedTopMarker, String expectedTopNa
         }
     }
 
+    /** Cap on back recoveries to the tab row: 2 attempts, each bounded by shortWait; then it fails with the visible descs. */
+    private static final int MAX_TAB_ROW_RECOVERIES = 2;
+
     private void moveBackToPortfolioTabsIfNeeded() {
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= MAX_TAB_ROW_RECOVERIES + 1; attempt++) {
             if (isElementVisible(summaryTab) && isElementVisible(fundsTab) && isElementVisible(stocksTab)) {
                 return;
             }
-
-            ReportLogger.step("Portfolio tabs not visible. Trying top-left back. Attempt: " + attempt);
-            try {
-                tapTopLeftBackButton("Recover to Portfolio Analysis tabs");
-                sleep(1400);
-            } catch (Exception ignored) {
-                pressBackSafely();
+            if (attempt > MAX_TAB_ROW_RECOVERIES) {
+                break;
             }
+
+            ReportLogger.step("Portfolio tabs not visible. Going back (recovery " + attempt + "/" + MAX_TAB_ROW_RECOVERIES + ")");
+            tapTopLeftBackButton("Recover to Portfolio Analysis tabs");
+            waitUntil(() -> isElementVisible(summaryTab) && isElementVisible(fundsTab) && isElementVisible(stocksTab),
+                    ExecutionProfile.shortWait());
+        }
+        if (!(isElementVisible(summaryTab) && isElementVisible(fundsTab) && isElementVisible(stocksTab))) {
+            throw new RuntimeException("Portfolio Analysis tabs not visible after " + MAX_TAB_ROW_RECOVERIES
+                    + " back recoveries. Visible: " + describeVisibleDescs());
         }
     }
 
+    // ================= STOCKS INNER TAB =================
+
+    private static final String STOCKS_TAB_LOCATOR_DESCRIPTION =
+            "UiSelector.descriptionStartsWith(\"Stocks\"), class != android.widget.ImageView, node centre below the Portfolio"
+                    + " Analysis header and on the same row as the Summary tab (the bottom-nav Stocks is never accepted)";
+
+    /**
+     * An inner tab of the Summary / Funds / Stocks row: a node whose desc starts with {@code prefix} (a ", tab N of M"
+     * suffix is fine), is not an ImageView (the bottom-nav icon is one), and whose centre lies below the "Portfolio
+     * Analysis" header, in the upper part of the screen and, when the Summary tab is found, on its row. Null if none.
+     */
+    private WebElement findInnerTab(String prefix) {
+        try {
+            int[] header = headerRowBounds();
+            int windowHeight = driver.manage().window().getSize().getHeight();
+            int minCentreY = header == null ? 0 : header[1];
+            int maxCentreY = (int) (windowHeight * 0.35);
+            int[] summaryRow = "Summary".equals(prefix) ? null : innerTabRow(minCentreY, maxCentreY);
+            for (WebElement node : innerTabCandidates(prefix)) {
+                if (!node.isDisplayed() || "android.widget.ImageView".equals(node.getAttribute("class"))) {
+                    continue;
+                }
+                Rectangle rect = node.getRect();
+                int centreY = rect.getY() + rect.getHeight() / 2;
+                if (centreY <= minCentreY || centreY > maxCentreY) {
+                    continue;
+                }
+                if (summaryRow != null && (centreY < summaryRow[0] - rect.getHeight() || centreY > summaryRow[1] + rect.getHeight())) {
+                    continue;
+                }
+                return node;
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            return null; // the caller polls or re-reads
+        }
+        return null;
+    }
+
+    /** {top, bottom} of the Summary tab (the tab row), or null when it is not found. */
+    private int[] innerTabRow(int minCentreY, int maxCentreY) {
+        for (WebElement node : innerTabCandidates("Summary")) {
+            if (!node.isDisplayed() || "android.widget.ImageView".equals(node.getAttribute("class"))) {
+                continue;
+            }
+            Rectangle rect = node.getRect();
+            int centreY = rect.getY() + rect.getHeight() / 2;
+            if (centreY > minCentreY && centreY <= maxCentreY) {
+                return new int[] {rect.getY(), rect.getY() + rect.getHeight()};
+            }
+        }
+        return null;
+    }
+
+    private List<WebElement> innerTabCandidates(String prefix) {
+        return driver.findElements(AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"" + prefix + "\")"));
+    }
+
+    /** One log line per Summary / Funds / Stocks desc match: class, desc, rect and whether it is displayed. */
+    private String describeTabRow() {
+        StringBuilder out = new StringBuilder();
+        try {
+            for (String prefix : new String[] {"Summary", "Funds", "Stocks"}) {
+                for (WebElement node : innerTabCandidates(prefix)) {
+                    Rectangle rect = node.getRect();
+                    out.append("[").append(prefix).append(": class=").append(node.getAttribute("class"))
+                            .append(", desc='").append(normalizeSpaces(node.getAttribute("content-desc")))
+                            .append("', rect=").append(rect.getX()).append(",").append(rect.getY()).append(",")
+                            .append(rect.getWidth()).append("x").append(rect.getHeight())
+                            .append(", displayed=").append(node.isDisplayed()).append("] ");
+                }
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            out.append("(tab row changed while reading)");
+        }
+        return out.length() == 0 ? "(no Summary/Funds/Stocks desc nodes)" : out.toString().trim();
+    }
+
+    /** The first visible descs on screen (tab row and content) for a failure message. */
+    private String describeVisibleDescs() {
+        List<String> labels = new ArrayList<>(extractLabelsFromPageSource(safePageSource()));
+        return labels.subList(0, Math.min(40, labels.size())).toString();
+    }
+
+    /**
+     * ANY Stocks-only section on screen, wherever the page is scrolled: the performance card heading, the stocks insights
+     * (dividends, re-invest) or the stocks liquidity buckets. "Portfolio Insights" and "Liquidity" headings alone are NOT
+     * Stocks-only (the Funds tab has them too).
+     */
+    private final By stocksOnlyAnchor = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionMatches(\".*(Stock Portfolio Performance|Dividend received|Best stocks to re-invest in"
+                    + "|Sellable in 1 day|Need Cash[?] Know which stocks to sell).*\")");
+
+    private boolean isStocksOnlyAnchorVisible() {
+        return isElementVisible(stocksOnlyAnchor);
+    }
+
+    /** The Summary, Funds and Stocks tab nodes are all on the tab row ("<tab>, tab N of 3" suffix is fine; no bottom-nav icon). */
+    private boolean areInnerTabsVisible() {
+        return findInnerTab("Summary") != null && findInnerTab("Funds") != null && findInnerTab("Stocks") != null;
+    }
+
+    /** The selected inner tab by its `selected` state ("Summary" / "Funds" / "Stocks"), or null when the state is not exposed. */
+    private String readSelectedInnerTab() {
+        for (String prefix : new String[] {"Summary", "Funds", "Stocks"}) {
+            try {
+                WebElement tab = findInnerTab(prefix);
+                if (tab != null && "true".equals(tab.getAttribute("selected"))) {
+                    return prefix;
+                }
+            } catch (StaleElementReferenceException staleNode) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** Stocks is the active tab: its selected state when exposed, otherwise a Stocks-only section on screen. */
+    private boolean isStocksTabActive() {
+        String selected = readSelectedInnerTab();
+        return selected != null ? "Stocks".equals(selected) : isStocksOnlyAnchorVisible();
+    }
+
+    /** The Stocks tab of an investor without stocks: the Import screen, with no Funds or Stocks content showing. */
+    private boolean isNoStocksState() {
+        return !isElementVisible(fundPortfolioPerformance) && !isStocksOnlyAnchorVisible() && isImportStocksScreenVisible();
+    }
+
+    /** Some Portfolio Analysis content is rendered, at any scroll position (any tab), or the Import empty state. */
+    private boolean isTabContentRendered() {
+        return isStocksOnlyAnchorVisible()
+                || isElementVisible(overallPortfolioPerformance) || isElementVisible(fundPortfolioPerformance)
+                || isElementVisible(portfolioInsights) || isElementVisible(liquidity)
+                || isImportStocksScreenVisible();
+    }
+
+    /**
+     * Opens the Stocks inner tab and proves it by a Stocks-only anchor (the "Stock Portfolio Performance" heading), never
+     * by the tab label. The tab is the Summary/Funds/Stocks row node, not the bottom-nav "Stocks". An investor without
+     * stocks shows the Import screen: the case is skipped and nothing on that screen is tapped.
+     */
+    private void openStocksInnerTab(String expectedTopName) {
+        moveBackToPortfolioTabsIfNeeded();
+        ensureOnPortfolioAnalysisScreen();
+        ReportLogger.step("Stocks inner tab locator: " + STOCKS_TAB_LOCATOR_DESCRIPTION);
+        ReportLogger.step("Tab row before tapping: " + describeTabRow());
+
+        // Settled = sheet closed + the three inner tabs on the tab row + some content rendered. No top-of-page anchor.
+        if (!waitUntil(() -> !isElementVisible(chooseInvestorSheet), ExecutionProfile.shortWait())) {
+            throw new RuntimeException("The Choose Investor sheet is still open; cannot switch to the Stocks tab");
+        }
+        if (!waitUntil(this::areInnerTabsVisible, ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Portfolio Analysis tabs not settled (Summary/Funds/Stocks tab nodes not all on the tab row). "
+                    + "Tab row: " + describeTabRow() + " Visible: " + describeVisibleDescs());
+        }
+        if (!waitUntil(this::isTabContentRendered, ExecutionProfile.shortWait())) {
+            throw new RuntimeException("Portfolio Analysis content not settled (no tab content visible at the current scroll "
+                    + "position). Visible: " + describeVisibleDescs());
+        }
+
+        if (!isStocksTabActive() && !isNoStocksState()) {
+            WebElement tab = findInnerTab("Stocks");
+            if (tab == null) {
+                throw new RuntimeException("Stocks inner tab not found in the tab row. Tab row: " + describeTabRow()
+                        + " Visible: " + describeVisibleDescs());
+            }
+            Rectangle rect = tab.getRect();
+            ReportLogger.step("Stocks tab matched: class=" + tab.getAttribute("class") + ", desc='"
+                    + normalizeSpaces(tab.getAttribute("content-desc")) + "', selected=" + tab.getAttribute("selected")
+                    + ", rect=" + rect.getX() + "," + rect.getY() + "," + rect.getWidth() + "x" + rect.getHeight());
+            guardAgainstForbiddenTap(tab, "Stocks tab");
+            tapElementCenter(tab);
+            ReportLogger.step("Stocks tab tapped (gesture at its centre)");
+
+            if (!waitUntil(() -> isStocksTabActive() || isNoStocksState(), TAB_SWITCH_SETTLE)) {
+                if (readSelectedInnerTab() != null) {
+                    // The selected state is readable and still says another tab: one W3C tap at the tab's centre.
+                    WebElement again = findInnerTab("Stocks");
+                    if (again == null) {
+                        throw new RuntimeException("Stocks inner tab disappeared after the first tap. Tab row: "
+                                + describeTabRow() + " Visible: " + describeVisibleDescs());
+                    }
+                    Rectangle retry = again.getRect();
+                    tapPointW3C(retry.getX() + retry.getWidth() / 2, retry.getY() + retry.getHeight() / 2, "Stocks tab (W3C retry)");
+                    if (!waitUntil(() -> isStocksTabActive() || isNoStocksState(), ExecutionProfile.shortWait())) {
+                        throw new RuntimeException("Stocks tab did not open after two taps (selected tab: "
+                                + readSelectedInnerTab() + "). Tab row: " + describeTabRow() + " Visible: " + describeVisibleDescs());
+                    }
+                } else {
+                    // The selected state is not exposed and the page is scrolled to a section both tabs share: prove Stocks by
+                    // finding a Stocks-only section (bounded search down, then from the top).
+                    ReportLogger.step("Tab selected state not exposed; looking for a Stocks-only section");
+                    try {
+                        scrollToVisible(stocksOnlyAnchor, "a Stocks-only section");
+                    } catch (RuntimeException notFound) {
+                        throw new RuntimeException("Stocks tab did not open: no Stocks-only section found after tapping the tab. "
+                                + "Tab row: " + describeTabRow() + " Visible: " + describeVisibleDescs(), notFound);
+                    }
+                }
+            }
+        }
+
+        if (isNoStocksState()) {
+            throw new SkipException("No stocks for investor "
+                    + ConfigReader.getOptional(STOCKS_INVESTOR_KEY, "(paStocksInvestorName not set)"));
+        }
+        ReportLogger.pass("Stocks tab verified (" + (readSelectedInnerTab() != null ? "tab selected state" : "Stocks-only section")
+                + "); " + expectedTopName);
+    }
+
+    /**
+     * The Stocks tab of an investor without stocks shows the Import screen. That is a data state, not a failure of the
+     * tab: skip the case. Nothing on the Import screen is ever tapped (no Import, no Update).
+     */
+    private void failIfStocksImportScreen(String tabName) {
+        if (STOCKS_TAB_NAME.equals(tabName) && isImportStocksScreenVisible()
+                && !waitUntil(() -> !isImportStocksScreenVisible(), Duration.ofSeconds(2))) {
+            throw new SkipException("No stocks for investor " + ConfigReader.getOptional(STOCKS_INVESTOR_KEY, "(paStocksInvestorName not set)"));
+        }
+    }
+
+    /** Labels of the Import Stocks empty state ("Import your stocks", Account Aggregator import form). */
+    private static final List<String> IMPORT_STOCKS_LABELS =
+            List.of("Import your stocks", "Account Aggregator", "Enter PAN", "Enter Mobile", "View other methods");
+
+    /**
+     * The Import Stocks empty state is on screen. Only DISPLAYED nodes count: the page source can also hold
+     * pre-built, off-screen pages, which made the old text-in-page-source check report an import screen on the Funds tab.
+     */
     private boolean isImportStocksScreenVisible() {
-        return isTextPresentOnCurrentScreen("Import your stocks")
-                || isTextPresentOnCurrentScreen("Account Aggregator")
-                || isTextPresentOnCurrentScreen("Enter PAN")
-                || isTextPresentOnCurrentScreen("Enter Mobile")
-                || isTextPresentOnCurrentScreen("View other methods");
+        for (String label : IMPORT_STOCKS_LABELS) {
+            if (isElementVisible(byDesc(label))
+                    || isElementVisible(AppiumBy.androidUIAutomator("new UiSelector().textContains(\"" + label + "\")"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
 private void normalizeTabToTopStrict(By topMarkerLocator, String topMarkerName) {
@@ -1453,7 +2393,8 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
         ReportLogger.step("Tabs not visible. Trying top-left back to recover from nested page.");
         try {
             tapTopLeftBackButton("Recover from nested Portfolio Analysis page");
-            sleep(1200);
+            waitUntil(() -> isElementVisible(summaryTab) && isElementVisible(fundsTab) && isElementVisible(stocksTab),
+                    ExecutionProfile.shortWait());
         } catch (Exception ignored) {
         }
     }
@@ -1465,14 +2406,16 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
         }
         for (int attempt = 1; attempt <= 2; attempt++) {
             ReportLogger.step(sectionName + " content not visible. Small scroll. Attempt: " + attempt);
-            smallSwipeUpW3C(); sleep(700);
+            smallSwipeUpW3C();
+            waitUntil(() -> isTextPresentOnCurrentScreen(expandedText), SWIPE_SETTLE);
             if (isTextPresentOnCurrentScreen(expandedText)) return;
         }
         tapRightSideOfSection(sectionHeaderLocator, sectionName + " right-side chevron tap");
-        sleep(1000);
+        waitUntil(() -> isTextPresentOnCurrentScreen(expandedText), ExecutionProfile.shortWait());
         if (isTextPresentOnCurrentScreen(expandedText)) return;
         for (int attempt = 1; attempt <= 3; attempt++) {
-            smallSwipeUpW3C(); sleep(700);
+            smallSwipeUpW3C();
+            waitUntil(() -> isTextPresentOnCurrentScreen(expandedText), SWIPE_SETTLE);
             if (isTextPresentOnCurrentScreen(expandedText)) return;
         }
         throw new RuntimeException(sectionName + " expanded content not visible. Expected text: " + expandedText);
@@ -1525,7 +2468,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
             );
 
             swipeUpW3C();
-            sleep(900);
+            waitUntil(() -> isTextPresentOnCurrentScreen(text), SWIPE_SETTLE);
         }
 
         throw new RuntimeException(
@@ -1553,7 +2496,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
             );
 
             smallSwipeUpW3C();
-            sleep(700);
+            waitUntil(() -> isTextPresentOnCurrentScreen(text), SWIPE_SETTLE);
 
             if (isTextPresentOnCurrentScreen(text)) {
                 reportVerifiedText("Verified text after small scroll", elementName, text);
@@ -1586,7 +2529,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
             );
 
             smallSwipeUpW3C();
-            sleep(700);
+            waitUntil(() -> isTextPresentOnCurrentScreen(text), SWIPE_SETTLE);
 
             if (isTextPresentOnCurrentScreen(text)) {
                 reportVerifiedText("Verified text after deep scroll", elementName, text);
@@ -1659,7 +2602,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
 
         for (int attempt = 1; attempt <= 3; attempt++) {
             smallSwipeUpW3C();
-            sleep(600);
+            waitUntil(() -> isRegexPresentOnCurrentScreen(regex), SWIPE_SETTLE);
             if (isRegexPresentOnCurrentScreen(regex)) {
                 ReportLogger.pass("Verified after small scroll: " + label);
                 return;
@@ -1683,7 +2626,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
                             + " | Attempt: " + attempt
             );
             smallSwipeUpW3C();
-            sleep(600);
+            waitUntil(() -> isTextPresentOnCurrentScreen(text), SWIPE_SETTLE);
             if (isTextPresentOnCurrentScreen(text)) {
                 reportVerifiedText("Verified live text after small scroll", elementName, text);
                 return true;
@@ -2023,6 +2966,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
 
     private List<String> extractLikelyStockLabels(Set<String> labels) {
         LinkedHashSet<String> result = new LinkedHashSet<>();
+        String investorFirstName = optionalStocksInvestorFirstName().toLowerCase(java.util.Locale.ROOT);
         for (String label : labels) {
             if (label == null) {
                 continue;
@@ -2049,7 +2993,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
                     || lower.contains("sellable in")
                     || lower.equals("more")
                     || lower.equals("sell")
-                    || lower.contains("vinit")
+                    || (!investorFirstName.isEmpty() && lower.contains(investorFirstName))
                     || lower.contains("investor")
                     || lower.contains("market")
                     || lower.contains("return")
@@ -2128,11 +3072,94 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
         if (!candidates.isEmpty()) {
             tapElementCenter(candidates.get(0));
             ReportLogger.step(actionName + " clicked using More locator");
-            sleep(1000);
             return;
         }
         tapByCoordinate(960, sectionRect.getY() + Math.max(30, sectionRect.getHeight() / 2), actionName + " coordinate fallback");
-        sleep(1000);
+    }
+
+    /**
+     * Taps the named investor's row in the open Choose Investor sheet. The list scrolls, so a row below the fold is not
+     * displayed: scroll the sheet (bounded) until the row shows. Only rows below the sheet title count (the header may
+     * show the same name). Fails with the investor names that were seen when the name is not in the sheet.
+     */
+    private void selectInvestorInSheet(String investorName) {
+        final int maxScrolls = 4;
+        By rowLocator = investorRowByName(investorName);
+        Set<String> seen = new LinkedHashSet<>();
+        for (int scrolls = 0; scrolls <= maxScrolls; scrolls++) {
+            collectInvestorNamesInSheet(seen);
+            WebElement row = findInvestorSheetRow(rowLocator);
+            if (row != null) {
+                guardAgainstForbiddenTap(row, investorName + " investor row");
+                tapElementCenter(row);
+                ReportLogger.step(investorName + " investor row clicked");
+                return;
+            }
+            if (scrolls == maxScrolls) {
+                break;
+            }
+            ReportLogger.step(investorName + " not visible in the investor sheet. Scrolling the sheet. Attempt: " + (scrolls + 1));
+            swipeInvestorSheetUp();
+            waitUntil(() -> findInvestorSheetRow(rowLocator) != null, SWIPE_SETTLE);
+        }
+        ReportLogger.step("Investors seen in the Choose Investor sheet: " + (seen.isEmpty() ? "(none recognised)" : seen));
+        throw new RuntimeException("Investor '" + investorName + "' (config key " + STOCKS_INVESTOR_KEY
+                + ") is not in the Choose Investor sheet after scrolling it. Investors seen: "
+                + (seen.isEmpty() ? "(none recognised)" : seen));
+    }
+
+    /** The displayed investor row for the locator that lies below the "Choose Investor" title; null if there is none. */
+    private WebElement findInvestorSheetRow(By rowLocator) {
+        try {
+            int minY = 0;
+            for (WebElement title : driver.findElements(chooseInvestorSheet)) {
+                if (title.isDisplayed()) {
+                    Rectangle rect = title.getRect();
+                    minY = rect.getY() + rect.getHeight();
+                    break;
+                }
+            }
+            for (WebElement row : driver.findElements(rowLocator)) {
+                if (row.isDisplayed() && row.getRect().getY() >= minY) {
+                    return row;
+                }
+            }
+        } catch (StaleElementReferenceException staleNode) {
+            return null; // the caller polls again
+        }
+        return null;
+    }
+
+    /** Adds the investor names currently in the sheet ("<name> (<PAN>)" labels, PAN stripped) to {@code seen}. */
+    private void collectInvestorNamesInSheet(Set<String> seen) {
+        for (String label : extractLabelsFromPageSource(safePageSource())) {
+            if (label == null || !PAN_IN_LABEL.matcher(label).find()) {
+                continue;
+            }
+            String name = normalizeSpaces(PAN_IN_LABEL.matcher(label).replaceAll(" "));
+            if (!name.isEmpty()) {
+                seen.add(name);
+            }
+        }
+    }
+
+    /** Drags inside the investor list (lower part of the sheet) upwards so rows below the fold scroll into view. */
+    private void swipeInvestorSheetUp() {
+        try {
+            Dimension window = driver.manage().window().getSize();
+            int x = window.getWidth() / 2;
+            int startY = (int) (window.getHeight() * 0.80);
+            int endY = (int) (window.getHeight() * 0.62);
+            PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+            Sequence swipe = new Sequence(finger, 1);
+            swipe.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+            swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+            swipe.addAction(finger.createPointerMove(Duration.ofMillis(500), PointerInput.Origin.viewport(), x, endY));
+            swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(Collections.singletonList(swipe));
+        } catch (WebDriverException e) {
+            throw new RuntimeException("Investor sheet swipe failed: " + cleanError(e.getMessage()), e);
+        }
     }
 
     private boolean tapIfVisible(By locator, String elementName) {
@@ -2141,9 +3168,9 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
             for (WebElement element : elements) {
                 try {
                     if (element.isDisplayed() && element.isEnabled()) {
+                        guardAgainstForbiddenTap(element, elementName);
                         tapElementCenter(element);
                         ReportLogger.step(elementName + " clicked");
-                        sleep(800);
                         return true;
                     }
                 } catch (Exception ignored) {}
@@ -2157,13 +3184,34 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
 
     private void tap(By locator, String elementName) {
         try {
-            WebElement element = wait.until(ExpectedConditions.elementToBeClickable(locator));
-            tapElementCenter(element);
+            // Flutter nodes often report clickable=false, so elementToBeClickable would always wait the full timeout.
+            // Wait for the node to be visible, then click it (W3C tap at its centre as the fallback).
+            WebElement element = wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
+            guardAgainstForbiddenTap(element, elementName);
+            clickWithCentreFallback(element, elementName);
             ReportLogger.step(elementName + " clicked");
-            sleep(700);
         } catch (Exception e) {
             throw new RuntimeException("Failed to tap " + elementName + ": " + cleanError(e.getMessage()), e);
         }
+    }
+
+    /** element.click(); when the node refuses it, tap at the node's own centre by gesture. */
+    private void clickWithCentreFallback(WebElement element, String elementName) {
+        try {
+            element.click();
+            sleep(250);
+        } catch (ElementNotInteractableException refused) {
+            ReportLogger.debug(elementName + " click refused (" + cleanError(refused.getMessage()) + "); tapping its centre");
+            tapElementCenter(element);
+        }
+    }
+
+    /** Short, bounded check that a static label is on screen (the 30 s waitForVisible is for slow navigation). */
+    private void verifyPlaceholderVisible(By locator, String elementName) {
+        if (!waitUntil(() -> isElementVisible(locator), Duration.ofSeconds(5))) {
+            throw new RuntimeException(elementName + " placeholder not visible");
+        }
+        ReportLogger.pass("Verified: " + elementName);
     }
 
     private void waitForVisible(By locator, String elementName) {
@@ -2186,6 +3234,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
     }
 
     private void tapByCoordinate(int x, int y, String stepName) {
+        guardAgainstForbiddenTap(null, stepName);
         Map<String, Object> params = new HashMap<>();
         params.put("x", x);
         params.put("y", y);
@@ -2195,6 +3244,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
     }
 
     private void tapElementCenter(WebElement element) {
+        guardAgainstForbiddenTap(element, null);
         Rectangle rect = element.getRect();
         Map<String, Object> params = new HashMap<>();
         params.put("x", rect.getX() + rect.getWidth() / 2);
@@ -2204,6 +3254,7 @@ private boolean isPortfolioHeaderVisibleForDropdown() {
     }
 
     private void tapElementByPercent(WebElement element, double xPercent, double yPercent) {
+        guardAgainstForbiddenTap(element, null);
         Rectangle rect = element.getRect();
         Map<String, Object> params = new HashMap<>();
         params.put("x", rect.getX() + (int) (rect.getWidth() * xPercent));
@@ -2329,36 +3380,98 @@ private void swipeDownW3C() {
         }
     }
 
-    private void pressBackSafely() {
+    /**
+     * Android back through the app-exit guard: never pressed at the module root, waits for the screen to change, and an
+     * app exit is recovered (app activated again, module reopened from Hub). Inside this module back is a
+     * navigation step, so {@code back} (not {@code backLeavingModule}) is the right call.
+     */
+    private void pressBackSafely(String purpose) {
         try {
-            driver.pressKey(new KeyEvent(AndroidKey.BACK));
-            sleep(1000);
-        } catch (Exception e) {
+            backGuard.back(purpose);
+        } catch (WebDriverException e) {
             ReportLogger.debug("Android BACK skipped: " + cleanError(e.getMessage()));
         }
     }
 
+    /**
+     * Back from a nested page: the "Go back" Button when it is on screen, otherwise the device back through the app-exit
+     * guard. No coordinates and no positional selectors.
+     */
     private void tapTopLeftBackButton(String actionName) {
         try {
-            By detailBackButton = AppiumBy.androidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").instance(0)");
-            List<WebElement> backButtons = driver.findElements(detailBackButton);
-            for (WebElement backButton : backButtons) {
-                try {
-                    if (backButton.isDisplayed() && backButton.isEnabled()) {
-                        Rectangle rect = backButton.getRect();
-                        if (rect.getX() <= 180 && rect.getY() <= 250) {
-                            tapElementCenter(backButton);
-                            ReportLogger.step(actionName + " clicked using back locator");
-                            sleep(1200);
-                            return;
-                        }
-                    }
-                } catch (Exception ignored) {}
+            for (WebElement back : driver.findElements(goBackButton)) {
+                if (back.isDisplayed()) {
+                    guardAgainstForbiddenTap(back, actionName);
+                    tapElementCenter(back);
+                    ReportLogger.step(actionName + " clicked using the 'Go back' button");
+                    return;
+                }
             }
-            tapByCoordinate(84, 149, actionName + " coordinate fallback");
-            sleep(1200);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to tap top-left back button: " + cleanError(e.getMessage()), e);
+        } catch (StaleElementReferenceException staleNode) {
+            ReportLogger.debug(actionName + ": 'Go back' node went stale; using the device back");
+        }
+        ReportLogger.step(actionName + ": no 'Go back' button on screen; device back through the app-exit guard");
+        pressBackSafely(actionName);
+    }
+
+    /** Guard: refuses to tap a real transaction/account-change action (exact desc, text or label, ignoring case). */
+    private void guardAgainstForbiddenTap(WebElement element, String label) {
+        String desc = "";
+        String text = "";
+        if (element != null) {
+            try {
+                desc = normalizeSpaces(element.getAttribute("content-desc"));
+                text = normalizeSpaces(element.getText());
+            } catch (StaleElementReferenceException staleNode) {
+                // The tap that follows fails on the same stale node; there is nothing to guard here.
+            }
+        }
+        String cleanLabel = normalizeSpaces(label);
+        for (String forbidden : NEVER_TAP) {
+            if (forbidden.equalsIgnoreCase(desc) || forbidden.equalsIgnoreCase(text) || forbidden.equalsIgnoreCase(cleanLabel)) {
+                throw new AssertionError("SAFETY GUARD: refusing to tap \"" + forbidden
+                        + "\" - it is a real transaction/account action and automation must only check that it is visible");
+            }
+        }
+    }
+
+    private String normalizeSpaces(String value) {
+        return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Explicit wait for a condition; false on timeout (the caller or the checks that follow decide). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
+    }
+
+    /** Module root (header and tabs) is showing again, for example after a toolbar back from a detail page. */
+    private void waitForModuleRoot() {
+        waitUntil(this::isModuleScreenVisible, ExecutionProfile.shortWait());
+    }
+
+    /** A detail page opened from the module root: the Summary/Funds/Stocks tabs are no longer shown. */
+    private void waitForNestedPageOpened() {
+        if (!waitUntil(() -> !isModuleScreenVisible(), ExecutionProfile.shortWait())) {
+            ReportLogger.debug("Portfolio Analysis tabs are still shown after opening the detail page; the checks that follow decide");
+        }
+    }
+
+    /** After a tab tap or a scroll reset: the tab's top marker or the Import screen (the two outcomes the caller handles). */
+    private void waitForTabContentOrImportScreen(By expectedTopMarker) {
+        waitUntil(() -> isElementVisible(expectedTopMarker) || isImportStocksScreenVisible(), TAB_SWITCH_SETTLE);
+    }
+
+    /** After picking an investor: the sheet is closed and the investor's name is shown. The checks that follow decide. */
+    private void waitForInvestorSwitched(String nameHint) {
+        if (!waitUntil(() -> !isInvestorDropdownOpen() && isTextPresentOnCurrentScreen(nameHint), ExecutionProfile.shortWait())) {
+            ReportLogger.debug("Investor sheet still open or '" + nameHint + "' not shown yet; the checks that follow decide");
         }
     }
 

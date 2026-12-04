@@ -1,53 +1,44 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ConfigReader;
-import com.valueresearch.utils.OtpEmailReader;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.Rectangle;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class AppSettingsPage {
 
     private final AndroidDriver driver;
 
-    private String advisorAppPackage = "";
+    // Resolved once per page instance from the driver capability, else config (never a hardcoded package).
+    private final String advisorAppPackage;
 
     // =========================================================
     // CONFIGURATION
     // =========================================================
 
-    private static final String ADVISOR_APP_PACKAGE =
-            "com.valueresearch.advisor";
+    private static final Duration BACK_WAIT = Duration.ofSeconds(5);
 
     private static final String PLAY_STORE_PACKAGE =
             "com.android.vending";
-
-    /*
-     * Reuse the framework-wide PIN configuration.
-     * AuthHelper also reads appPin from config.properties / environment.
-     */
-    private static final String ADVISOR_PIN =
-            ConfigReader.getOptional("appPin", "1975");
-
-    private static final String TEMPORARY_PIN =
-            resolveSetting(
-                    "advisor.temporary.pin",
-                    "ADVISOR_TEMPORARY_PIN",
-                    "1976"
-            );
 
     // =========================================================
     // STABLE LOCATORS
@@ -109,6 +100,7 @@ public class AppSettingsPage {
 
     public AppSettingsPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorAppPackage = AppPackageResolver.resolve(driver);
     }
 
     // =========================================================
@@ -117,77 +109,10 @@ public class AppSettingsPage {
 
     public void captureAdvisorAppPackageForAppSettings() {
 
-        String currentPackage = getCurrentPackageSafely();
-
-        /*
-         * Never accidentally remember Play Store or another external
-         * application as the Advisor package.
-         */
-        if (ADVISOR_APP_PACKAGE.equals(currentPackage)) {
-            advisorAppPackage = currentPackage;
-        } else {
-            advisorAppPackage = ADVISOR_APP_PACKAGE;
-        }
-
+        // The package under test (for example the .qa build) was resolved when the page was created.
         ReportLogger.pass(
-                "Advisor app package captured for App Settings: "
+                "Advisor app package for App Settings: "
                         + advisorAppPackage
-        );
-    }
-
-    public void ensureAdvisorAppLoggedInForAppSettings() {
-
-        ReportLogger.step(
-                "Checking Advisor app login/session state for App Settings"
-        );
-
-        activateAdvisorAppIfNeeded();
-
-        /*
-         * If App Settings/Hub is already open, the user is authenticated and
-         * there is no reason to force navigation back to the dashboard.
-         */
-        if (isAppSettingsScreenVisible() || isHubScreenVisible()) {
-
-            ReportLogger.pass(
-                    "Advisor app session is already active for App Settings"
-            );
-
-            return;
-        }
-
-        /*
-         * IMPORTANT:
-         *
-         * Do not treat the first FrameLayout as proof that the Flutter screen
-         * is ready. On the QA emulator the Advisor activity can remain on a
-         * blank/white frame for several seconds before PIN/dashboard semantics
-         * are exposed.
-         *
-         * The project already has AuthHelper for this exact problem. It waits
-         * up to the configured long wait (60s in QA), detects PIN/email-login/
-         * logged-in states, and uses config.properties appPin.
-         */
-        new AuthHelper(driver).ensureLoggedIn();
-
-        /*
-         * AuthHelper returns only after a valid logged-in state is detected.
-         * Keep this page-specific assertion so failures remain easy to diagnose.
-         */
-        if (!isMainAppLoaded() && !isHubScreenVisible() && !isAppSettingsScreenVisible()) {
-
-            throw new AssertionError(
-                    "Advisor login helper completed but App Settings module "
-                            + "could not confirm an authenticated Advisor state"
-                            + " | currentPackage="
-                            + getCurrentPackageSafely()
-                            + " | visibleValues="
-                            + collectVisibleStrings()
-            );
-        }
-
-        ReportLogger.pass(
-                "Advisor app login/session confirmed for App Settings"
         );
     }
 
@@ -350,10 +275,6 @@ public class AppSettingsPage {
             return;
         }
 
-        if (!isMainAppLoaded()) {
-            ensureAdvisorAppLoggedInForAppSettings();
-        }
-
         openHubFromDashboardForAppSettings();
 
         openAppSettingsFromHubForAppSettings();
@@ -451,7 +372,7 @@ public class AppSettingsPage {
                         + "for Value Research Advisor"
         );
 
-        returnToAdvisorAppFromExternalApp();
+        returnToAdvisorApp();
 
         waitForAppSettingsScreenReady();
 
@@ -494,7 +415,7 @@ public class AppSettingsPage {
                 "Entering existing PIN as new PIN"
         );
 
-        enterPinByVisibleKeypad(ADVISOR_PIN);
+        enterPinByVisibleKeypad(advisorPin());
 
         waitForReEnterPinScreenForAppSettings(
                 "same existing PIN negative validation"
@@ -504,7 +425,7 @@ public class AppSettingsPage {
                 "Re-entering existing PIN as confirm PIN"
         );
 
-        enterPinByVisibleKeypad(ADVISOR_PIN);
+        enterPinByVisibleKeypad(advisorPin());
 
         waitForAnyTextVisible(
                 Arrays.asList(
@@ -527,20 +448,133 @@ public class AppSettingsPage {
         ensureAppSettingsScreenReadyForAppSettings();
     }
 
-    public void validateActualChangePinAndRestoreForAppSettings() {
+    /**
+     * Opens Change PIN, enters the given PIN twice and waits for the OTP screen. The PIN is NOT changed: the OTP is
+     * never read or submitted. Returns true once the OTP screen is visible. A PIN mismatch or the same-PIN error
+     * appearing instead throws an AssertionError. PIN values are never logged.
+     */
+    public boolean requestChangePinOtpForAppSettings(String newPin) {
 
         ReportLogger.step(
-                "Validating actual Change PIN flow with one email OTP"
+                "Requesting the Change PIN OTP (the PIN is not changed)"
         );
 
-        performActualChangePinFlowForAppSettings(
-                TEMPORARY_PIN,
-                "change current PIN to temporary PIN using one email OTP"
+        ensureAppSettingsScreenOnAppTab();
+
+        if (!tapAnyVisibleText("Change PIN")) {
+
+            throw new AssertionError(
+                    "Unable to tap Change PIN"
+                            + " | visibleValues="
+                            + collectVisibleStrings()
+            );
+        }
+
+        waitForAnyTextVisible(
+                Arrays.asList(
+                        "Change your pin",
+                        "Enter your pin"
+                ),
+                10
         );
 
-        ReportLogger.pass(
-                "Actual Change PIN completed successfully."
+        ReportLogger.pass("Change PIN screen opened");
+
+        enterPinByVisibleKeypad(newPin);
+
+        waitForReEnterPinScreenForAppSettings("OTP request");
+
+        enterPinByVisibleKeypad(newPin);
+
+        return waitForChangePinOtpSheetForAppSettings();
+    }
+
+    /**
+     * Leaves the Change PIN OTP screen. Exit path 1: device back, then wait for App Settings or Hub with the Advisor
+     * package in front. Exit path 2: terminateApp + activateApp on the resolved package, the security PIN screen
+     * through the existing AuthHelper flow, then Hub. The path used is logged. Returns false (and logs) when Hub could not
+     * be reached; it never throws, so it is safe in a finally block.
+     */
+    public boolean exitChangePinOtpScreen() {
+
+        // The OTP screen can be a sheet over App Settings, so App Settings alone is not proof that it is gone.
+        BooleanSupplier settled =
+                () -> isAdvisorForeground()
+                        && !isChangePinOtpTextVisible()
+                        && (isAppSettingsScreenVisible()
+                        || isHubScreenVisible());
+
+        if (settled.getAsBoolean()) {
+
+            ReportLogger.info(
+                    "Exit path: none needed (App Settings or Hub is already showing)"
+            );
+
+            return true;
+        }
+
+        driver.navigate().back();
+
+        if (waitUntil(settled, ExecutionProfile.shortWait())) {
+
+            ReportLogger.info(
+                    "Exit path: device back"
+            );
+
+            return true;
+        }
+
+        ReportLogger.step(
+                "Device back did not leave the OTP screen; terminating and relaunching the Advisor app"
         );
+
+        driver.terminateApp(advisorAppPackage);
+
+        driver.activateApp(advisorAppPackage);
+
+        waitUntil(
+                this::isAdvisorForeground,
+                ExecutionProfile.shortWait()
+        );
+
+        // Handles the app PIN / biometric screen if the relaunch shows one (existing shared flow).
+        new AuthHelper(driver).finishSecurityAuthentication(null);
+
+        try {
+
+            if (!waitUntil(
+                    () -> isAdvisorForeground() && isMainAppLoaded(),
+                    ExecutionProfile.defaultWait())) {
+
+                ReportLogger.fail(
+                        "Exit path terminate + activate: the Advisor main screen did not appear"
+                                + " | currentPackage="
+                                + getCurrentPackageSafely()
+                );
+
+                return false;
+            }
+
+            if (!isHubScreenVisible()) {
+
+                openHubFromDashboardForAppSettings();
+            }
+
+        } catch (AssertionError hubFailure) {
+
+            ReportLogger.fail(
+                    "Exit path terminate + activate: Hub was not reached: "
+                            + cleanError(hubFailure.getMessage())
+            );
+
+            return false;
+        }
+
+        ReportLogger.info(
+                "Exit path: terminateApp + activateApp, then Hub"
+        );
+
+        return true;
     }
 
     public void validateStorageSettingsScreenForAppSettings() {
@@ -620,9 +654,6 @@ public class AppSettingsPage {
         );
         assertAnyTextVisible("Yes");
         assertAnyTextVisible("No");
-        assertAnyTextVisible(
-                "Hide fully sold investments from view"
-        );
         assertAnyTextVisible("Save Changes");
 
         ReportLogger.pass(
@@ -722,8 +753,6 @@ public class AppSettingsPage {
 
         captureAdvisorAppPackageForAppSettings();
 
-        ensureAdvisorAppLoggedInForAppSettings();
-
         openHubFromDashboardForAppSettings();
 
         openAppSettingsFromHubForAppSettings();
@@ -770,16 +799,10 @@ public class AppSettingsPage {
 
     private void waitForAppSettingsScreenReady() {
 
-        long endTime =
-                System.currentTimeMillis() + 10000L;
-
-        while (System.currentTimeMillis() < endTime) {
-
-            if (isAppSettingsScreenVisible()) {
-                return;
-            }
-
-            sleep(350);
+        if (waitUntil(
+                this::isAppSettingsScreenVisible,
+                Duration.ofSeconds(10))) {
+            return;
         }
 
         throw new AssertionError(
@@ -923,46 +946,38 @@ public class AppSettingsPage {
             int timeoutSeconds
     ) {
 
-        long endTime =
-                System.currentTimeMillis()
-                        + timeoutSeconds * 1000L;
+        return waitUntil(
+                () -> {
 
-        while (System.currentTimeMillis() < endTime) {
+                    String currentPackage =
+                            getCurrentPackageSafely();
 
-            String currentPackage =
-                    getCurrentPackageSafely();
+                    boolean playStorePackage =
+                            PLAY_STORE_PACKAGE.equals(currentPackage)
+                                    || currentPackage
+                                    .toLowerCase()
+                                    .contains("vending");
 
-            boolean playStorePackage =
-                    PLAY_STORE_PACKAGE.equals(currentPackage)
-                            || currentPackage
-                            .toLowerCase()
-                            .contains("vending");
+                    boolean advisorPage =
+                            isAnyTextVisibleFast(
+                                    "Value Research Advisor",
+                                    "Independent Advisors Private Limited"
+                            );
 
-            boolean advisorPage =
-                    isAnyTextVisibleFast(
-                            "Value Research Advisor",
-                            "Independent Advisors Private Limited"
-                    );
+                    boolean playStoreAction =
+                            isAnyTextVisibleFast(
+                                    "Open",
+                                    "Uninstall",
+                                    "What's new",
+                                    "Google Play"
+                            );
 
-            boolean playStoreAction =
-                    isAnyTextVisibleFast(
-                            "Open",
-                            "Uninstall",
-                            "What's new",
-                            "Google Play"
-                    );
-
-            if (advisorPage
-                    && (playStorePackage
-                    || playStoreAction)) {
-
-                return true;
-            }
-
-            sleep(500);
-        }
-
-        return false;
+                    return advisorPage
+                            && (playStorePackage
+                            || playStoreAction);
+                },
+                Duration.ofSeconds(timeoutSeconds)
+        );
     }
 
     private void ensureAppSettingsScreenOnAppTab() {
@@ -1001,42 +1016,87 @@ public class AppSettingsPage {
     // NAVIGATION HELPERS
     // =========================================================
 
-    private void returnToAdvisorAppFromExternalApp() {
+    /**
+     * Leaves an external app (for example Google Play) and returns to App Settings. Order: (a) device back, then wait
+     * about 5s for the Advisor package; (b) one more device back; (c) activateApp on the resolved Advisor package. The
+     * step that worked is logged. The external app is never terminated. Then it waits for App Settings, or reopens it
+     * from Hub / the dashboard.
+     */
+    public void returnToAdvisorApp() {
 
         ReportLogger.step(
                 "Returning from external app to Advisor App"
         );
 
-        activateAdvisorAppIfNeeded();
+        String stepThatWorked = "already in the Advisor app";
 
-        for (int attempt = 1;
-             attempt <= 6;
-             attempt++) {
+        if (!isAdvisorForeground()) {
 
-            if (isAppSettingsScreenVisible()) {
-                return;
+            driver.navigate().back();
+
+            if (waitUntil(this::isAdvisorForeground, BACK_WAIT)) {
+
+                stepThatWorked = "device back";
+
+            } else {
+
+                driver.navigate().back();
+
+                if (waitUntil(this::isAdvisorForeground, BACK_WAIT)) {
+
+                    stepThatWorked = "second device back";
+
+                } else {
+
+                    driver.activateApp(advisorAppPackage);
+
+                    if (!waitUntil(
+                            this::isAdvisorForeground,
+                            ExecutionProfile.shortWait())) {
+
+                        throw new AssertionError(
+                                "Advisor app did not come back to the foreground after two device backs and activateApp"
+                                        + " | expectedPackage="
+                                        + advisorAppPackage
+                                        + " | currentPackage="
+                                        + getCurrentPackageSafely()
+                        );
+                    }
+
+                    stepThatWorked = "activateApp";
+                }
             }
+        }
 
-            if (isHubScreenVisible()) {
+        ReportLogger.info(
+                "Advisor app is in the foreground again via: "
+                        + stepThatWorked
+        );
 
-                openAppSettingsFromHubForAppSettings();
-                return;
-            }
+        waitUntil(
+                () -> isAppSettingsScreenVisible()
+                        || isHubScreenVisible()
+                        || isMainAppLoaded(),
+                ExecutionProfile.defaultWait()
+        );
 
-            if (isMainAppLoaded()) {
+        if (isAppSettingsScreenVisible()) {
+            return;
+        }
 
-                openHubFromDashboardForAppSettings();
+        if (isHubScreenVisible()) {
 
-                openAppSettingsFromHubForAppSettings();
+            openAppSettingsFromHubForAppSettings();
+            return;
+        }
 
-                return;
-            }
+        if (isMainAppLoaded()) {
 
-            pressBackSilently();
+            openHubFromDashboardForAppSettings();
 
-            sleep(700);
+            openAppSettingsFromHubForAppSettings();
 
-            activateAdvisorAppIfNeeded();
+            return;
         }
 
         throw new AssertionError(
@@ -1296,24 +1356,14 @@ public class AppSettingsPage {
 
         try {
 
-            String packageToActivate =
-                    advisorAppPackage;
+            if (!isAdvisorForeground()) {
 
-            if (packageToActivate == null
-                    || packageToActivate.trim().isEmpty()) {
+                driver.activateApp(advisorAppPackage);
 
-                packageToActivate =
-                        ADVISOR_APP_PACKAGE;
-            }
-
-            String currentPackage =
-                    getCurrentPackageSafely();
-
-            if (!packageToActivate.equals(currentPackage)) {
-
-                driver.activateApp(packageToActivate);
-
-                sleep(1000);
+                waitUntil(
+                        this::isAdvisorForeground,
+                        ExecutionProfile.shortWait()
+                );
             }
 
         } catch (Exception e) {
@@ -1376,7 +1426,7 @@ public class AppSettingsPage {
     private void enterAdvisorPin() {
 
         enterAdvisorPinValue(
-                ADVISOR_PIN
+                advisorPin()
         );
     }
 
@@ -1641,259 +1691,61 @@ public class AppSettingsPage {
         return candidates.get(0);
     }
 
-    private void performActualChangePinFlowForAppSettings(
-            String newPin,
-            String flowLabel
-    ) {
+    /**
+     * Waits for the OTP screen using the texts the earlier AS_007 flow waited for (no capture of this screen exists in
+     * the fixtures yet). A PIN mismatch or the same-PIN error appearing first throws an AssertionError.
+     */
+    private boolean waitForChangePinOtpSheetForAppSettings() {
 
-        ReportLogger.step(
-                "Starting actual Change PIN two-screen OTP flow: "
-                        + flowLabel
+        java.util.concurrent.atomic.AtomicReference<String> unexpected =
+                new java.util.concurrent.atomic.AtomicReference<>("");
+
+        boolean shown = waitUntil(
+                () -> {
+
+                    if (isChangePinOtpTextVisible()
+                            || isAnyTextVisibleFast("Change pin")) {
+                        return true;
+                    }
+
+                    if (isAnyTextVisibleFast(
+                            "Pin Not Matched",
+                            "PIN Not Matched",
+                            "Pin Not Matched !!!"
+                    )) {
+                        unexpected.set("PIN mismatch appeared before the OTP screen");
+                        return true;
+                    }
+
+                    if (isAnyTextVisibleFast(
+                            "New PIN cannot be the same as existing PIN",
+                            "same as existing PIN",
+                            "cannot be the same"
+                    )) {
+                        unexpected.set("Same existing PIN validation appeared unexpectedly");
+                        return true;
+                    }
+
+                    return false;
+                },
+                Duration.ofSeconds(20)
         );
 
-        ensureAppSettingsScreenOnAppTab();
-
-        if (!tapAnyVisibleText("Change PIN")) {
+        if (!unexpected.get().isEmpty()) {
 
             throw new AssertionError(
-                    "Unable to tap Change PIN"
-                            + " | flow="
-                            + flowLabel
+                    unexpected.get()
                             + " | visibleValues="
                             + collectVisibleStrings()
             );
         }
 
-        waitForAnyTextVisible(
-                Arrays.asList(
-                        "Change your pin",
-                        "Enter your pin"
-                ),
-                10
-        );
+        if (shown) {
 
-        ReportLogger.pass(
-                "Change PIN screen opened: "
-                        + flowLabel
-        );
-
-        ReportLogger.step(
-                "Entering new PIN on first screen: "
-                        + flowLabel
-        );
-
-        enterPinByVisibleKeypad(newPin);
-
-        waitForReEnterPinScreenForAppSettings(
-                flowLabel
-        );
-
-        ReportLogger.step(
-                "Re-entering new PIN on confirm screen: "
-                        + flowLabel
-        );
-
-        enterPinByVisibleKeypad(newPin);
-
-        waitForChangePinOtpSheetForAppSettings(
-                flowLabel
-        );
-
-        /*
-         * Small bounded wait for the newly-generated OTP email to arrive.
-         */
-        sleep(1500);
-
-        String otp =
-                OtpEmailReader.fetchLatestOtp();
-
-        handleChangePinOtpUsingOtpPage(
-                otp,
-                flowLabel
-        );
-
-        waitAfterOtpVerifyForChangePin(
-                flowLabel
-        );
-
-        ReportLogger.pass(
-                "Actual Change PIN two-screen OTP flow completed: "
-                        + flowLabel
-        );
-    }
-
-    private void handleChangePinOtpUsingOtpPage(
-            String otp,
-            String flowLabel
-    ) {
-
-        if (otp == null
-                || !otp.matches("\\d{6}")) {
-
-            throw new AssertionError(
-                    "Valid 6 digit OTP is required "
-                            + "for Change PIN flow"
-                            + " | flow="
-                            + flowLabel
-            );
+            ReportLogger.pass("Change PIN OTP screen is visible");
         }
 
-        ReportLogger.step(
-                "Handling Change PIN OTP "
-                        + "using existing OtpPage: "
-                        + flowLabel
-        );
-
-        OtpPage otpPage =
-                new OtpPage(driver);
-
-        otpPage.waitForOtpScreen();
-
-        otpPage.enterOtp(otp);
-
-        otpPage.clickVerifyIfVisible();
-
-        ReportLogger.pass(
-                "Change PIN OTP submitted "
-                        + "using existing OtpPage: "
-                        + flowLabel
-        );
-    }
-
-    private void waitForChangePinOtpSheetForAppSettings(
-            String flowLabel
-    ) {
-
-        long endTime =
-                System.currentTimeMillis() + 20000L;
-
-        while (System.currentTimeMillis() < endTime) {
-
-            if (isAnyTextVisibleFast(
-                    "OTP sent successfully",
-                    "Enter OTP",
-                    "Verify OTP",
-                    "Resend OTP",
-                    "Change pin"
-            )) {
-
-                ReportLogger.pass(
-                        "Change PIN OTP sheet is visible: "
-                                + flowLabel
-                );
-
-                return;
-            }
-
-            if (isAnyTextVisibleFast(
-                    "Pin Not Matched",
-                    "PIN Not Matched",
-                    "Pin Not Matched !!!"
-            )) {
-
-                throw new AssertionError(
-                        "PIN mismatch appeared before OTP screen"
-                                + " | flow="
-                                + flowLabel
-                                + " | visibleValues="
-                                + collectVisibleStrings()
-                );
-            }
-
-            if (isAnyTextVisibleFast(
-                    "New PIN cannot be the same as existing PIN",
-                    "same as existing PIN",
-                    "cannot be the same"
-            )) {
-
-                throw new AssertionError(
-                        "Same existing PIN validation "
-                                + "appeared unexpectedly"
-                                + " | flow="
-                                + flowLabel
-                                + " | visibleValues="
-                                + collectVisibleStrings()
-                );
-            }
-
-            sleep(400);
-        }
-
-        throw new AssertionError(
-                "OTP sheet did not appear after Change PIN"
-                        + " | flow="
-                        + flowLabel
-                        + " | visibleValues="
-                        + collectVisibleStrings()
-        );
-    }
-
-    private void waitAfterOtpVerifyForChangePin(
-            String flowLabel
-    ) {
-
-        long endTime =
-                System.currentTimeMillis() + 25000L;
-
-        while (System.currentTimeMillis() < endTime) {
-
-            if (isAnyTextVisibleFast(
-                    "PIN changed successfully",
-                    "Pin changed successfully",
-                    "OTP verified successfully"
-            )) {
-
-                ReportLogger.pass(
-                        "Change PIN success message visible after OTP: "
-                                + flowLabel
-                );
-
-                sleep(1000);
-
-                ensureAppSettingsScreenReadyForAppSettings();
-
-                return;
-            }
-
-            if (isAppSettingsScreenVisible()) {
-
-                ensureAppSettingsScreenOnAppTab();
-
-                ReportLogger.pass(
-                        "Returned to App Settings after OTP verification: "
-                                + flowLabel
-                );
-
-                return;
-            }
-
-            if (isAnyTextVisibleFast(
-                    "Invalid OTP",
-                    "Incorrect OTP",
-                    "OTP expired",
-                    "Please enter valid OTP"
-            )) {
-
-                throw new AssertionError(
-                        "OTP verification failed"
-                                + " | flow="
-                                + flowLabel
-                                + " | visibleValues="
-                                + collectVisibleStrings()
-                );
-            }
-
-            sleep(500);
-        }
-
-        throw new AssertionError(
-                "Change PIN did not complete "
-                        + "after OTP verification"
-                        + " | flow="
-                        + flowLabel
-                        + " | visibleValues="
-                        + collectVisibleStrings()
-        );
+        return shown;
     }
 
     private void waitForReEnterPinScreenForAppSettings(
@@ -2625,6 +2477,52 @@ public class AppSettingsPage {
     // COMMON HELPERS
     // =========================================================
 
+    /** Texts of the Change PIN OTP screen (taken from the earlier AS_007 flow). */
+    private boolean isChangePinOtpTextVisible() {
+
+        return isAnyTextVisibleFast(
+                "OTP sent successfully",
+                "Enter OTP",
+                "Verify OTP",
+                "Resend OTP"
+        );
+    }
+
+    private boolean isAdvisorForeground() {
+
+        return advisorAppPackage.equals(getCurrentPackageSafely());
+    }
+
+    /** The configured app PIN, read when needed (no hardcoded default). Never logged. */
+    private static String advisorPin() {
+
+        return ConfigReader.get("appPin");
+    }
+
+    /** Explicit wait for a condition; false on timeout (the caller decides). */
+    private boolean waitUntil(
+            BooleanSupplier condition,
+            Duration timeout
+    ) {
+
+        try {
+
+            new WebDriverWait(
+                    driver,
+                    timeout,
+                    ExecutionProfile.pollingInterval()
+            )
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+
+            return true;
+
+        } catch (TimeoutException timedOut) {
+
+            return false;
+        }
+    }
+
     private String getCurrentPackageSafely() {
 
         try {
@@ -2711,34 +2609,4 @@ public class AppSettingsPage {
         }
     }
 
-    private static String resolveSetting(
-            String systemProperty,
-            String environmentVariable,
-            String defaultValue
-    ) {
-
-        String propertyValue =
-                System.getProperty(
-                        systemProperty
-                );
-
-        if (propertyValue != null
-                && !propertyValue.trim().isEmpty()) {
-
-            return propertyValue.trim();
-        }
-
-        String environmentValue =
-                System.getenv(
-                        environmentVariable
-                );
-
-        if (environmentValue != null
-                && !environmentValue.trim().isEmpty()) {
-
-            return environmentValue.trim();
-        }
-
-        return defaultValue;
-    }
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 04-retirement-projection-expanded.xml. Captured 2026-11-26 from Appium Inspector.
+     Retirement card EXPANDED. Expanded anchor: "Assuming monthly investment till retirement" + "Year of retirement". Monthly amount EditText (text "0"),
+     minus/plus ImageViews, step label "₹5k"; year field with step label "5Y"; note "Assumes <x>% annual return based on your current asset mix".
+     Values (0, 2035, 11.9%) are live/user data. If a case changes amount/year, restore the original values afterwards.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="pa-summary-retirement-expanded" complete="false">
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Your asset allocation is suitable for long term wealth creation"/>
+  <android.widget.ImageView content-desc="At 60, you will have"/>
+  <android.view.View content-desc="Assuming monthly investment till retirement"/>
+  <android.view.View/>
+  <android.widget.EditText text="0"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="₹"/>
+  <android.view.View content-desc="₹5k"/>
+  <android.view.View content-desc="Year of retirement" bounds="[126,1827][1154,1876]"/>
+  <android.view.View/>
+  <android.view.View content-desc="5Y"/>
+  <android.view.View content-desc="Assumes 11.9% annual return based on your current asset mix"/>
+  <android.widget.ImageView content-desc="which can support income of"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

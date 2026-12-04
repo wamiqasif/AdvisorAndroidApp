@@ -3,15 +3,90 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.ContactUsPage;
+import com.valueresearch.utils.ModuleScreenKeeper;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import org.testng.annotations.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
+import java.util.Locale;
+
+/**
+ * VRSA Contact Us automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ *
+ * CU_001 opens Contact Us from Hub; every later case is independent: getContactUsPage() reopens it from Hub when needed. Whenever the account
+ * session is re-prepared and Contact Us is no longer open (relaunch/recovery), the next case re-opens it
+ * through the page's existing recovery instead of assuming it is still open.
+ */
 public class ContactUsTest extends BaseTest {
 
-    private static boolean contactUsOpened = false;
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private final ModuleScreenKeeper contactUsScreen =
+            new ModuleScreenKeeper(() -> new ContactUsPage(driver).isContactUsPageVisible());
+
+    private AdvisorAccountSession accountSession;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+        contactUsScreen.markClosed();
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. The Contact us screen is kept only when the verified
+     * session is already on it; otherwise getContactUsPage() recovers it before validation.
+     */
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareContactUsAccount(@Optional("PASSWORD") String loginMethod) {
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+            contactUsScreen.markClosed();
+        }
+        try {
+            try {
+                contactUsScreen.beginPrepare();
+                accountSession.prepare(MODULE_ACCOUNT, method, contactUsScreen::shouldKeepScreen);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                contactUsScreen.markClosed();
+                contactUsScreen.beginPrepare();
+                accountSession.prepare(MODULE_ACCOUNT, method, contactUsScreen::shouldKeepScreen);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            contactUsScreen.markClosed();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+        if (!contactUsScreen.wasKeptByLastPrepare()) {
+            contactUsScreen.markClosed();
+        }
+    }
 
     @Test(priority = 1)
     public void CU_001_OpenContactUsFromHub() {
@@ -23,12 +98,9 @@ public class ContactUsTest extends BaseTest {
 
         ReportLogger.step("Starting test case: CU_001 - Open Contact Us from Hub");
 
-        new AuthHelper(driver).ensureLoggedIn();
-        ReportLogger.pass("Advisor login/session confirmed");
-
         ContactUsPage page = new ContactUsPage(driver);
         page.openContactUsFromHub();
-        contactUsOpened = true;
+        contactUsScreen.markOpened();
 
         ExtentTestManager.getTest().pass(
                 "<span class='badge white-text green'>CU_001 - Contact Us opened successfully</span>"
@@ -36,7 +108,7 @@ public class ContactUsTest extends BaseTest {
         ReportLogger.pass("Completed test case: CU_001");
     }
 
-    @Test(priority = 2, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 2)
     public void CU_002_VerifyTitleAndMessageBox() {
         createExtentTest(
                 "CU_002",
@@ -49,7 +121,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_002 - Title and message box validated successfully");
     }
 
-    @Test(priority = 3, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 3)
     public void CU_003_VerifyChooseFileAndEscalationMatrixStaticText() {
         createExtentTest(
                 "CU_003",
@@ -62,7 +134,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_003 - Choose File and Escalation Matrix static text validated successfully");
     }
 
-    @Test(priority = 4, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 4)
     public void CU_004_VerifyPhoneAndWorkingHours() {
         createExtentTest(
                 "CU_004",
@@ -75,7 +147,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_004 - Phone and working hours validated successfully");
     }
 
-    @Test(priority = 5, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 5)
     public void CU_005_VerifyPostalAddress() {
         createExtentTest(
                 "CU_005",
@@ -88,7 +160,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_005 - Postal address validated successfully");
     }
 
-    @Test(priority = 6, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 6)
     public void CU_006_VerifyGrievanceAndScoresInfo() {
         createExtentTest(
                 "CU_006",
@@ -101,7 +173,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_006 - Grievance email and SCORES link validated successfully");
     }
 
-    @Test(priority = 7, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 7)
     public void CU_007_VerifyAndroidAndIosAppLinksStaticText() {
         createExtentTest(
                 "CU_007",
@@ -114,7 +186,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_007 - Android and iOS App static link text validated successfully");
     }
 
-    @Test(priority = 8, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 8)
     public void CU_008_VerifySubmitButtonStaticText() {
         createExtentTest(
                 "CU_008",
@@ -127,7 +199,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_008 - Submit button text validated successfully");
     }
 
-    @Test(priority = 9, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 9)
     public void CU_009_VerifyContactUsScreenStability() {
         createExtentTest(
                 "CU_009",
@@ -140,7 +212,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_009 - Contact Us screen stability validated successfully");
     }
 
-    @Test(priority = 10, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 10)
     public void CU_010_VerifyPositiveMessageTyping() {
         createExtentTest(
                 "CU_010",
@@ -153,7 +225,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_010 - Positive message typing validated successfully");
     }
 
-    @Test(priority = 11, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 11)
     public void CU_011_VerifySpecialCharacterMessageTyping() {
         createExtentTest(
                 "CU_011",
@@ -166,7 +238,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_011 - Special character message typing validated successfully");
     }
 
-    @Test(priority = 12, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 12)
     public void CU_012_VerifyInputCanBeCleared() {
         createExtentTest(
                 "CU_012",
@@ -179,7 +251,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_012 - Message input clear validation passed");
     }
 
-    @Test(priority = 13, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 13)
     public void CU_013_VerifyEmptySubmitNegativeValidation() {
         createExtentTest(
                 "CU_013",
@@ -192,7 +264,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_013 - Empty submit negative validation passed");
     }
 
-    @Test(priority = 14, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 14)
     public void CU_014_VerifyWhitespaceSubmitNegativeValidation() {
         createExtentTest(
                 "CU_014",
@@ -205,7 +277,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_014 - Whitespace submit negative validation passed");
     }
 
-    @Test(priority = 15, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 15)
     public void CU_015_VerifySubmitButtonStateForEmptyMessage() {
         createExtentTest(
                 "CU_015",
@@ -218,7 +290,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_015 - Submit button state logged successfully");
     }
 
-    @Test(priority = 16, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 16)
     public void CU_016_VerifyChooseFileFunctionalTap() {
         createExtentTest(
                 "CU_016",
@@ -231,7 +303,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_016 - Choose File functional tap validated successfully");
     }
 
-    @Test(priority = 17, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 17)
     public void CU_017_VerifyEscalationMatrixFunctionalTap() {
         createExtentTest(
                 "CU_017",
@@ -244,7 +316,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_017 - Escalation Matrix functional tap validated successfully");
     }
 
-    @Test(priority = 18, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 18)
     public void CU_018_VerifyPhoneFunctionalTap() {
         createExtentTest(
                 "CU_018",
@@ -257,7 +329,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_018 - Phone functional tap validated successfully");
     }
 
-    @Test(priority = 19, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 19)
     public void CU_019_VerifyGrievanceEmailFunctionalTap() {
         createExtentTest(
                 "CU_019",
@@ -270,7 +342,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_019 - Grievance email functional tap validated successfully");
     }
 
-    @Test(priority = 20, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 20)
     public void CU_020_VerifyScoresLinkFunctionalTap() {
         createExtentTest(
                 "CU_020",
@@ -283,7 +355,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_020 - SEBI SCORES functional tap validated successfully");
     }
 
-    @Test(priority = 21, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 21)
     public void CU_021_VerifyAndroidAppFunctionalTap() {
         createExtentTest(
                 "CU_021",
@@ -296,7 +368,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_021 - Android App functional tap validated successfully");
     }
 
-    @Test(priority = 22, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 22)
     public void CU_022_VerifyIosAppFunctionalTap() {
         createExtentTest(
                 "CU_022",
@@ -309,7 +381,7 @@ public class ContactUsTest extends BaseTest {
         markPassed("CU_022 - iOS App functional tap validated successfully");
     }
 
-    @Test(priority = 23, dependsOnMethods = "CU_001_OpenContactUsFromHub")
+    @Test(priority = 23)
     public void CU_023_VerifyBackNavigationToHub() {
         createExtentTest(
                 "CU_023",
@@ -325,10 +397,10 @@ public class ContactUsTest extends BaseTest {
     private ContactUsPage getContactUsPage() {
         ContactUsPage page = new ContactUsPage(driver);
 
-        if (!contactUsOpened || !page.isContactUsPageVisible()) {
+        if (!contactUsScreen.isOpened() || !page.isContactUsPageVisible()) {
             ReportLogger.step("Contact us page is not active. Recovering before validation.");
             page.recoverContactUsIfNeeded();
-            contactUsOpened = true;
+            contactUsScreen.markOpened();
         }
 
         return page;

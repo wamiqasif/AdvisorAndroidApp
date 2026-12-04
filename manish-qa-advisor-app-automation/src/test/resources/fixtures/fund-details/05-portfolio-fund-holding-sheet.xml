@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 05-portfolio-fund-holding-sheet.xml. Captured 2026-11-26 from Appium Inspector.
+     Portfolio -> Funds / SIFs -> tap a fund card opens a BOTTOM SHEET over the Portfolio list (NOT the Fund Details page).
+     Sheet: fund-name View (row with ">" chevron, likely opens Fund Details), category tags (e.g. Equity / Growth / Sectoral-Pharma),
+     5 star ImageViews, "Opinion: " + value, expanders ImageView "Performance" and "Your Investment" (safe to expand),
+     ImageView "Switch", Views "Redeem" and "Invest More" (clickable).
+     Sheet anchor: "Redeem" AND "Invest More" AND "Performance" AND "Your Investment" visible + fund-name node = tapped card name.
+     DANGER: "Redeem", "Invest More" and "Switch" are transaction actions. NEVER tap them.
+     Fund name, tags, star rating, opinion are LIVE DATA: read at runtime, never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="portfolio-fund-holding-sheet" complete="false">
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.view.View content-desc="HDFC Pharma And Healthcare Reg-G"/>
+  <android.view.View content-desc="Equity"/>
+  <android.view.View content-desc="Growth"/>
+  <android.view.View content-desc="Sectoral-Pharma"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.view.View content-desc="Opinion: "/>
+  <android.view.View content-desc="Good"/>
+  <android.view.View/>
+  <android.widget.ImageView content-desc="Performance"/>
+  <android.widget.ImageView content-desc="Your Investment"/>
+  <android.widget.ImageView content-desc="Switch"/>
+  <android.view.View content-desc="Redeem" clickable="true"/>
+  <android.view.View content-desc="Invest More" index="12" clickable="true" bounds="[658,2419][1210,2576]"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

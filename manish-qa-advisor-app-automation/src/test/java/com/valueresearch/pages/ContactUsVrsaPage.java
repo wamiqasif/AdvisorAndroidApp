@@ -1,5 +1,10 @@
 package com.valueresearch.pages;
 import java.time.Duration;
+import com.valueresearch.utils.AppPackageResolver;
+import com.valueresearch.utils.ExecutionProfile;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.interactions.Pause;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
 import io.appium.java_client.AppiumBy;
@@ -18,12 +23,19 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 public class ContactUsVrsaPage {
 
     private final AndroidDriver driver;
+    private final String advisorAppPackage;   // resolved once per page instance
     private static final String TEST_MESSAGE = "Automation test message. Please ignore.";
-    private static final String ADVISOR_APP_PACKAGE = "com.valueresearch.advisor";
+    private static final int HUB_MAX_SWIPES = 6;
+    private static final double HUB_TILE_READY_TOP = 0.10;     // tile centre must be in the middle of the ScrollView,
+    private static final double HUB_TILE_READY_BOTTOM = 0.85;  // clear of the bottom navigation bar
+    private static final Duration HUB_SETTLE_WAIT = Duration.ofSeconds(2);
 
     // Contact Us is a Flutter screen and QA navigation can take a few seconds even after
     // UiAutomator2 has successfully delivered the tap. Keep this timeout local to this
@@ -31,7 +43,6 @@ public class ContactUsVrsaPage {
     private static final long CONTACT_US_NAVIGATION_TIMEOUT_MS = 10_000L;
     private static final long CONTACT_US_TRANSITION_GRACE_MS = 3_000L;
     private static final long CONTACT_US_RECOVERY_WAIT_MS = 4_000L;
-    private static final long CONTACT_US_POLL_MS = 250L;
 
     // Exact Contact us screen text values used for detailed Extent report logging.
     private static final String TXT_CONTACT_US_TITLE = "Contact us";
@@ -72,7 +83,10 @@ public class ContactUsVrsaPage {
     private final By contactUsHubTile = AppiumBy.accessibilityId(HUB_CONTACT_US_DESC);
 
     // Current Hub semantic labels confirmed from the same Inspector hierarchy.
-    private final By hubStocksSection = AppiumBy.accessibilityId("Stocks");
+    // Top-of-Hub anchors, as AdvisorAccountSession uses them (a Hub that opens at the top shows none of the More anchors).
+    private final By hubAccountEntry = AppiumBy.accessibilityId("View and edit your account details");
+    private final By hubOpenTiles = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Open \")");
+    private final By hubScrollView = AppiumBy.className("android.widget.ScrollView");
     private final By moreLabelDesc = AppiumBy.accessibilityId("More");
     private final By faqsDesc = AppiumBy.accessibilityId("View frequently asked questions");
     private final By aboutUsDesc = AppiumBy.accessibilityId("Learn about Value Research");
@@ -83,8 +97,16 @@ public class ContactUsVrsaPage {
 
     // Contact Us service dropdown. Appium Inspector exposes both the selected value and
     // the opened dropdown options through content-desc/accessibility id.
+    // Closed dropdown: content-desc "<service>, Select" (fixtures 01/03). Open options use the bare service names (02).
+    private final By closedServiceDropdown = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.Button\").descriptionMatches(\"Value Research .+ Advisor, Select\")"
+    );
+    private final By stockSelectedDropdown = AppiumBy.accessibilityId("Value Research Stock Advisor, Select");
     private final By fundAdvisorService = AppiumBy.accessibilityId("Value Research Fund Advisor");
     private final By stockAdvisorService = AppiumBy.accessibilityId("Value Research Stock Advisor");
+    // Chrome PDF viewer (fixtures 04/05): the PDF itself is a SurfaceView; only the container and the url bar are readable.
+    private final By chromePdfContent = AppiumBy.id("com.android.chrome:id/pdfContentLayout");
+    private final By chromeUrlBar = AppiumBy.id("com.android.chrome:id/url_bar");
     private final By yourMessageLabel = AppiumBy.accessibilityId("Your Message");
     private final By messageInput = AppiumBy.className("android.widget.EditText");
     private final By chooseFile = AppiumBy.accessibilityId(
@@ -121,6 +143,7 @@ public class ContactUsVrsaPage {
 
     public ContactUsVrsaPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorAppPackage = AppPackageResolver.resolve(driver);
     }
 
     // =====================================================================
@@ -164,8 +187,8 @@ public class ContactUsVrsaPage {
                 );
 
                 try {
-                    driver.activateApp(ADVISOR_APP_PACKAGE);
-                    sleep(900);
+                    driver.activateApp(advisorAppPackage);
+                    waitUntil(this::isAdvisorAppForeground, ExecutionProfile.shortWait());
                 } catch (Exception activateError) {
                     ReportLogger.debug(
                             "Advisor activateApp failed during Contact us recovery: "
@@ -206,7 +229,7 @@ public class ContactUsVrsaPage {
             // failed Contact Us tile tap because that tile tap may have left us on Hub already.
             if (attempt < 2) {
                 pressBackSafely();
-                sleep(350);
+                waitUntil(() -> isElementPresent(hubTab), ExecutionProfile.shortWait());
             }
         }
 
@@ -214,99 +237,252 @@ public class ContactUsVrsaPage {
     }
 
     private boolean waitForHubContent(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
+        // Prevent stale Advisor hierarchy from being accepted while another app is foreground.
+        return waitUntil(this::isHubAreaVisible, Duration.ofMillis(timeoutMillis));
+    }
 
-        while (System.currentTimeMillis() < deadline) {
-            // Prevent stale Advisor hierarchy from being accepted while another app is foreground.
-            if (!isAdvisorAppForeground()) {
-                sleep(200);
-                continue;
-            }
 
-            if (isElementPresent(hubStocksSection)
-                    || isElementPresent(moreLabelDesc)
-                    || isElementPresent(contactUsHubTile)
-                    || isElementPresent(faqsDesc)) {
+    // =====================================================================
+    // CU_024 - service dropdown and Escalation Matrix PDF (fixtures/contact-us 01-05)
+    // =====================================================================
+
+    private static final String CHROME_PACKAGE = "com.android.chrome";
+
+    /** Closed dropdown (any selected value) or the open option list is on screen. */
+    private boolean isServiceDropdownShown() {
+        return findFirstDisplayedElement(closedServiceDropdown) != null || isServiceDropdownOpen();
+    }
+
+    private boolean isServiceDropdownOpen() {
+        return findFirstDisplayedElement(fundAdvisorService) != null && findFirstDisplayedElement(stockAdvisorService) != null;
+    }
+
+    /**
+     * Bounded scroll to the top of Contact Us: the closed dropdown is looked up first; otherwise the Contact Us
+     * ScrollView is swiped toward the top (at most 6 swipes, 2 s explicit wait after each) until the dropdown, or at
+     * least the "Contact us" title, is shown. False (logged) when the dropdown is not found.
+     */
+    public boolean scrollToServiceDropdown() {
+        for (int swipes = 0; ; swipes++) {
+            if (isServiceDropdownShown()) {
+                ReportLogger.info("Verified: service dropdown is on screen after " + swipes + " swipe(s)");
                 return true;
             }
-
-            sleep(200);
+            if (isElementPresent(pageTitle)) {
+                ReportLogger.fail("The \"Contact us\" title is shown but the dropdown locator descriptionMatches"
+                        + "(\"Value Research .+ Advisor, Select\") was not found");
+                return false;
+            }
+            if (swipes >= HUB_MAX_SWIPES) {
+                ReportLogger.fail("Service dropdown (descriptionMatches \"Value Research .+ Advisor, Select\") not found after "
+                        + swipes + " swipes toward the top of Contact Us");
+                return false;
+            }
+            Rectangle area = hubScrollRect();
+            if (area == null) {
+                ReportLogger.fail("The Contact Us ScrollView is not displayed; cannot scroll to the service dropdown");
+                return false;
+            }
+            swipeWithinHub(area, true);
+            waitUntil(() -> isServiceDropdownShown() || isElementPresent(pageTitle), HUB_SETTLE_WAIT);
         }
+    }
 
+    /**
+     * Makes "Value Research Stock Advisor" the selected service. Already selected when the closed dropdown reads
+     * "Value Research Stock Advisor, Select". Otherwise it opens the closed dropdown, waits for both bare-name options,
+     * taps the Stock Advisor option and waits for the closed state "Value Research Stock Advisor, Select".
+     */
+    public boolean selectStockAdvisorService() {
+        if (findFirstDisplayedElement(stockSelectedDropdown) != null) {
+            ReportLogger.info("Verified: Stock Advisor is already the selected service");
+            return true;
+        }
+        if (!isServiceDropdownOpen()) {
+            if (!tapElementIfPresent(closedServiceDropdown, "closed service dropdown")) {
+                ReportLogger.fail("The closed service dropdown could not be tapped");
+                return false;
+            }
+            if (!waitUntil(this::isServiceDropdownOpen, ExecutionProfile.defaultWait())) {
+                ReportLogger.fail("The service dropdown did not open (both bare-name options were not shown)");
+                return false;
+            }
+        }
+        if (!tapElementIfPresent(stockAdvisorService, "Value Research Stock Advisor option")) {
+            ReportLogger.fail("The Stock Advisor option could not be tapped");
+            return false;
+        }
+        boolean selected = waitUntil(() -> findFirstDisplayedElement(stockSelectedDropdown) != null, ExecutionProfile.defaultWait());
+        if (selected) {
+            ReportLogger.info("Verified: dropdown now reads \"Value Research Stock Advisor, Select\"");
+        } else {
+            ReportLogger.fail("The dropdown did not change to \"Value Research Stock Advisor, Select\" after tapping the option");
+        }
+        return selected;
+    }
+
+    /** Taps Escalation Matrix and waits until Chrome is in front with the PDF container (pdfContentLayout) present. */
+    public boolean openEscalationMatrixPdf() {
+        tapRequiredWithDownScroll(escalationMatrix, "Escalation Matrix link", 3);
+        boolean opened = waitUntil(() -> CHROME_PACKAGE.equals(safeCurrentPackage()) && isElementPresent(chromePdfContent),
+                ExecutionProfile.defaultWait());
+        if (opened) {
+            ReportLogger.info("Verified: the PDF opened in " + CHROME_PACKAGE + " (pdfContentLayout present)");
+        } else {
+            ReportLogger.fail("Escalation Matrix did not open a PDF: package=" + safeCurrentPackage()
+                    + ", pdfContentLayout present=" + isElementPresent(chromePdfContent));
+        }
+        return opened;
+    }
+
+    /**
+     * Text of Chrome's address bar (com.android.chrome:id/url_bar) once it is present and not blank, or empty when the
+     * node never shows up. The PDF body is a SurfaceView and cannot be read, so the URL host identifies the document.
+     */
+    public Optional<String> readPdfUrlBarText() {
+        AtomicReference<String> text = new AtomicReference<>("");
+        boolean found = waitUntil(() -> {
+            for (WebElement bar : driver.findElements(chromeUrlBar)) {
+                String value = bar.getText();
+                if (value != null && !value.isBlank()) {
+                    text.set(value.trim());
+                    return true;
+                }
+            }
+            return false;
+        }, ExecutionProfile.defaultWait());
+        if (!found) {
+            return Optional.empty();
+        }
+        ReportLogger.info("Chrome url_bar text: " + text.get());
+        return Optional.of(text.get());
+    }
+
+    /**
+     * Back from the PDF with the DEVICE back key (not "Go back"), at most 2 presses: true once the Advisor package (resolved
+     * at runtime) is in front and the "Contact us" title is visible.
+     */
+    public boolean returnToContactUsFromPdf() {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            driver.navigate().back();
+            ReportLogger.step("Device back " + attempt + " of 2 from the PDF");
+            if (waitUntil(() -> isAdvisorAppForeground() && isElementPresent(pageTitle), ExecutionProfile.shortWait())) {
+                ReportLogger.info("Verified: back in " + advisorAppPackage + " with the \"Contact us\" title visible");
+                return true;
+            }
+        }
+        ReportLogger.fail("Not back on Contact us after 2 device backs: package=" + safeCurrentPackage());
         return false;
+    }
+
+    /**
+     * Cleanup for a failed case: when another app (Chrome) is in front, device back to the Advisor app. When the Advisor
+     * app is already in front nothing is pressed (a back key there would leave Contact us); the next case recovers it.
+     */
+    public boolean restoreContactUsAfterFailure() {
+        if (isAdvisorAppForeground()) {
+            return true;
+        }
+        return returnToContactUsFromPdf();
     }
 
     private void tapContactUsFromHubMoreSection() {
         ReportLogger.step("Finding Contact Us inside Hub More section");
 
-        // Never continue Hub gestures if the destination is already active. This protects against
-        // delayed Flutter transitions where the tap succeeded but the first semantic frame arrived
-        // slightly later than the click command returned.
+        // Never continue Hub gestures if the destination is already active (delayed Flutter transition).
         if (waitForContactUsPageVisible(500)) {
             ReportLogger.pass("Contact us page became active before another Hub gesture was required");
             return;
         }
 
-        // FAST PATH: try the exact semantic locator before doing any gesture.
-        if (tapVisibleContactUsTile("accessibility id on current Hub viewport")) {
-            return;
+        // Bounded scroll-and-find inside the Hub ScrollView: Flutter only exposes tiles that are on screen, so a Hub
+        // that opens at the top (Profile / Investor Accounts) does not show "Get in touch with us" until it is scrolled.
+        // The tile is tapped only when its centre is in the middle of the ScrollView, clear of the bottom navigation.
+        int swipes = 0;
+        while (true) {
+            Optional<Double> position = contactUsTilePosition();
+            if (position.isPresent() && position.get() >= HUB_TILE_READY_TOP && position.get() <= HUB_TILE_READY_BOTTOM
+                    && tapVisibleContactUsTile("accessibility id after " + swipes + " Hub swipe(s)")) {
+                return;
+            }
+            if (waitForContactUsPageVisible(0)) {
+                ReportLogger.pass("Contact us page detected before Hub swipe " + (swipes + 1));
+                return;
+            }
+            if (swipes >= HUB_MAX_SWIPES) {
+                break;
+            }
+            Rectangle area = hubScrollRect();
+            if (area == null) {
+                captureScreenshot("CU_Hub_Scroll_View_Not_Found");
+                throw new RuntimeException("The Hub ScrollView is not displayed; cannot scroll to the Contact Us tile. "
+                        + "Current package=" + safeCurrentPackage());
+            }
+            // A tile above the middle zone needs the content moved down; otherwise move toward the bottom of the page.
+            swipeWithinHub(area, position.isPresent() && position.get() < HUB_TILE_READY_TOP);
+            swipes++;
+            waitUntil(() -> contactUsTilePosition().filter(p -> p >= HUB_TILE_READY_TOP && p <= HUB_TILE_READY_BOTTOM).isPresent()
+                    || isContactUsPageVisible(), HUB_SETTLE_WAIT);
         }
 
-        // Controlled, device-independent fallback. We intentionally avoid UiScrollable here because
-        // Flutter can expose the scrollable parent as the result of scrollIntoView(), producing a
-        // full-screen semantic container instead of the actual Contact Us tile.
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            // A successful tap may replace the Hub hierarchy between retries. Confirm state before
-            // every swipe so we never scroll the Contact Us page while still calling it a Hub retry.
-            if (waitForContactUsPageVisible(500)) {
-                ReportLogger.pass("Contact us page detected before Hub scroll retry " + attempt);
-                return;
-            }
-
-            if (!isHubAreaVisible()) {
-                ReportLogger.debug(
-                        "Hub content is no longer visible before Contact Us scroll retry " + attempt
-                                + ". Waiting for destination transition instead of swiping."
-                );
-
-                if (waitForContactUsPageVisible(CONTACT_US_TRANSITION_GRACE_MS)) {
-                    ReportLogger.pass("Contact us page detected during navigation transition");
-                    return;
-                }
-
-                captureScreenshot("CU_Contact_Us_Unexpected_Navigation_State");
-                throw new RuntimeException(
-                        "Contact Us tap left the Hub, but the Contact us destination could not be verified. "
-                                + "Current package=" + safeCurrentPackage()
-                );
-            }
-
-            ReportLogger.step("Contact Us not visible. Controlled Hub scroll attempt: " + attempt);
-            swipeUpW3C();
-            sleep(400);
-
-            if (waitForContactUsPageVisible(400)) {
-                ReportLogger.pass("Contact us page detected after Hub scroll attempt " + attempt);
-                return;
-            }
-
-            if (tapVisibleContactUsTile("accessibility id after controlled scroll " + attempt)) {
-                return;
-            }
-        }
-
-        // Final destination check before reporting a Hub-tile failure. This catches a page that
-        // completed its Flutter transition just after the last controlled attempt.
         if (waitForContactUsPageVisible(CONTACT_US_TRANSITION_GRACE_MS)) {
-            ReportLogger.pass("Contact us page detected after final navigation grace period");
+            ReportLogger.pass("Contact us page detected after the final Hub swipe");
             return;
         }
-
         captureScreenshot("CU_Contact_Us_Menu_Not_Found_In_Hub");
-        throw new RuntimeException(
-                "Contact Us Hub tile was not found/opened. Expected content-desc: " + HUB_CONTACT_US_DESC
-        );
+        throw new RuntimeException("Contact Us Hub tile was not found/opened after " + swipes
+                + " swipes of the Hub ScrollView. Locator: accessibilityId(\"" + HUB_CONTACT_US_DESC + "\")"
+                + " | Hub anchors visible: " + isHubAreaVisible());
     }
+
+    /** The tile's centre as a fraction of the Hub ScrollView's height (0 = top, 1 = bottom); empty when not on screen. */
+    private Optional<Double> contactUsTilePosition() {
+        Rectangle area = hubScrollRect();
+        if (area == null || area.getHeight() <= 0) {
+            return Optional.empty();
+        }
+        try {
+            for (WebElement tile : driver.findElements(contactUsHubTile)) {
+                if (tile.isDisplayed()) {
+                    Rectangle rect = tile.getRect();
+                    return Optional.of((rect.getY() + rect.getHeight() / 2.0 - area.getY()) / area.getHeight());
+                }
+            }
+        } catch (StaleElementReferenceException stale) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    private Rectangle hubScrollRect() {
+        try {
+            for (WebElement scroll : driver.findElements(hubScrollView)) {
+                if (scroll.isDisplayed()) {
+                    return scroll.getRect();
+                }
+            }
+        } catch (StaleElementReferenceException stale) {
+            return null;
+        }
+        return null;
+    }
+
+    /** W3C drag inside the Hub ScrollView (centre x, 75% to 30% of its height) with a pause before release (no fling). */
+    private void swipeWithinHub(Rectangle area, boolean towardTop) {
+        int x = area.getX() + area.getWidth() / 2;
+        int from = area.getY() + (int) Math.round(area.getHeight() * (towardTop ? 0.30 : 0.75));
+        int to = area.getY() + (int) Math.round(area.getHeight() * (towardTop ? 0.75 : 0.30));
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence drag = new Sequence(finger, 0)
+                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, from))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(finger.createPointerMove(Duration.ofMillis(800), PointerInput.Origin.viewport(), x, to))
+                .addAction(new Pause(finger, Duration.ofMillis(300)))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(Collections.singletonList(drag));
+        ReportLogger.step("Hub swipe: y " + from + " -> " + to + " at x=" + x);
+    }
+
 
     private boolean tapVisibleContactUsTile(String strategy) {
         try {
@@ -443,24 +619,10 @@ public class ContactUsVrsaPage {
     }
 
     private boolean waitForContactUsPageVisible(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + Math.max(timeoutMillis, 0L);
-
-        do {
-            // Reuse the complete screen detector instead of checking only title/Your Message.
-            // This remains valid if Flutter exposes another strong Contact Us semantic marker first.
-            if (isContactUsPageVisible()) {
-                return true;
-            }
-
-            if (System.currentTimeMillis() >= deadline) {
-                break;
-            }
-
-            sleep(CONTACT_US_POLL_MS);
-        } while (true);
-
-        return false;
+        // isContactUsPageVisible() checks every strong Contact us marker and the Advisor package gate.
+        return waitUntil(this::isContactUsPageVisible, Duration.ofMillis(Math.max(timeoutMillis, 1L)));
     }
+
 
     private void waitForContactUsPage() {
         ReportLogger.step("Waiting for Contact us page to load");
@@ -771,276 +933,6 @@ public class ContactUsVrsaPage {
         );
     }
 
-    /**
-     * CU_024
-     * Select Value Research Stock Advisor and validate that Escalation Matrix opens
-     * the Stock Advisor matrix target, not the Fund Advisor (VRFA) matrix.
-     *
-     * Important: Android Chrome's PDF viewer does not reliably expose rendered PDF body
-     * text through UiAutomator2. Therefore this test validates the external browser target
-     * (URL/address-bar/title/PDF filename) instead of waiting for PDF body text.
-     */
-    public void verifyStockAdvisorEscalationMatrixPdf() {
-        try {
-            ReportLogger.step(
-                    "CU_024 - Selecting Value Research Stock Advisor and validating Escalation Matrix target"
-            );
-
-            if (!isContactUsPageVisible()) {
-                recoverContactUsIfNeeded();
-            }
-
-            selectStockAdvisorFromDropdown();
-
-            if (!isStockAdvisorSelected()) {
-                captureScreenshot("CU_024_Stock_Advisor_Selection_Not_Confirmed");
-                throw new RuntimeException(
-                        "Value Research Stock Advisor was not confirmed as the selected Contact Us service."
-                );
-            }
-
-            ReportLogger.pass("Value Research Stock Advisor is selected in Contact Us dropdown");
-
-            String beforePackage = safeCurrentPackage();
-            tapRequiredWithDownScroll(
-                    escalationMatrix,
-                    "Escalation Matrix link for Value Research Stock Advisor",
-                    3
-            );
-
-            if (!waitForExternalPdfNavigation(beforePackage, 6000)) {
-                captureScreenshot("CU_024_Stock_Advisor_Matrix_Did_Not_Open");
-                throw new RuntimeException(
-                        "Escalation Matrix did not leave Contact Us or open an external PDF/browser after Stock Advisor selection."
-                );
-            }
-
-            // Capture the external target immediately. Waiting for rendered PDF text is unreliable
-            // because Chrome's Android PDF viewer usually does not expose PDF body text to UiAutomator2.
-            String externalTarget = captureExternalBrowserTarget(5000);
-            ReportLogger.step("Captured external browser target: " + cleanError(externalTarget));
-
-            assertStockAdvisorMatrixTarget(externalTarget);
-
-            ReportLogger.pass(
-                    "CU_024 passed: Stock Advisor selection opened a Stock Advisor Escalation Matrix target"
-            );
-        } catch (Exception e) {
-            captureScreenshot("CU_024_Stock_Advisor_Escalation_Matrix_PDF_Failure");
-            throw new RuntimeException(
-                    "Stock Advisor Escalation Matrix PDF validation failed: " + cleanError(e.getMessage()),
-                    e
-            );
-        } finally {
-            // CU_024 is intentionally followed by the final Back-to-Hub case. Restore Contact Us
-            // here so the suite stays continuous and CU_023 can perform the final back navigation.
-            try {
-                returnToContactUsAfterExternalAction();
-            } catch (Exception recoveryError) {
-                ReportLogger.debug(
-                        "CU_024 cleanup could not restore Contact Us: "
-                                + cleanError(recoveryError.getMessage())
-                );
-            }
-        }
-    }
-
-    private void selectStockAdvisorFromDropdown() {
-        ReportLogger.step("Selecting Value Research Stock Advisor from Contact Us service dropdown");
-
-        // Previous tests may leave Contact Us scrolled near the bottom. Bring the service dropdown
-        // back into the visible viewport without using fixed coordinates.
-        for (int attempt = 0; attempt <= 6; attempt++) {
-            WebElement stock = findFirstDisplayedElement(stockAdvisorService);
-            WebElement fund = findFirstDisplayedElement(fundAdvisorService);
-
-            // Closed dropdown with Stock Advisor already selected.
-            if (stock != null && fund == null) {
-                ReportLogger.pass("Value Research Stock Advisor is already selected");
-                return;
-            }
-
-            // Open dropdown: both options are visible. Select Stock Advisor directly.
-            if (stock != null && fund != null) {
-                if (!tapElementIfPresent(stockAdvisorService, "Value Research Stock Advisor dropdown option")) {
-                    throw new RuntimeException("Stock Advisor option was visible but could not be tapped.");
-                }
-
-                if (waitForStockAdvisorSelection(2500)) {
-                    ReportLogger.pass("Selected Value Research Stock Advisor from dropdown");
-                    return;
-                }
-
-                throw new RuntimeException("Stock Advisor option was tapped but dropdown selection did not update.");
-            }
-
-            // Closed dropdown with Fund Advisor currently selected. Open it first.
-            if (fund != null) {
-                if (!tapElementIfPresent(fundAdvisorService, "Current Fund Advisor dropdown value")) {
-                    throw new RuntimeException("Fund Advisor dropdown value was visible but could not be tapped.");
-                }
-
-                long optionDeadline = System.currentTimeMillis() + 2500;
-                while (System.currentTimeMillis() < optionDeadline) {
-                    if (findFirstDisplayedElement(stockAdvisorService) != null) {
-                        break;
-                    }
-                    sleep(200);
-                }
-
-                if (findFirstDisplayedElement(stockAdvisorService) == null) {
-                    throw new RuntimeException(
-                            "Contact Us service dropdown opened, but Value Research Stock Advisor option was not displayed."
-                    );
-                }
-
-                if (!tapElementIfPresent(stockAdvisorService, "Value Research Stock Advisor dropdown option")) {
-                    throw new RuntimeException("Unable to tap Value Research Stock Advisor dropdown option.");
-                }
-
-                if (waitForStockAdvisorSelection(2500)) {
-                    ReportLogger.pass("Selected Value Research Stock Advisor from dropdown");
-                    return;
-                }
-
-                throw new RuntimeException("Stock Advisor selection was not retained after tapping the option.");
-            }
-
-            if (attempt < 6) {
-                swipeDownW3C();
-                sleep(400);
-            }
-        }
-
-        captureScreenshot("CU_024_Service_Dropdown_Not_Found");
-        throw new RuntimeException(
-                "Contact Us service dropdown was not found after scrolling to the top area."
-        );
-    }
-
-    private boolean waitForStockAdvisorSelection(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-
-        while (System.currentTimeMillis() < deadline) {
-            if (isStockAdvisorSelected()) {
-                return true;
-            }
-            sleep(200);
-        }
-
-        return false;
-    }
-
-    private boolean isStockAdvisorSelected() {
-        WebElement stock = findFirstDisplayedElement(stockAdvisorService);
-        WebElement fund = findFirstDisplayedElement(fundAdvisorService);
-
-        // In the closed dropdown Inspector exposes only the currently selected service.
-        return stock != null && fund == null;
-    }
-
-    private boolean waitForExternalPdfNavigation(String beforePackage, long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-
-        while (System.currentTimeMillis() < deadline) {
-            String currentPackage = safeCurrentPackage();
-
-            boolean packageChanged = beforePackage != null
-                    && currentPackage != null
-                    && !beforePackage.isEmpty()
-                    && !currentPackage.isEmpty()
-                    && !beforePackage.equalsIgnoreCase(currentPackage);
-
-            if (packageChanged || !isContactUsPageVisible()) {
-                ReportLogger.pass(
-                        "Escalation Matrix navigation detected"
-                                + " | beforePackage=" + beforePackage
-                                + " | currentPackage=" + currentPackage
-                );
-                return true;
-            }
-
-            sleep(250);
-        }
-
-        return false;
-    }
-
-    /**
-     * Capture the browser/PDF target using Chrome native UI semantics.
-     *
-     * The PDF body itself is not a reliable UiAutomator2 surface. The address bar, page title,
-     * document filename, and other Chrome accessibility attributes are much more stable.
-     */
-    private String captureExternalBrowserTarget(long timeoutMillis) {
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-        String lastPackage = "";
-        String lastEvidence = "";
-        int lastSourceLength = 0;
-
-        while (System.currentTimeMillis() < deadline) {
-            lastPackage = safeCurrentPackage();
-
-            if (ADVISOR_APP_PACKAGE.equalsIgnoreCase(lastPackage)) {
-                sleep(200);
-                continue;
-            }
-
-            StringBuilder evidence = new StringBuilder();
-            appendBrowserElementEvidence(
-                    evidence,
-                    AppiumBy.id("com.android.chrome:id/url_bar"),
-                    "url_bar"
-            );
-            appendBrowserElementEvidence(
-                    evidence,
-                    AppiumBy.id("com.android.chrome:id/title_bar"),
-                    "title_bar"
-            );
-
-            // Fallback: extract only useful values from the external hierarchy. This can expose the
-            // PDF filename/title even when the Chrome URL field itself is temporarily hidden.
-            String source = safePageSource();
-            lastSourceLength = source.length();
-            String relevantSourceValues = extractRelevantExternalValues(source);
-            if (!relevantSourceValues.isEmpty()) {
-                if (evidence.length() > 0) {
-                    evidence.append(" | ");
-                }
-                evidence.append("hierarchy=").append(relevantSourceValues);
-            }
-
-            lastEvidence = evidence.toString();
-            String normalized = normalizeForSearch(lastEvidence);
-
-            if (containsAnyNormalized(
-                    normalized,
-                    "http://",
-                    "https://",
-                    ".pdf",
-                    "stock advisor",
-                    "fund advisor",
-                    "vrsa",
-                    "vrfa",
-                    "escalation matrix",
-                    "grievance escalation matrix"
-            )) {
-                return "package=" + lastPackage + " | " + lastEvidence;
-            }
-
-            sleep(250);
-        }
-
-        if (!lastEvidence.isEmpty()) {
-            return "package=" + lastPackage + " | " + lastEvidence
-                    + " | hierarchyLength=" + lastSourceLength;
-        }
-
-        return "package=" + lastPackage
-                + " | no URL/title/PDF filename exposed by Chrome"
-                + " | hierarchyLength=" + lastSourceLength;
-    }
-
     private void appendBrowserElementEvidence(StringBuilder out, By locator, String label) {
         try {
             List<WebElement> elements = driver.findElements(locator);
@@ -1191,72 +1083,6 @@ public class ContactUsVrsaPage {
         }
 
         return false;
-    }
-
-    private void assertStockAdvisorMatrixTarget(String externalTarget) {
-        String decodedTarget = decodeUrlForValidation(externalTarget);
-        String normalized = normalizeForSearch(decodedTarget);
-
-        boolean stockMarker = containsAnyNormalized(
-                normalized,
-                "value research stock advisor",
-                "stock advisor",
-                "stock-advisor",
-                "stock_advisor",
-                "stockadvisor",
-                "vrsa"
-        );
-
-        boolean fundMarker = containsAnyNormalized(
-                normalized,
-                "value research fund advisor",
-                "fund advisor",
-                "fund-advisor",
-                "fund_advisor",
-                "fundadvisor",
-                "vrfa"
-        );
-
-        boolean documentMarker = containsAnyNormalized(
-                normalized,
-                ".pdf",
-                "matrix",
-                "grievance",
-                "escalation"
-        );
-
-        if (fundMarker && !stockMarker) {
-            captureScreenshot("CU_024_WRONG_VRFA_PDF_OPENED_FOR_STOCK_ADVISOR");
-            ReportLogger.fail(
-                    "Wrong Escalation Matrix target detected: Fund Advisor/VRFA target opened for Stock Advisor selection"
-            );
-            throw new RuntimeException(
-                    "Wrong PDF opened. Expected Value Research Stock Advisor (VRSA) Escalation Matrix, "
-                            + "but a Value Research Fund Advisor (VRFA) target was detected. Actual target: "
-                            + cleanError(decodedTarget)
-            );
-        }
-
-        if (stockMarker && documentMarker) {
-            ReportLogger.pass(
-                    "Validated Stock Advisor Escalation Matrix browser target: " + cleanError(decodedTarget)
-            );
-            return;
-        }
-
-        if (stockMarker) {
-            // Some Chrome builds expose only the document title and not the full URL/.pdf suffix.
-            ReportLogger.pass(
-                    "Validated Stock Advisor marker in external browser target: " + cleanError(decodedTarget)
-            );
-            return;
-        }
-
-        captureScreenshot("CU_024_EXTERNAL_TARGET_COULD_NOT_BE_CLASSIFIED");
-        throw new RuntimeException(
-                "External PDF/browser opened, but the target could not be classified as VRSA or VRFA. "
-                        + "Captured target: " + cleanError(decodedTarget)
-        );
     }
 
     public void verifyPhoneFunctionalTap() {
@@ -1827,23 +1653,19 @@ public class ContactUsVrsaPage {
             return false;
         }
 
-        // Do not treat the bottom-nav Hub button alone as proof that the Hub content is open; the
-        // bottom navigation can remain visible on other screens. Prefer Hub-specific semantic nodes.
-        if (isElementPresent(hubStocksSection)
-                || isElementPresent(moreLabelDesc)
+        // Do not treat the bottom-nav buttons (Hub, Stocks, ...) as proof that Hub content is open: the bottom
+        // navigation is shown on every screen. Only Hub-specific semantic nodes count: the "More" section anchors,
+        // and the top-of-Hub anchors for a Hub that opens scrolled to the top (account entry and "Open ..." tiles,
+        // as AdvisorAccountSession recognises Hub).
+        return isElementPresent(moreLabelDesc)
                 || isElementPresent(contactUsHubTile)
                 || isElementPresent(faqsDesc)
                 || isElementPresent(aboutUsDesc)
-                || isElementPresent(privacyPolicyDesc)) {
-            return true;
-        }
-
-        String source = safePageSource();
-        return containsIgnoreCase(source, "View frequently asked questions")
-                || containsIgnoreCase(source, "Learn about Value Research")
-                || containsIgnoreCase(source, "Get in touch with us")
-                || containsIgnoreCase(source, "Read our privacy policy");
+                || isElementPresent(privacyPolicyDesc)
+                || isElementPresent(hubAccountEntry)
+                || isElementPresent(hubOpenTiles);
     }
+
 
     private void assertPresentOnCurrentScreen(By locator, String elementName) {
         if (isElementPresent(locator)) {
@@ -2479,7 +2301,7 @@ public class ContactUsVrsaPage {
         // real devices and emulators and avoids trying Hub navigation while Chrome/Dialer/etc. is active.
         try {
             ReportLogger.step("Back recovery did not restore Contact us. Activating Advisor app.");
-            driver.activateApp(ADVISOR_APP_PACKAGE);
+            driver.activateApp(advisorAppPackage);
             sleep(900);
         } catch (Exception e) {
             ReportLogger.debug(
@@ -2513,10 +2335,22 @@ public class ContactUsVrsaPage {
         ReportLogger.pass("Contact us page restored through Hub");
     }
 
+    /** Explicit wait for a condition; false on timeout (the caller decides). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new org.openqa.selenium.support.ui.WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
+    }
+
     private boolean isAdvisorAppForeground() {
         String currentPackage = safeCurrentPackage();
         return currentPackage != null
-                && ADVISOR_APP_PACKAGE.equalsIgnoreCase(currentPackage.trim());
+                && advisorAppPackage.equalsIgnoreCase(currentPackage.trim());
     }
 
     private String safeCurrentPackage() {

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 06-tax-calculator-income.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     Tax Calculator scrolled to "Income Details". EditTexts have NO desc: locate each as the first EditText below its label:
+     "Your Age" -> age; ImageView "Gross annual salary" (info icon label) -> salary; "Annual interest earned on savings bank accounts" -> interest;
+     "Other Taxable Income" -> other income (helper text below it). Placeholders seen: Enter / Annual Income / Annual interest / Other Taxable Income.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="tax-calculator-income" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View content-desc="Exit"/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Your Details"/>
+  <android.view.View content-desc="Your Age"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Income Details"/>
+  <android.widget.ImageView content-desc="Gross annual salary"/>
+  <android.view.View content-desc="₹"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Annual interest earned on savings bank accounts"/>
+  <android.view.View content-desc="₹"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Other Taxable Income"/>
+  <android.view.View content-desc="₹"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Taxable income other than salary and interest income already mentioned above but exclude capital gains" bounds="[70,2216][1210,2314]"/>
+  <android.view.View content-desc="Continue"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

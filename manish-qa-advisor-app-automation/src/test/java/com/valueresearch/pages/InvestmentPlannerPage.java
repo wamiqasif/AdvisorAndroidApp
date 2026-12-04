@@ -1,5 +1,6 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ConfigReader;
@@ -44,7 +45,6 @@ public class InvestmentPlannerPage {
 
     public static final String BUILD_VERSION = "VRSA-IP-2026-11-02-16.2";
 
-    private static final String DEFAULT_APP_PACKAGE = "com.valueresearch.advisor";
 
     private static final int SHORT_WAIT_SECONDS = 12;
     private static final int PAGE_WAIT_SECONDS = 25;
@@ -203,22 +203,7 @@ public class InvestmentPlannerPage {
         this.accountSession = accountSession;
         this.account = account;
         this.loginMethod = loginMethod;
-        this.appPackage = resolveAdvisorAppPackage();
-    }
-
-    private String resolveAdvisorAppPackage() {
-        // Use the same target as the running session, including QA/dev variants.
-        Object capability = driver.getCapabilities().getCapability("appium:appPackage");
-        if (!(capability instanceof String) || ((String) capability).trim().isEmpty()) {
-            capability = driver.getCapabilities().getCapability("appPackage");
-        }
-        if (capability instanceof String && !((String) capability).trim().isEmpty()) {
-            return ((String) capability).trim();
-        }
-
-        // Some Appium versions omit appPackage from returned session capabilities.
-        // Reuse DriverManager's configuration and default in that case.
-        return ConfigReader.getOptional("appPackage", DEFAULT_APP_PACKAGE).trim();
+        this.appPackage = AppPackageResolver.resolve(driver);
     }
 
     // =========================================================

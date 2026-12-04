@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Refund Policy capture: 03-stock-advisor-policy.xml. Captured 2026-11-24 from Appium Inspector (screenshot of source tree).
+     Screen: Hub "View our refund policy" -> bottom sheet -> "Stock Advisor" -> policy opens in an in-app WebView.
+     Visible page heading (inside WebView, NOT in native tree): "Cancellation and Refund Policy"; body mentions stockadvisor@valueresearch.in.
+     FLATTENED: original nesting not preserved; only the "X" close ImageView's attributes/bounds were captured.
+     The ImageView after "Go back" is the "X" close button (no content-desc). Close this screen with the X, not Go back. -->
+<hierarchy screen="stock-advisor-refund-policy" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.widget.FrameLayout/>
+  <android.widget.FrameLayout/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView index="1" package="com.valueresearch.advisor.qa" clickable="true" enabled="true" checkable="false" checked="false" bounds="[1088,140][1210,336]"/>
+  <android.view.View/>
+  <android.webkit.WebView/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

@@ -519,6 +519,68 @@ public class StockScreenerTest extends BaseTest {
         markPassed("SS_038", "Export dialog and file name verified, back on Hub");
     }
 
+    // ===================== Product additions (Nov 29): refresh heading, description, new filters =====================
+
+    @Test(priority = 39, description = "Pull-to-refresh keeps the heading of every predefined screen")
+    public void SS_039_PredefinedHeadingKeptAfterRefresh() {
+        logValidation("SS_039",
+                "Open every predefined screen (all enabled sections), pull down to refresh and verify the heading is still the screen's own heading, not 'Stock Screener', return to Hub");
+
+        stockScreenerPage.openFromHub();
+        stockScreenerPage.verifyPredefinedHeadingsAfterRefresh();
+        stockScreenerPage.navigateBackToHub();
+
+        markPassed("SS_039", "Every predefined screen kept its heading after pull-to-refresh, back on Hub");
+    }
+
+    @Test(priority = 40, description = "Saved screen shows its description in the Saved tab")
+    public void SS_040_SavedScreenShowsDescription() {
+        logValidation("SS_040",
+                "Build a screen from Top Rated Stocks (Promoter's Stake + Institutional Stake, Update Screen), three dots > Save Screen with name screen<N> and a description, verify 'New Record Added', find it in the Saved tab and verify the description is shown under the name, return to Hub");
+
+        stockScreenerPage.openFromHub();
+        String saved = stockScreenerPage.verifySavedScreenDescription();
+        stockScreenerPage.navigateBackToHub();
+
+        markPassed("SS_040", "Saved screen '" + saved + "' shows its description in the Saved tab, back on Hub");
+    }
+
+    @Test(priority = 41, description = "Recommendations / Ready-to-Invest Portfolios: options and heading per option")
+    public void SS_041_RecommendationAndPortfolioFilterOptions() {
+        logValidation("SS_041",
+                "Top Rated Stocks > Filters > Add Filter: verify Recommendations offers Buy, Hold for fundamentals, Hold for Valuation, Exited and Ready-to-Invest Portfolios offers Aggressive Growth, Long-term Growth, All weather (none ticked); then apply each option on its own and verify the screen is headed with that option's name, return to Hub");
+
+        stockScreenerPage.openFromHub();
+        stockScreenerPage.verifyRecommendationAndPortfolioFilterOptions();
+        stockScreenerPage.navigateBackToHub();
+
+        markPassed("SS_041", "Both filters list their options and each option heads the screen, back on Hub");
+    }
+
+    @Test(priority = 42, description = "Recommendations and Ready-to-Invest Portfolios clear each other")
+    public void SS_042_RecommendationAndPortfolioAreExclusive() {
+        logValidation("SS_042",
+                "Top Rated Stocks > Add Filter: tick Aggressive Growth, then Buy - Aggressive Growth must be cleared, apply and verify heading 'Buy'; tick Hold for Valuation, then Long-term Growth - Hold for Valuation must be cleared, apply and verify heading 'Long-term Growth', return to Hub");
+
+        stockScreenerPage.openFromHub();
+        stockScreenerPage.verifyRecommendationAndPortfolioAreExclusive();
+        stockScreenerPage.navigateBackToHub();
+
+        markPassed("SS_042", "Ticking either filter clears the other, back on Hub");
+    }
+
+    @Test(priority = 43, description = "Two options of one filter head the screen 'Stock Screener'")
+    public void SS_043_MultipleOptionsHeadStockScreener() {
+        logValidation("SS_043",
+                "Top Rated Stocks > Add Filter: tick Buy + Hold for Valuation, apply and verify heading 'Stock Screener'; tick Aggressive Growth + All weather, apply and verify heading 'Stock Screener', return to Hub");
+
+        stockScreenerPage.openFromHub();
+        stockScreenerPage.verifyMultipleOptionsHeadStockScreener();
+        stockScreenerPage.navigateBackToHub();
+
+        markPassed("SS_043", "Multiple options of either filter head the screen 'Stock Screener', back on Hub");
+    }
+
     // ===================== VRFA-only user (free Stock Advisor access) =====================
     // A Fund Advisor-only subscriber has no Stock Advisor subscription, so the screener behaves
     // as for a free user: the same checks as the lapsed-user cases, run on that account.

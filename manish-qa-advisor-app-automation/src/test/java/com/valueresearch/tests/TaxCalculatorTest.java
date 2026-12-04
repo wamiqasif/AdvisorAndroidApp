@@ -3,21 +3,91 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.Status;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.TaxCalculatorPage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 import org.testng.annotations.Test;
 
+import java.util.Locale;
+
+/**
+ * VRSA Tax Calculator automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper. Investor: config taxTestInvestorName (KYC-complete). Cases whose title names a financial year
+ * ("FY 2027") select the matching FY chip and are skipped when the app does not offer it.
+ */
 public class TaxCalculatorTest extends BaseTest {
 
-    /*
-     * Important:
-     * Keep this true only for the first tax test.
-     * First test opens Tax Calculator from Hub.
-     * Next tests reuse app state and reopen Tax Calculator using Exit -> Help me calculate this.
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. Ends on Hub; every case opens Tax Calculator from Hub.
      */
-    private static boolean firstTaxCase = true;
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareTaxAccount(@Optional("PASSWORD") String loginMethod) {
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
+
+    /**
+     * Leaves the Tax Calculator flow after every case (pass, fail or skip), so the next @BeforeMethod finds the Hub instead of a
+     * deep Tax Calculator screen it cannot recover from. Best effort: a cleanup problem is logged and never fails the case.
+     */
+    @AfterMethod(alwaysRun = true)
+    public void leaveTaxCalculator() {
+        if (driver == null) {
+            return;
+        }
+        try {
+            new TaxCalculatorPage(driver).returnToHub();
+        } catch (RuntimeException | AssertionError cleanupProblem) {
+            ReportLogger.info("Could not return to the Hub after the case; the next case's setup will recover: "
+                    + String.valueOf(cleanupProblem.getMessage()).replace('\n', ' '));
+        }
+    }
 
     @Test
     public void TAX_001_FY2027_WithAllValueFill() {
@@ -314,28 +384,11 @@ public class TaxCalculatorTest extends BaseTest {
 
         TaxCalculatorPage taxCalculatorPage = new TaxCalculatorPage(driver);
 
-        if (firstTaxCase) {
-            ReportLogger.step("Checking Advisor login/session");
+        ReportLogger.step("Opening Tax Calculator (reused when already open, else Hub > Portfolio Planner > investor > Invest to save tax)");
 
-            AuthHelper authHelper = new AuthHelper(driver);
-            authHelper.ensureLoggedIn();
+        taxCalculatorPage.openTaxCalculatorFromHub();
 
-            ReportLogger.pass("Advisor login/session confirmed");
-
-            ReportLogger.step("Opening Tax Calculator from Hub");
-
-            taxCalculatorPage.openTaxCalculatorFromHub();
-
-            ReportLogger.pass("Tax Calculator opened from Hub");
-
-            firstTaxCase = false;
-        } else {
-            ReportLogger.step("Preparing fresh Tax Calculator for next test case");
-
-            taxCalculatorPage.exitAndOpenFreshTaxCalculatorForNextCase();
-
-            ReportLogger.pass("Fresh Tax Calculator ready for next test case");
-        }
+        ReportLogger.pass("Tax Calculator is open");
 
         taxCalculatorPage.runTaxCalculatorCase(data);
 

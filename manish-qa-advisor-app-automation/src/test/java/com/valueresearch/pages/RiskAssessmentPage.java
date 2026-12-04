@@ -1,17 +1,26 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.pages.components.AdvisorSheetFlow;
+import com.valueresearch.pages.components.AppExitGuard;
+import com.valueresearch.pages.components.DescSnapshot;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
+import com.valueresearch.utils.TextNormalizer;
 import com.valueresearch.utils.WaitUtils;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.Rectangle;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -20,11 +29,37 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 public class RiskAssessmentPage {
 
+    /** Hub tile content-desc fragment (same text as the riskAssessmentMenu locator), used as the AdvisorSheetFlow tile id. */
+    private static final String RISK_TILE = "risk assessment results";
+
+    /** Short explicit wait after a swipe / tab tap: ends as soon as the target shows. */
+    private static final Duration SWIPE_SETTLE = Duration.ofMillis(700);
+    private static final Duration TAB_SETTLE = Duration.ofSeconds(2);
+
+    /**
+     * Real transaction / irreversible actions this module's tests never need. Compared ignoring case and EXACTLY against
+     * the element content-desc, text or tap label (never "contains"), so navigation taps are not blocked. Submitting the
+     * assessment (Update Assessment, confirmation checkbox, Continue to my advice, Exit) is the purpose of the tests and is
+     * deliberately not listed.
+     */
+    private static final List<String> NEVER_TAP = List.of(
+            "Invest", "Invest now", "Invest more", "Buy", "Buy now", "Sell", "Sell now", "Cancel", "Cancel SIP",
+            "Delete", "Remove", "Add to cart", "Place order", "Proceed to pay");
+
     private final AndroidDriver driver;
+    private final AppExitGuard exitGuard;
+    private AdvisorSheetFlow hubFlow;
 
     private final By hubTab = AppiumBy.accessibilityId("Hub");
     private final By riskAssessmentMenu = AppiumBy.androidUIAutomator(
@@ -49,8 +84,13 @@ public class RiskAssessmentPage {
             "new UiSelector().descriptionContains(\"I confirm the information I provided is accurate\")"
     );
 
+    private final By viewMoreButton = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionContains(\"View more\")"
+    );
+
     public RiskAssessmentPage(AndroidDriver driver) {
         this.driver = driver;
+        this.exitGuard = new AppExitGuard(driver, this::isAtModuleRoot, this::openRiskAssessmentFromHub);
     }
 
     public void openRiskAssessmentFromHub() {
@@ -59,13 +99,15 @@ public class RiskAssessmentPage {
 
             WaitUtils.waitForElement(driver, hubTab, 60);
             tapByLocator(hubTab, "Hub tab");
-            sleep(1200);
+            ensureHubOpen();
 
-            scrollToRiskAssessmentIfNeeded();
+            scrollToRiskAssessmentTile();
 
             WaitUtils.waitForElement(driver, riskAssessmentMenu, 60);
             tapByLocator(riskAssessmentMenu, "Risk Assessment menu");
-            sleep(1800);
+            if (!waitUntil(this::isLandingAnchorVisible, ExecutionProfile.defaultWait())) {
+                ReportLogger.step("No Risk Assessment landing anchor (Begin / Update Assessment / View more) after opening the menu");
+            }
 
             handleRiskAssessmentLandingScreen();
 
@@ -98,7 +140,7 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(viewMore)) {
                 tapByLocator(viewMore, "Risk Assessment View more");
-                sleep(1200);
+                waitUntil(() -> isElementVisible(updateAssessmentButton), ExecutionProfile.shortWait());
 
                 if (isElementVisible(updateAssessmentButton)) {
                     ReportLogger.pass("Risk Assessment detail opened from current screen");
@@ -201,7 +243,7 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(viewMore)) {
                 tapByLocator(viewMore, "Risk Assessment View more");
-                sleep(1200);
+                waitUntil(() -> isElementVisible(updateAssessmentButton), ExecutionProfile.shortWait());
             }
 
             if (isElementVisible(updateAssessmentButton)) {
@@ -225,7 +267,6 @@ public class RiskAssessmentPage {
         try {
             if (isElementVisible(updateAssessmentButton)) {
                 tapByLocator(updateAssessmentButton, "Update Assessment");
-                sleep(1800);
                 ReportLogger.pass("Risk Assessment Update Assessment clicked");
 
                 clickBeginAfterUpdateIfNeeded();
@@ -234,7 +275,7 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(beginButton)) {
                 tapByLocator(beginButton, "Begin");
-                sleep(1500);
+                // The age field is awaited by enterAge (explicit wait on the age input).
                 ReportLogger.pass("Risk Assessment started using Begin");
                 return;
             }
@@ -245,11 +286,10 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(viewMore)) {
                 tapByLocator(viewMore, "Risk Assessment View more");
-                sleep(1200);
+                waitUntil(() -> isElementVisible(updateAssessmentButton), ExecutionProfile.shortWait());
 
                 if (isElementVisible(updateAssessmentButton)) {
                     tapByLocator(updateAssessmentButton, "Update Assessment");
-                    sleep(1800);
                     ReportLogger.pass("Risk Assessment Update Assessment clicked after View more");
 
                     clickBeginAfterUpdateIfNeeded();
@@ -261,7 +301,6 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(updateAssessmentButton)) {
                 tapByLocator(updateAssessmentButton, "Update Assessment");
-                sleep(1800);
                 ReportLogger.pass("Risk Assessment Update Assessment clicked after scroll");
 
                 clickBeginAfterUpdateIfNeeded();
@@ -282,9 +321,12 @@ public class RiskAssessmentPage {
     }
 
     private void clickBeginAfterUpdateIfNeeded() {
+        waitUntil(() -> isElementVisible(beginButton) || isElementVisible(ageInput) || isElementVisible(continueButton),
+                ExecutionProfile.defaultWait());
+
         if (isElementVisible(beginButton)) {
             tapByLocator(beginButton, "Begin after Update Assessment");
-            sleep(1500);
+            // The age field is awaited by enterAge (explicit wait on the age input).
             ReportLogger.pass("Risk Assessment started using Begin after Update Assessment");
             return;
         }
@@ -306,7 +348,7 @@ public class RiskAssessmentPage {
             WebElement input = driver.findElement(ageInput);
 
             tapElementCenter(input);
-            sleep(300);
+            waitUntil(() -> "true".equalsIgnoreCase(input.getAttribute("focused")), SWIPE_SETTLE);
 
             clearInput(input);
 
@@ -317,7 +359,7 @@ public class RiskAssessmentPage {
             ReportLogger.step("Age entered: " + age);
 
             tapByLocator(continueButton, "Continue after Age");
-            sleep(1200);
+            waitUntil(() -> !isPresent(ageInput), ExecutionProfile.shortWait());
 
             ReportLogger.pass("Step 1 completed: Age");
 
@@ -336,11 +378,11 @@ public class RiskAssessmentPage {
             waitForPresent(optionLocator, 30);
             tapByLocator(optionLocator, optionText);
 
-            sleep(700);
+            waitUntil(this::isContinueEnabled, SWIPE_SETTLE);
 
             tapByLocator(continueButton, "Continue after " + questionName);
 
-            sleep(1200);
+            waitUntil(() -> !isPresent(optionLocator), ExecutionProfile.shortWait());
 
             ReportLogger.pass("Selected " + questionName + ": " + optionText);
 
@@ -367,11 +409,11 @@ public class RiskAssessmentPage {
             waitForPresent(goalLocator, 20);
             tapByLocator(goalLocator, appGoalText);
 
-            sleep(700);
+            waitUntil(this::isContinueEnabled, SWIPE_SETTLE);
 
             tapByLocator(continueButton, "Continue after Goal");
 
-            sleep(1200);
+            waitUntil(() -> !isPresent(goalLocator), ExecutionProfile.shortWait());
 
             ReportLogger.pass("Goal selected: " + appGoalText);
 
@@ -412,11 +454,22 @@ public class RiskAssessmentPage {
             waitForPresent(optionLocator, 30);
             tapByLocator(optionLocator, optionText);
 
-            sleep(700);
+            waitUntil(() -> isPresent(seeMyProfileButton) && "true".equalsIgnoreCase(
+                    driver.findElement(seeMyProfileButton).getAttribute("enabled")), SWIPE_SETTLE);
 
             tapByLocator(seeMyProfileButton, "See my profile");
 
-            sleep(2500);
+            // Result screen: the tapped button is gone. A tap that left us on step 8 is retried once, then fails clearly.
+            boolean left = waitUntil(() -> !isPresent(seeMyProfileButton), ExecutionProfile.shortWait());
+            if (!left) {
+                ReportLogger.step("\"See my profile\" still on screen after the tap; tapping once more");
+                tapByLocator(seeMyProfileButton, "See my profile (retry)");
+                left = waitUntil(() -> !isPresent(seeMyProfileButton), ExecutionProfile.defaultWait());
+            }
+            if (!left) {
+                throw new IllegalStateException("\"See my profile\" tap had no effect: still on the last question."
+                        + " Visible: " + visibleDescs());
+            }
 
             ReportLogger.pass("Selected " + questionName + ": " + optionText);
 
@@ -435,13 +488,8 @@ public class RiskAssessmentPage {
 
             By expectedResultLocator = AppiumBy.accessibilityId(expectedText);
 
-            waitForVisible(expectedResultLocator, 25);
-
-            WebElement result = driver.findElement(expectedResultLocator);
-
-            if (!result.isDisplayed()) {
-                throw new AssertionError("Risk Profile result is not visible: " + expectedText);
-            }
+            // Presence wait: isDisplayed / visibilityOf crash UiAutomator2 in this module (see tapByLocator).
+            waitForPresent(expectedResultLocator, 25);
 
             ReportLogger.pass("Risk Profile result validated: " + expectedText);
 
@@ -491,40 +539,22 @@ public class RiskAssessmentPage {
         return "a";
     }
 
+    /** "You are a(n) X investor" or "Risk Type X" from the page source; a bare profile word elsewhere on screen never counts. */
+    private static final Pattern PROFILE_IN_SOURCE = Pattern.compile(
+            "You are an? (Conservative|Moderate|Aggressive) investor|Risk Type\\s*(Conservative|Moderate|Aggressive)",
+            Pattern.CASE_INSENSITIVE);
+
     private String getVisibleRiskProfileFromPageSource() {
-        try {
-            String source = driver.getPageSource();
-
-            if (source == null) {
-                return "";
-            }
-
-            if (source.contains("You are an Aggressive investor")
-                    || source.contains("Risk Type\nAggressive")
-                    || source.contains("Risk Type Aggressive")
-                    || source.contains("Aggressive")) {
-                return "Aggressive";
-            }
-
-            if (source.contains("You are a Conservative investor")
-                    || source.contains("Risk Type\nConservative")
-                    || source.contains("Risk Type Conservative")
-                    || source.contains("Conservative")) {
-                return "Conservative";
-            }
-
-            if (source.contains("You are a Moderate investor")
-                    || source.contains("Risk Type\nModerate")
-                    || source.contains("Risk Type Moderate")
-                    || source.contains("Moderate")) {
-                return "Moderate";
-            }
-
-            return "";
-
-        } catch (Exception e) {
+        String source = driver.getPageSource();
+        if (source == null) {
             return "";
         }
+        Matcher matcher = PROFILE_IN_SOURCE.matcher(source);
+        if (!matcher.find()) {
+            return "";
+        }
+        String found = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+        return found.substring(0, 1).toUpperCase(Locale.ROOT) + found.substring(1).toLowerCase(Locale.ROOT);
     }
 
     private void continueToAdviceAndExit() {
@@ -535,7 +565,7 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(confirmationCheckbox)) {
                 tapByLocator(confirmationCheckbox, "Risk Profile confirmation checkbox");
-                sleep(800);
+                waitUntil(() -> isElementVisible(continueToAdviceButton), SWIPE_SETTLE);
                 ReportLogger.pass("Risk Profile confirmation selected");
             } else {
                 ReportLogger.step("Risk Profile confirmation checkbox not visible. Skipping checkbox.");
@@ -543,7 +573,7 @@ public class RiskAssessmentPage {
 
             if (isElementVisible(continueToAdviceButton)) {
                 tapByLocator(continueToAdviceButton, "Continue to my advice");
-                sleep(2500);
+                waitUntil(() -> !isElementVisible(continueToAdviceButton), ExecutionProfile.shortWait());
                 ReportLogger.pass("Continue to my advice clicked");
             } else {
                 ReportLogger.step("Continue to my advice button not visible. Trying to continue safely.");
@@ -564,14 +594,15 @@ public class RiskAssessmentPage {
 
             String visibleProfile = getVisibleRiskProfileFromPageSource();
 
-            if (visibleProfile != null && !visibleProfile.trim().isEmpty()) {
-                ReportLogger.step("Result screen detected during cleanup. Actual profile: " + visibleProfile);
+            if (!visibleProfile.isEmpty() || isPresent(confirmationCheckbox) || isPresent(continueToAdviceButton)) {
+                ReportLogger.step("Result screen detected during cleanup. Actual profile: "
+                        + (visibleProfile.isEmpty() ? "not read" : visibleProfile));
 
                 scrollDownToConfirmationIfNeeded();
 
                 if (isElementVisible(confirmationCheckbox)) {
                     tapByLocator(confirmationCheckbox, "Risk Profile confirmation checkbox after failure");
-                    sleep(800);
+                    waitUntil(() -> isElementVisible(continueToAdviceButton), SWIPE_SETTLE);
                     ReportLogger.step("Risk Profile confirmation selected during failure cleanup");
                 } else {
                     ReportLogger.step("Confirmation checkbox not visible during failure cleanup.");
@@ -579,7 +610,7 @@ public class RiskAssessmentPage {
 
                 if (isElementVisible(continueToAdviceButton)) {
                     tapByLocator(continueToAdviceButton, "Continue to my advice after failure");
-                    sleep(2500);
+                    waitUntil(() -> !isElementVisible(continueToAdviceButton), ExecutionProfile.shortWait());
                     ReportLogger.step("Continue to my advice clicked during failure cleanup");
                 } else {
                     ReportLogger.step("Continue to my advice not visible during failure cleanup.");
@@ -590,8 +621,7 @@ public class RiskAssessmentPage {
             }
 
             if (isElementVisible(exitButton)) {
-                tapByLocator(exitButton, "Exit after failure");
-                sleep(1800);
+                exitRiskAssessment(exitButton, "Exit after failure");
                 waitForRiskAssessmentDetailAfterExit();
                 return;
             }
@@ -602,8 +632,7 @@ public class RiskAssessmentPage {
             }
 
             if (isElementVisible(exitAssessmentButton)) {
-                tapByLocator(exitAssessmentButton, "Exit the assessment after failure");
-                sleep(1800);
+                exitRiskAssessment(exitAssessmentButton, "Exit the assessment after failure");
                 waitForRiskAssessmentDetailAfterExit();
                 return;
             }
@@ -618,38 +647,34 @@ public class RiskAssessmentPage {
         }
     }
 
+    /**
+     * Exits the advice / Portfolio Planner screen. The exit is verified by a positive destination anchor inside
+     * {@link #exitRiskAssessment}; a failed exit now propagates instead of being logged as "skipped safely".
+     */
     private void exitAdviceScreenIfVisible() {
-        try {
-            ReportLogger.step("Checking Portfolio Planner / advice screen for Exit");
+        ReportLogger.step("Checking Portfolio Planner / advice screen for Exit");
 
-            for (int i = 0; i < 10; i++) {
-                if (isElementVisible(exitButton)) {
-                    tapByLocator(exitButton, "Exit");
-                    sleep(1800);
-                    ReportLogger.pass("Exited advice / Portfolio Planner screen successfully");
-
-                    waitForRiskAssessmentDetailAfterExit();
-
-                    return;
-                }
-
-                sleep(700);
-            }
-
-            ReportLogger.step("Exit button not visible after advice screen. Trying Android BACK once.");
-
-            driver.pressKey(new KeyEvent(AndroidKey.BACK));
-            sleep(1200);
-
-            if (isElementVisible(exitAssessmentButton)) {
-                tapByLocator(exitAssessmentButton, "Exit the assessment");
-                sleep(1800);
-            }
-
+        if (waitUntil(() -> isElementVisible(exitButton), ExecutionProfile.defaultWait())) {
+            exitRiskAssessment(exitButton, "Exit");
             waitForRiskAssessmentDetailAfterExit();
+            return;
+        }
 
-        } catch (Exception e) {
-            ReportLogger.step("Advice screen exit skipped safely: " + cleanError(e.getMessage()));
+        ReportLogger.step("Exit button not visible after advice screen. Trying Android BACK once.");
+
+        exitGuard.back("advice screen without an Exit button");
+        waitUntil(() -> isElementVisible(exitAssessmentButton) || isElementVisible(updateAssessmentButton)
+                || isElementVisible(viewMoreButton), ExecutionProfile.shortWait());
+
+        if (isElementVisible(exitAssessmentButton)) {
+            exitRiskAssessment(exitAssessmentButton, "Exit the assessment");
+        }
+
+        waitForRiskAssessmentDetailAfterExit();
+
+        if (!isExitDestinationVisible(exitButton)) {
+            throw new IllegalStateException("Exit not verified: no Exit button and no destination anchor after back. "
+                    + "Visible: " + visibleDescs());
         }
     }
 
@@ -657,19 +682,19 @@ public class RiskAssessmentPage {
         try {
             ReportLogger.step("Waiting for Risk Assessment detail screen after Exit");
 
+            // Exit was just tapped: wait for the detail screen (or its View more) before any Hub tab tap.
+            waitUntil(() -> isElementVisible(updateAssessmentButton) || isElementVisible(viewMoreButton),
+                    ExecutionProfile.shortWait());
+
             for (int i = 0; i < 8; i++) {
                 if (isElementVisible(updateAssessmentButton)) {
                     ReportLogger.pass("Risk Assessment detail screen ready for next test case");
                     return;
                 }
 
-                By viewMore = AppiumBy.androidUIAutomator(
-                        "new UiSelector().descriptionContains(\"View more\")"
-                );
-
-                if (isElementVisible(viewMore)) {
-                    tapByLocator(viewMore, "Risk Assessment View more after Exit");
-                    sleep(1000);
+                if (isElementVisible(viewMoreButton)) {
+                    tapByLocator(viewMoreButton, "Risk Assessment View more after Exit");
+                    waitUntil(() -> isElementVisible(updateAssessmentButton), ExecutionProfile.shortWait());
 
                     if (isElementVisible(updateAssessmentButton)) {
                         ReportLogger.pass("Risk Assessment detail screen ready after View more");
@@ -679,7 +704,7 @@ public class RiskAssessmentPage {
 
                 if (isElementVisible(hubTab)) {
                     tapByLocator(hubTab, "Hub tab after Exit");
-                    sleep(1000);
+                    waitUntil(() -> isElementVisible(updateAssessmentButton), TAB_SETTLE);
 
                     if (isElementVisible(updateAssessmentButton)) {
                         ReportLogger.pass("Risk Assessment detail screen ready after Hub");
@@ -687,7 +712,8 @@ public class RiskAssessmentPage {
                     }
                 }
 
-                sleep(700);
+                waitUntil(() -> isElementVisible(updateAssessmentButton) || isElementVisible(viewMoreButton)
+                        || isElementVisible(hubTab), ExecutionProfile.shortWait());
             }
 
             ReportLogger.step("Risk Assessment detail screen not confirmed after Exit. Next test will recover from current screen if needed.");
@@ -697,23 +723,373 @@ public class RiskAssessmentPage {
         }
     }
 
-    private void scrollToRiskAssessmentIfNeeded() {
+    // ---- Exit: settle -> re-find -> ordered tap ladder -> dialog -> positive destination anchor -----------------
+
+    /** Ordered ways to tap the exit node; each is tried only if the previous one did not change the screen. */
+    private enum ExitTap {
+        ELEMENT_CLICK("element.click()"),
+        W3C_CENTRE("W3C tap at getRect() centre"),
+        W3C_TEXT_START("W3C tap near text start (left + 8% width)");
+
+        private final String label;
+
+        ExitTap(String label) {
+            this.label = label;
+        }
+    }
+
+    /** A tap that did not change the screen within this wait counts as having no effect. */
+    private static final Duration EXIT_TAP_SETTLE = Duration.ofSeconds(3);
+    private static final Duration EXIT_SETTLE_WAIT = Duration.ofSeconds(10);
+    /** A node at least this share of the screen width is a wide / wrapped text block (the tap point is then the text start). */
+    private static final double WIDE_NODE_SHARE = 0.5;
+    private static final double TEXT_START_SHARE = 0.08;
+    /** An ancestor taller than this share of the screen is a container, never the exit control. */
+    private static final double MAX_ANCESTOR_HEIGHT_SHARE = 0.6;
+
+    /** Controls that submit / save / advance the assessment: never tapped on the way out. */
+    private static final List<String> NEVER_TAP_ON_EXIT = List.of(
+            "Update Assessment", "Continue to my advice", "Continue", "See my profile", "Begin", "Change an answer",
+            "I confirm the information I provided is accurate");
+
+    /** A dialog is showing when one of these dismiss-style options is on screen. */
+    private static final String DIALOG_DISMISS_REGEX = "(?is)(cancel|stay|no|not now|continue assessment|keep editing)";
+    /** The confirm-exit option of a dialog; never one of the dismiss options above. */
+    private static final String DIALOG_CONFIRM_REGEX =
+            "(?is)(exit|yes|yes, exit|yes, leave|leave|exit assessment|exit the assessment|confirm exit|confirm|ok|okay)";
+
+    /**
+     * Exits the Risk Assessment through {@code exitLocator} and verifies the exit with a positive anchor of the
+     * destination. Never hides a failure: throws {@link IllegalStateException} when the destination is not reached.
+     */
+    private void exitRiskAssessment(By exitLocator, String label) {
+        ReportLogger.step("Exiting Risk Assessment via \"" + label + "\"");
+
+        if (!waitUntilExitSettled(exitLocator)) {
+            captureFailureScreenshot("RiskAssessment_Exit_NotSettled");
+            throw new IllegalStateException("Exit control \"" + label + "\" never settled (present with stable bounds)."
+                    + " Visible: " + visibleDescs());
+        }
+
+        String worked = tapUntilChanged(() -> topmost(exitLocator), label,
+                () -> isExitDestinationVisible(exitLocator) || isExitDialogVisible() || !isPresent(exitLocator));
+
+        if (worked == null) {
+            ReportLogger.step("WARNING: Exit button tap failed; used back (all taps for \"" + label + "\" had no effect)");
+            exitGuard.back("exit button tap failed");
+            worked = "device back (after failed taps)";
+        } else {
+            ReportLogger.step("Exit tap worked via: " + worked);
+        }
+
+        resolveAfterExit(exitLocator, label, worked);
+    }
+
+    /** After the tap (or back): handle a confirmation dialog if one appears, then require the destination anchor. */
+    private void resolveAfterExit(By exitLocator, String label, String via) {
+        waitUntil(() -> isExitDestinationVisible(exitLocator) || isExitDialogVisible(), ExecutionProfile.shortWait());
+
+        if (!isExitDestinationVisible(exitLocator) && isExitDialogVisible()) {
+            confirmExitDialog(exitLocator);
+        }
+
+        if (!waitUntil(() -> isExitDestinationVisible(exitLocator), ExecutionProfile.shortWait())) {
+            captureFailureScreenshot("RiskAssessment_Exit_NotVerified");
+            throw new IllegalStateException("Exit via \"" + label + "\" (" + via + ") not verified: no destination anchor"
+                    + " (Update Assessment / View more / Hub). Visible: " + visibleDescs());
+        }
+        ReportLogger.pass("Exit verified (" + via + "); destination anchor: " + destinationAnchor(exitLocator));
+    }
+
+    /** Taps the confirm-exit option of the dialog, never Cancel / Stay; fails clearly when it cannot be identified. */
+    private void confirmExitDialog(By exitLocator) {
+        String visible = visibleDescs();
+        ReportLogger.step("Exit confirmation dialog detected. Visible descs: " + visible);
+
+        By confirm = AppiumBy.androidUIAutomator(TextNormalizer.descriptionMatchesSelector(DIALOG_CONFIRM_REGEX));
+        if (!isPresent(confirm)) {
+            captureFailureScreenshot("RiskAssessment_Exit_DialogNoConfirm");
+            throw new IllegalStateException("Exit dialog shown but no confirm-exit option found (looked for "
+                    + DIALOG_CONFIRM_REGEX + "). Visible descs: " + visible);
+        }
+
+        String worked = tapUntilChanged(() -> topmost(confirm), "Confirm exit",
+                () -> isExitDestinationVisible(exitLocator) || !isExitDialogVisible());
+        if (worked == null) {
+            captureFailureScreenshot("RiskAssessment_Exit_DialogConfirmFailed");
+            throw new IllegalStateException("Exit dialog confirm option did not respond to any tap. Visible descs: "
+                    + visibleDescs());
+        }
+        ReportLogger.step("Exit dialog confirmed via: " + worked);
+    }
+
+    /** Waits until the node is present with non-empty bounds that did not move between two polls (no animation). */
+    private boolean waitUntilExitSettled(By locator) {
+        AtomicReference<Rectangle> previous = new AtomicReference<>();
+        return waitUntil(() -> {
+            WebElement node = topmost(locator);
+            if (node == null) {
+                previous.set(null);
+                return false;
+            }
+            Rectangle now;
+            try {
+                now = node.getRect();
+            } catch (StaleElementReferenceException staleNode) {
+                previous.set(null);
+                return false;
+            }
+            if (now.getWidth() <= 0 || now.getHeight() <= 0) {
+                previous.set(null);
+                return false;
+            }
+            Rectangle before = previous.getAndSet(now);
+            return before != null && before.getX() == now.getX() && before.getY() == now.getY()
+                    && before.getWidth() == now.getWidth() && before.getHeight() == now.getHeight()
+                    && !isPresent(continueToAdviceButton);
+        }, EXIT_SETTLE_WAIT);
+    }
+
+    /**
+     * Tap ladder. The node is re-found right before every tap (no stale reference). Returns the label of the first
+     * method after which {@code changed} became true, or null when no method changed the screen. A node that has
+     * disappeared between attempts means the screen already changed: the caller verifies it, nothing more is tapped.
+     */
+    private String tapUntilChanged(Supplier<WebElement> finder, String label, BooleanSupplier changed) {
+        boolean described = false;
+
+        for (ExitTap tap : ExitTap.values()) {
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                WebElement node = finder.get();
+                if (node == null) {
+                    ReportLogger.step(label + ": node no longer present before " + tap.label + "; not tapping again");
+                    return "screen changed before " + tap.label;
+                }
+                try {
+                    Rectangle rect = node.getRect();
+                    if (!described) {
+                        described = true;
+                        describeExitNode(label, node, rect);
+                    }
+                    if (!performExitTap(tap, node, rect, label)) {
+                        break;
+                    }
+                } catch (StaleElementReferenceException staleNode) {
+                    ReportLogger.debug(label + ": node went stale before " + tap.label + " (attempt " + attempt + "); re-finding");
+                    continue;
+                }
+
+                if (waitUntil(changed, EXIT_TAP_SETTLE)) {
+                    return tap.label;
+                }
+                ReportLogger.step(label + ": " + tap.label + " had no effect within " + EXIT_TAP_SETTLE.toSeconds() + "s");
+                break;
+            }
+        }
+        return null;
+    }
+
+    /** Performs one tap; false when the method does not apply to this node (so the next one is tried). */
+    private boolean performExitTap(ExitTap tap, WebElement node, Rectangle rect, String label) {
+        guardExitTap(node, label);
+        switch (tap) {
+            case ELEMENT_CLICK -> {
+                WebElement target = clickableTarget(node);
+                guardExitTap(target, label);
+                target.click();
+                return true;
+            }
+            case W3C_CENTRE -> {
+                w3cTap(rect.getX() + rect.getWidth() / 2, rect.getY() + rect.getHeight() / 2);
+                return true;
+            }
+            case W3C_TEXT_START -> {
+                Dimension window = driver.manage().window().getSize();
+                if (rect.getWidth() < window.getWidth() * WIDE_NODE_SHARE) {
+                    ReportLogger.debug(label + ": node is not a wide text block; skipping " + tap.label);
+                    return false;
+                }
+                w3cTap(rect.getX() + (int) Math.round(rect.getWidth() * TEXT_START_SHARE),
+                        rect.getY() + rect.getHeight() / 2);
+                return true;
+            }
+            default -> throw new IllegalStateException("Unhandled exit tap " + tap);
+        }
+    }
+
+    /** The node itself when it is clickable, otherwise its nearest clickable ancestor (when it is a sensible size). */
+    private WebElement clickableTarget(WebElement node) {
+        if (isClickable(node)) {
+            return node;
+        }
+        WebElement ancestor = nearestClickableAncestor(node);
+        if (ancestor == null) {
+            return node;
+        }
+        Dimension window = driver.manage().window().getSize();
+        if (ancestor.getRect().getHeight() > window.getHeight() * MAX_ANCESTOR_HEIGHT_SHARE) {
+            ReportLogger.step("Clickable ancestor is a screen-sized container; clicking the node itself");
+            return node;
+        }
+        return ancestor;
+    }
+
+    private WebElement nearestClickableAncestor(WebElement node) {
+        try {
+            // XPath is the only way to walk up the tree through UiAutomator2; last-resort locator, ancestor axis only.
+            return node.findElement(By.xpath("./ancestor::*[@clickable='true'][1]"));
+        } catch (NoSuchElementException noClickableAncestor) {
+            return null;
+        }
+    }
+
+    private boolean isClickable(WebElement node) {
+        return "true".equalsIgnoreCase(node.getAttribute("clickable"));
+    }
+
+    /** Logs class, content-desc, clickable, rect (and the nearest clickable ancestor when the node is not clickable). */
+    private void describeExitNode(String label, WebElement node, Rectangle rect) {
+        ReportLogger.step(label + " node: class=" + node.getAttribute("class")
+                + " | content-desc=" + TextNormalizer.clip(normalizeSpaces(node.getAttribute("content-desc")), 80)
+                + " | clickable=" + node.getAttribute("clickable") + " | rect=" + rectText(rect));
+        if (!isClickable(node)) {
+            WebElement ancestor = nearestClickableAncestor(node);
+            ReportLogger.step(label + " node is not clickable; nearest clickable ancestor: "
+                    + (ancestor == null ? "none"
+                    : "class=" + ancestor.getAttribute("class")
+                    + " | content-desc=" + TextNormalizer.clip(normalizeSpaces(ancestor.getAttribute("content-desc")), 80)
+                    + " | rect=" + rectText(ancestor.getRect())));
+        }
+    }
+
+    private String rectText(Rectangle r) {
+        return "[x=" + r.getX() + ",y=" + r.getY() + ",w=" + r.getWidth() + ",h=" + r.getHeight() + "]";
+    }
+
+    /** Refuses to tap controls that submit / save / advance the assessment (the node or its clickable target). */
+    private void guardExitTap(WebElement node, String label) {
+        guardAgainstForbiddenTap(node, label);
+        String desc = normalizeSpaces(node.getAttribute("content-desc"));
+        for (String forbidden : NEVER_TAP_ON_EXIT) {
+            if (desc.equalsIgnoreCase(forbidden) || desc.toLowerCase().contains(forbidden.toLowerCase())) {
+                throw new AssertionError("SAFETY GUARD: refusing to tap \"" + TextNormalizer.clip(desc, 80)
+                        + "\" while exiting - it would submit or advance the assessment");
+            }
+        }
+    }
+
+    private void w3cTap(int x, int y) {
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence tap = new Sequence(finger, 0);
+        tap.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, y));
+        tap.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+        tap.addAction(new Pause(finger, Duration.ofMillis(80)));
+        tap.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(Collections.singletonList(tap));
+    }
+
+    /** Last match in document order = topmost in z-order (a dialog's option sits above the screen behind it). */
+    private WebElement topmost(By locator) {
+        List<WebElement> matches = driver.findElements(locator);
+        return matches.isEmpty() ? null : matches.get(matches.size() - 1);
+    }
+
+    /** Presence only: isDisplayed is avoided here because UiAutomator2 crashed on it earlier in this module. */
+    private boolean isPresent(By locator) {
+        return !driver.findElements(locator).isEmpty();
+    }
+
+    private boolean isExitDialogVisible() {
+        return isPresent(AppiumBy.androidUIAutomator(TextNormalizer.descriptionMatchesSelector(DIALOG_DISMISS_REGEX)));
+    }
+
+    /** Positive destination anchor with the exited control gone: module detail (Update Assessment / View more) or Hub. */
+    private boolean isExitDestinationVisible(By exited) {
+        return !destinationAnchor(exited).isEmpty();
+    }
+
+    private String destinationAnchor(By exited) {
+        if (isPresent(exited)) {
+            return "";
+        }
+        if (isPresent(updateAssessmentButton)) {
+            return "Update Assessment";
+        }
+        if (isPresent(viewMoreButton)) {
+            return "View more";
+        }
+        if (isPresent(riskAssessmentMenu) || hubFlow().isHubVisible()) {
+            return "Hub";
+        }
+        return "";
+    }
+
+    private String visibleDescs() {
+        return TextNormalizer.clip(String.valueOf(DescSnapshot.descs(DescSnapshot.screen(driver))), 600);
+    }
+
+    /**
+     * Bounded scroll-and-find through the shared AdvisorSheetFlow (max 6 swipes, fails naming the locator). The tile is
+     * tapped by tapByLocator on the existing descriptionContains locator, so the tap behaviour is unchanged.
+     */
+    private void scrollToRiskAssessmentTile() {
         if (isElementVisible(riskAssessmentMenu)) {
             ReportLogger.step("Risk Assessment menu already visible");
             return;
         }
 
-        for (int i = 0; i < 5; i++) {
-            swipeUpW3C();
-            sleep(700);
-
-            if (isElementVisible(riskAssessmentMenu)) {
-                ReportLogger.step("Risk Assessment menu visible after scroll attempt: " + (i + 1));
-                return;
-            }
+        AdvisorSheetFlow flow = hubFlow();
+        if (flow.scrollToTile()) {
+            return;
         }
+        if (isElementVisible(riskAssessmentMenu)) {
+            ReportLogger.step("Risk Assessment menu found by descriptionContains(\"" + RISK_TILE + "\") after "
+                    + flow.swipesUsed() + " swipes; the exact accessibility id did not match (full content-desc needed)");
+            return;
+        }
+        throw new IllegalStateException("Locator descriptionContains(\"" + RISK_TILE + "\") not found after "
+                + flow.swipesUsed() + " swipes of the Hub ScrollView");
+    }
 
-        ReportLogger.step("Risk Assessment menu not visible after scroll attempts. Continuing with direct wait.");
+    private AdvisorSheetFlow hubFlow() {
+        if (hubFlow == null) {
+            hubFlow = new AdvisorSheetFlow(driver, RISK_TILE);
+        }
+        return hubFlow;
+    }
+
+    /** Hub-only anchors (More, account entry, Open tiles, app settings), never the Hub tab icon that is on every screen. */
+    private void ensureHubOpen() {
+        AdvisorSheetFlow flow = hubFlow();
+        if (waitUntil(flow::isHubVisible, ExecutionProfile.shortWait())) {
+            ReportLogger.info("Verified: Hub is showing (Hub-only anchor)");
+            return;
+        }
+        if (!flow.ensureOnHub()) {
+            throw new IllegalStateException("Hub is not open after tapping the Hub tab: " + flow.describeScreen());
+        }
+    }
+
+    /** Positive anchor of the module's landing screen: Begin or Update Assessment (the screen where back leaves the module). */
+    private boolean isAtModuleRoot() {
+        return isElementVisible(updateAssessmentButton) || isElementVisible(beginButton);
+    }
+
+    private boolean isLandingAnchorVisible() {
+        return isElementVisible(beginButton) || isElementVisible(updateAssessmentButton)
+                || isElementVisible(viewMoreButton);
+    }
+
+    /** Explicit wait for a condition; false on timeout (the caller checks the state). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
     }
 
     private void scrollToUpdateAssessmentIfNeeded() {
@@ -723,7 +1099,7 @@ public class RiskAssessmentPage {
 
         for (int i = 0; i < 5; i++) {
             swipeUpW3C();
-            sleep(700);
+            waitUntil(() -> isElementVisible(updateAssessmentButton), SWIPE_SETTLE);
 
             if (isElementVisible(updateAssessmentButton)) {
                 return;
@@ -738,17 +1114,12 @@ public class RiskAssessmentPage {
 
         for (int i = 0; i < 5; i++) {
             swipeUpW3C();
-            sleep(700);
+            waitUntil(() -> isElementVisible(confirmationCheckbox) || isElementVisible(continueToAdviceButton), SWIPE_SETTLE);
 
             if (isElementVisible(confirmationCheckbox) || isElementVisible(continueToAdviceButton)) {
                 return;
             }
         }
-    }
-
-    private void waitForVisible(By locator, int timeoutSeconds) {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds));
-        wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
     }
 
     private WebElement waitForPresent(By locator, int timeoutSeconds) {
@@ -770,6 +1141,7 @@ public class RiskAssessmentPage {
                  * We use presence + rectangle coordinate tap instead.
                  */
                 WebElement element = waitForPresent(locator, 15);
+                guardAgainstForbiddenTap(element, elementName);
 
                 Rectangle rect = element.getRect();
 
@@ -799,7 +1171,6 @@ public class RiskAssessmentPage {
                     );
                 }
 
-                sleep(800);
             }
         }
 
@@ -812,11 +1183,36 @@ public class RiskAssessmentPage {
         params.put("y", y);
 
         driver.executeScript("mobile: clickGesture", params);
+    }
 
-        sleep(300);
+    /** Refuses to tap invest/buy/sell/cancel/delete style actions (exact match, ignoring case) the tests never need. */
+    private void guardAgainstForbiddenTap(WebElement element, String label) {
+        String desc = "";
+        String text = "";
+        if (element != null) {
+            try {
+                desc = normalizeSpaces(element.getAttribute("content-desc"));
+                text = normalizeSpaces(element.getText());
+            } catch (StaleElementReferenceException staleNode) {
+                // The tap that follows fails on the same stale node; there is nothing to guard here.
+            }
+        }
+        String cleanLabel = normalizeSpaces(label);
+
+        for (String forbidden : NEVER_TAP) {
+            if (forbidden.equalsIgnoreCase(desc) || forbidden.equalsIgnoreCase(text) || forbidden.equalsIgnoreCase(cleanLabel)) {
+                throw new AssertionError("SAFETY GUARD: refusing to tap \"" + forbidden
+                        + "\" - it is a transaction/irreversible action and the Risk Assessment tests never need it");
+            }
+        }
+    }
+
+    private String normalizeSpaces(String value) {
+        return value == null ? "" : value.replaceAll("\\s+", " ").trim();
     }
 
     private void tapElementCenter(WebElement element) {
+        guardAgainstForbiddenTap(element, null);
         try {
             Rectangle rect = element.getRect();
 
@@ -828,7 +1224,6 @@ public class RiskAssessmentPage {
         } catch (Exception e) {
             try {
                 element.click();
-                sleep(300);
             } catch (Exception clickError) {
                 throw new RuntimeException("Failed to tap element center: " + cleanError(clickError.getMessage()), clickError);
             }
@@ -838,7 +1233,6 @@ public class RiskAssessmentPage {
     private void clearInput(WebElement input) {
         try {
             input.clear();
-            sleep(200);
         } catch (Exception e) {
             ReportLogger.debug("Normal clear failed. Trying DEL fallback: " + cleanError(e.getMessage()));
 
@@ -847,7 +1241,6 @@ public class RiskAssessmentPage {
 
                 for (int i = 0; i < 20; i++) {
                     driver.pressKey(new KeyEvent(AndroidKey.DEL));
-                    sleep(20);
                 }
             } catch (Exception deleteError) {
                 ReportLogger.debug("DEL clear fallback skipped: " + cleanError(deleteError.getMessage()));
@@ -858,30 +1251,24 @@ public class RiskAssessmentPage {
     private void closeKeyboard() {
         try {
             driver.pressKey(new KeyEvent(AndroidKey.ENTER));
-            sleep(300);
+            // The Continue button sits under the keyboard: tapping by coordinates before it is gone hits a key.
+            waitUntil(() -> !driver.isKeyboardShown(), ExecutionProfile.shortWait());
         } catch (Exception e) {
             ReportLogger.debug("Keyboard close skipped: " + cleanError(e.getMessage()));
         }
     }
 
+    /**
+     * Presence check. UiAutomator2 only returns nodes that are on screen, and element.isDisplayed() crashed the session
+     * earlier in this module, so this never calls it (same behaviour as {@link #isPresent}).
+     */
     private boolean isElementVisible(By locator) {
-        try {
-            WebElement element = driver.findElement(locator);
-            return element != null && element.isDisplayed();
-        } catch (NoSuchElementException ignored) {
-            return false;
-        } catch (Exception ignored) {
-            return false;
-        }
+        return isPresent(locator);
     }
 
     private boolean pageContains(String text) {
-        try {
-            String source = driver.getPageSource();
-            return source != null && source.contains(text);
-        } catch (Exception e) {
-            return false;
-        }
+        String source = driver.getPageSource();
+        return source != null && source.contains(text);
     }
 
     private void swipeUpW3C() {
@@ -920,11 +1307,7 @@ public class RiskAssessmentPage {
     }
 
     private boolean isDriverSessionBroken() {
-        try {
-            return driver == null || driver.getSessionId() == null;
-        } catch (Exception e) {
-            return true;
-        }
+        return driver == null || driver.getSessionId() == null;
     }
 
     private boolean isUiAutomatorCrashed(Exception e) {
@@ -963,12 +1346,13 @@ public class RiskAssessmentPage {
         return message.trim();
     }
 
-    private void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrupted", e);
+    /** Continue is enabled once an option is selected; a node without the attribute counts as enabled. */
+    private boolean isContinueEnabled() {
+        List<WebElement> nodes = driver.findElements(continueButton);
+        if (nodes.isEmpty()) {
+            return false;
         }
+        String enabled = nodes.get(0).getAttribute("enabled");
+        return enabled == null || "true".equalsIgnoreCase(enabled);
     }
 }

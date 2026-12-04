@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Refund Policy capture: 01-advisor-picker-sheet.xml. Captured 2026-11-24 from Appium Inspector (screenshot of source tree).
+     Screen: Hub -> tap "View our refund policy" tile -> bottom sheet asking which advisor's policy to open.
+     FLATTENED: original nesting, bounds and clickable/selected attributes were NOT captured.
+     NOTE: the sheet title "Refund Policy" is NOT unique to the policy page; never use it as the policy-page anchor. -->
+<hierarchy screen="refund-policy-advisor-picker-sheet" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.widget.FrameLayout/>
+  <android.widget.FrameLayout/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View content-desc="Refund Policy"/>
+  <android.view.View/>
+  <android.widget.ImageView content-desc="Fund Advisor"/>
+  <android.widget.ImageView content-desc="Stock Advisor"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

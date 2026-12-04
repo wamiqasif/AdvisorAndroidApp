@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Audit Status capture: 01-advisor-picker-sheet.xml. Captured 2026-11-25 from Appium Inspector.
+     Bottom sheet after tapping Hub tile "View our audit status". Sheet title "Audit Status" is NOT unique to the audit page; never use it as the page anchor. Runtime also reports a "Scrim" backdrop node.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="audit-status-advisor-picker-sheet" complete="false">
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View content-desc="Audit Status"/>
+  <android.view.View/>
+  <android.widget.ImageView content-desc="Fund Advisor"/>
+  <android.widget.ImageView content-desc="Stock Advisor"/>
+  <android.view.View/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

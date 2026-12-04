@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 06-transaction-history-your-orders.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     SIP details -> "View past instalments" -> Transaction History, tab "Your Orders" (default, scoped to the SIP: fund name + "SIP ID ..." header).
+     NO asset tabs (no "Funds" tab) and NO "Update Transactions" here. Rows = android.view.View, desc "<d MMMM, yyyy>\n<status>\n<fund>\n<type>\n<amount>".
+     Controls: ImageView "Sort", ImageView "Filters". Link ImageView "Your SIPs/SWPs/STPs".
+     Row/field VALUES (dates, statuses, fund names, amounts, IDs) are LIVE DATA: read at runtime, never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="transaction-history-your-orders" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView content-desc="Manish Khatri, Shows investor selection list"/>
+  <android.view.View content-desc="Transaction History"/>
+  <android.view.View/>
+  <android.view.View content-desc="Your Orders, tab 1 of 2"/>
+  <android.view.View content-desc="All Transactions, tab 2 of 2"/>
+  <android.view.View content-desc="HDFC Balanced Advantage Fund Direct-Growth"/>
+  <android.view.View content-desc="SIP ID SYSTX202500003863446"/>
+  <android.widget.ScrollView/>
+  <android.widget.ImageView content-desc="Your SIPs/SWPs/STPs"/>
+  <android.view.View content-desc="22 January, 2026\nFailed\nHDFC Balanced Advantage Fund Direct-Growth\nSIP Investment\n₹100.00"/>
+  <android.view.View content-desc="22 December, 2025\nFailed\nHDFC Balanced Advantage Fund Direct-Growth\nSIP Investment\n₹100.00"/>
+  <android.view.View content-desc="12 November, 2025\nFailed\nHDFC Balanced Advantage Fund Direct-Growth\nSIP Investment\n₹100.00"/>
+  <android.view.View content-desc="12 November, 2025\nPending\nHDFC Balanced Advantage Fund Direct-Growth\nSIP Registration\n₹100.00"/>
+  <android.widget.ImageView content-desc="Sort"/>
+  <android.view.View content-desc="|"/>
+  <android.widget.ImageView content-desc="Filters"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

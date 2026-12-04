@@ -1,6 +1,6 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
@@ -41,7 +41,6 @@ import java.util.regex.Pattern;
  */
 public class ReportsPage {
 
-    private static final String ADVISOR_PACKAGE = "com.valueresearch.advisor";
     private static final String NAVIGATION_BUILD = "REPORTS_NAV_V5_20260731_1220";
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
 
@@ -77,9 +76,12 @@ public class ReportsPage {
                     .toFormatter(Locale.ENGLISH);
 
     private final AndroidDriver driver;
+    // The package under test (prod, QA or dev), resolved once from the session; never hardcoded.
+    private final String advisorPackage;
 
     public ReportsPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorPackage = AppPackageResolver.resolve(driver);
     }
 
     private void logLoadedClassLocation() {
@@ -112,10 +114,6 @@ public class ReportsPage {
         }
 
         ensureAdvisorAppActive();
-
-        ReportLogger.step("Checking Advisor login/session");
-        new AuthHelper(driver).ensureLoggedIn();
-        ReportLogger.pass("Advisor login/session confirmed");
 
         tapBottomPortfolioTab();
         waitForPortfolioLanding();
@@ -950,12 +948,12 @@ public class ReportsPage {
     private void ensureAdvisorAppActive() {
         try {
             String currentPackage = driver.getCurrentPackage();
-            if (ADVISOR_PACKAGE.equals(currentPackage)) {
+            if (advisorPackage.equals(currentPackage)) {
                 return;
             }
 
             Map<String, Object> args = new HashMap<>();
-            args.put("appId", ADVISOR_PACKAGE);
+            args.put("appId", advisorPackage);
             driver.executeScript("mobile: activateApp", args);
             sleep(1200);
         } catch (Exception e) {

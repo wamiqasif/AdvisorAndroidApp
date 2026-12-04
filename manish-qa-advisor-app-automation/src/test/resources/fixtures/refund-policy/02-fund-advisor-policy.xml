@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Refund Policy capture: 02-fund-advisor-policy.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     Screen: Hub "View our refund policy" -> bottom sheet -> "Fund Advisor" -> policy opens in an in-app WebView.
+     FLATTENED: original nesting, bounds and clickable/selected attributes were NOT captured.
+     The policy text is rendered inside android.webkit.WebView and is NOT present in the native tree.
+     The ImageView after "Go back" is the "X" close button (no content-desc). -->
+<hierarchy screen="fund-advisor-refund-policy" complete="false">
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.webkit.WebView/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

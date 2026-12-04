@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 04-fund-details-who-should-invest.xml. Captured 2026-11-26 from Appium Inspector.
+     Fund Details page scrolled to "Who should invest?" (end state of FD_007). NOTE: no "Go back" node and no bottom nav in this state,
+     so a "known navigation" check based on those fails here. Positive Fund Details anchors: sticky bottom View "Invest" + "More" together with any
+     section header ("SEBI Riskometer", "Who should invest?", "Where does it invest?"). DANGER: "Invest" is a transaction action. NEVER tap it.
+     Bullet texts under "Who should invest?" are fund-category content: assert the header + ≥1 bullet, not exact wording.
+     Values (portfolio value, amounts, %, fund names, ratings, weights, investor name) are LIVE DATA: never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="fund-details-who-should-invest" complete="false">
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Very High"/>
+  <android.view.View content-desc="SEBI Riskometer"/>
+  <android.view.View content-desc="Who should invest?"/>
+  <android.view.View content-desc="Such thematic funds are suitable for investors:"/>
+  <android.view.View content-desc="Seeking exposure to stocks with a focus on fund's stated investment theme"/>
+  <android.view.View content-desc="Aiming for long term wealth creation"/>
+  <android.view.View content-desc="With a 5+ year investment horizon"/>
+  <android.view.View content-desc="Who are at ease with the market's ups and downs"/>
+  <android.view.View content-desc="Note:"/>
+  <android.view.View content-desc="Invest only through SIP"/>
+  <android.view.View content-desc="Where does it invest?"/>
+  <android.view.View content-desc="More"/>
+  <android.view.View/>
+  <android.view.View content-desc="Invest"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

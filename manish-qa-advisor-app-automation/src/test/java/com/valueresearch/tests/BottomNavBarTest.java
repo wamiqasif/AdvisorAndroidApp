@@ -3,13 +3,72 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.BottomNavBarPage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import org.testng.annotations.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
+import java.util.Locale;
+
+/**
+ * VRSA Bottom Navigation Bar automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ */
 public class BottomNavBarTest extends BaseTest {
+
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. Every case starts from Hub.
+     */
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareBottomNavAccount(@Optional("PASSWORD") String loginMethod) {
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
 
     @Test(priority = 1)
     public void BN_001_VerifyFundsTabOpens() {
@@ -20,8 +79,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_001 - Verify Funds bottom tab opens");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyFundsTabOpens();
         markPassed("BN_001 - Funds bottom tab validated successfully");
     }
@@ -35,8 +92,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_002 - Verify Stocks bottom tab opens");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyStocksTabOpens();
         markPassed("BN_002 - Stocks bottom tab validated successfully");
     }
@@ -50,8 +105,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_003 - Verify Portfolio bottom tab opens");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyPortfolioTabOpens();
         markPassed("BN_003 - Portfolio bottom tab validated successfully");
     }
@@ -65,8 +118,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_004 - Verify Hub bottom tab opens");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyHubTabOpens();
         markPassed("BN_004 - Hub bottom tab validated successfully");
     }
@@ -80,8 +131,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_005 - Verify all bottom nav labels are visible");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyAllBottomNavLabelsVisible();
         markPassed("BN_005 - All bottom nav labels validated successfully");
     }
@@ -95,8 +144,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_006 - Verify active tab/content changes after each tap");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyActiveTabChangesAfterEachTap();
         markPassed("BN_006 - Active tab/content change validated successfully");
     }
@@ -110,8 +157,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_007 - Negative selected Funds tab re-tap validation");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifySelectedFundsTabRetapDoesNotCrashOrNavigateUnexpectedly();
         markPassed("BN_007 - Selected Funds tab re-tap validation passed");
     }
@@ -125,8 +170,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_008 - Verify rapid bottom tab switching stability");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyRapidBottomTabSwitchingStability();
         markPassed("BN_008 - Rapid bottom tab switching stability validated successfully");
     }
@@ -140,8 +183,6 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_009 - Verify no crash/ANR after bottom nav switching");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyNoCrashOrAnrAfterBottomNavSwitching();
         markPassed("BN_009 - No crash/ANR after bottom nav switching validated successfully");
     }
@@ -155,28 +196,8 @@ public class BottomNavBarTest extends BaseTest {
         );
 
         ReportLogger.step("Starting test case: BN_010 - Verify final navigation returns to Funds tab");
-        prepareLoggedInState();
-
         getBottomNavBarPage().verifyReturnToFundsTab();
         markPassed("BN_010 - Final navigation to Funds tab validated successfully");
-    }
-
-    /**
-     * This is intentionally called inside every test after the Extent test is
-     * created. If BaseTest recovered the emulator/UiAutomator2 before the test,
-     * the app may be on the PIN screen. AuthHelper restores the logged-in state
-     * before any bottom-navigation action is attempted.
-     */
-    private void prepareLoggedInState() {
-        if (driver == null) {
-            throw new IllegalStateException(
-                    "AndroidDriver is null before Bottom Navigation test preparation."
-            );
-        }
-
-        ReportLogger.step("Checking/restoring Advisor app login/session state");
-        new AuthHelper(driver).ensureLoggedIn();
-        ReportLogger.pass("Advisor login/session confirmed for this test");
     }
 
     /**
@@ -185,7 +206,7 @@ public class BottomNavBarTest extends BaseTest {
      * the dead AndroidDriver session.
      */
     private BottomNavBarPage getBottomNavBarPage() {
-        return new BottomNavBarPage(driver);
+        return new BottomNavBarPage(driver, accountSession);
     }
 
     private void createExtentTest(String caseId, String title, String validation) {

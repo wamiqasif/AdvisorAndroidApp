@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stories & Videos capture: 01-fund-advisor-list.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     FLATTENED: original nesting, bounds and selected/checked/clickable attributes were NOT captured.
+     "\n" inside content-desc is a literal line break in the app (Inspector shows it as \n). -->
+<hierarchy screen="fund-advisor-list" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.HorizontalScrollView/>
+  <android.view.View content-desc="Fund Advisor's Note, tab 1 of 3"/>
+  <android.view.View content-desc="Fund Advisor Live, tab 2 of 3"/>
+  <android.view.View content-desc="Quick Guides, tab 3 of 3"/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View content-desc="Stories &amp; Videos"/>
+  <android.widget.ScrollView/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+  <android.widget.ImageView content-desc="Hub"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

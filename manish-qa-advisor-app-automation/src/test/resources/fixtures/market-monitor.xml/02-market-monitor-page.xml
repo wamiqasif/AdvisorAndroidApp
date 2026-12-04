@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 02-market-monitor-page.xml. Captured 2026-11-25 from Appium Inspector.
+     Screen opened by Hub tile "Open Market Monitor screen": Quick Search card + Market Monitor section (formerly on Stocks home).
+     Filters (Views): All / Indian / Global. Period tabs (Views): Trailing / Annual / Quarterly / Monthly.
+     Table: first column header ImageView "Index"; period column headers are ImageViews inside a HorizontalScrollView and
+     only the on-screen ones are exposed (one capture showed 1 Day / YTD / 1 Week, another 1 Week / 1 Month / 3 Months / 1 Year;
+     merged here). Column headers depend on the period tab + horizontal scroll position. Row data (index names, values) is live data:
+     never assert values. Bottom nav is visible on this screen.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="market-monitor-page" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Quick Search"/>
+  <android.view.View content-desc="Search any stock for comprehensive research, analysis, and expert ratings"/>
+  <android.widget.ImageView/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Market Monitor"/>
+  <android.view.View/>
+  <android.view.View content-desc="All"/>
+  <android.view.View content-desc="Indian"/>
+  <android.view.View content-desc="Global"/>
+  <android.view.View content-desc="Trailing"/>
+  <android.view.View content-desc="Annual"/>
+  <android.view.View content-desc="Quarterly"/>
+  <android.view.View content-desc="Monthly"/>
+  <android.widget.ImageView content-desc="Index"/>
+  <android.view.View/>
+  <android.widget.ImageView content-desc="1 Day"/>
+  <android.widget.ImageView content-desc="YTD"/>
+  <android.widget.ImageView content-desc="1 Week" clickable="true" bounds="[490,1470][553,1575]"/>
+  <android.widget.ImageView content-desc="1 Month"/>
+  <android.widget.ImageView content-desc="3 Months"/>
+  <android.widget.ImageView content-desc="1 Year"/>
+  <android.view.View/>
+  <android.widget.HorizontalScrollView/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+  <android.widget.ImageView content-desc="Hub"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

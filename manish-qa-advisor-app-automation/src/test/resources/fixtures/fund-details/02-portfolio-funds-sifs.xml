@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 02-portfolio-funds-sifs.xml. Captured 2026-11-26 from Appium Inspector.
+     Portfolio bottom-nav tab. Inner tabs (HorizontalScrollView, 8 total; only on-screen ones exposed): "Summary, tab 1 of 8",
+     "Funds / SIFs, tab 2 of 8", "Stocks & ETFs, tab 3 of 8", "NPS, tab 4 of 8", ... Use descriptionStartsWith("Funds / SIFs") etc., never the
+     "tab N of 8" suffix and never bare "Funds" (that is the bottom-nav ImageView). Investor selector Button "<name>, Shows investor selection list".
+     DANGER: "Update <tab> Holdings" Buttons start a real holdings import. NEVER tap them.
+     Funds / SIFs tab: summary (Current, Invested, 1D Change, All Time Returns), "Sort By", fund cards as Views with desc
+     "<fund name>\n<plan>[\n<rating text>]" (e.g. "Unrated"); "Show completely sold investments" checkbox. Tap a fund card to open its Fund Details.
+     Values (portfolio value, amounts, %, fund names, ratings, weights, investor name) are LIVE DATA: never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="portfolio-funds-sifs" complete="false">
+  <android.widget.HorizontalScrollView/>
+  <android.view.View content-desc="Summary, tab 1 of 8" bounds="[32,427][363,557]"/>
+  <android.view.View content-desc="Funds / SIFs, tab 2 of 8"/>
+  <android.view.View content-desc="Stocks &amp; ETFs, tab 3 of 8"/>
+  <android.view.View content-desc="NPS, tab 4 of 8"/>
+  <android.widget.Button content-desc="Seema Khatri, Shows investor selection list"/>
+  <android.widget.Button content-desc="Update Funds / SIFs Holdings"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Current"/>
+  <android.widget.ImageView content-desc="All Time Returns"/>
+  <android.view.View content-desc="₹6.66 L"/>
+  <android.view.View content-desc="₹+1.86 L"/>
+  <android.view.View content-desc="Invested"/>
+  <android.view.View content-desc="1D Change" bounds="[640,844][1210,896]"/>
+  <android.view.View content-desc="₹4.80 L"/>
+  <android.view.View content-desc="₹+7,145 "/>
+  <android.view.View content-desc="(1.08%)"/>
+  <android.widget.ImageView content-desc="Sort By"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Current"/>
+  <android.view.View content-desc="(Invested)"/>
+  <android.view.View content-desc="HDFC Pharma And Healthcare Reg-G\nRegular plan"/>
+  <android.view.View content-desc="SBI Energy Opportunities Reg-G\nRegular plan\nUnrated"/>
+  <android.view.View content-desc="All numbers are in Indian Rupee (₹)"/>
+  <android.view.View content-desc="Show completely sold investments"/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+  <android.widget.ImageView content-desc="Hub"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

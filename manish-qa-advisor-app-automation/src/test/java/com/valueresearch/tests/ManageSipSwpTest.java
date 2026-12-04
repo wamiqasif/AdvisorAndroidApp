@@ -3,26 +3,139 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.Status;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.ManageSipSwpPage;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
+import com.valueresearch.utils.ModuleScreenKeeper;
 import com.valueresearch.utils.ReportLogger;
 import org.testng.SkipException;
+import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 import org.testng.annotations.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Locale;
 
+/**
+ * VRSA Manage SIP/SWP automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ *
+ * MSS_001 opens the module from Hub and the dependent cases continue on the screen the previous case left
+ * open. Whenever the account session is re-prepared and the module is no longer open (relaunch/recovery),
+ * the next case re-opens Manage SIP/SWP from Hub instead of assuming it is still open.
+ */
 public class ManageSipSwpTest extends BaseTest {
 
-    private static final String DEFAULT_INVESTOR_NAME = "Manish Khatri";
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
 
+    private final ModuleScreenKeeper manageSipSwpScreen =
+            new ModuleScreenKeeper(() -> new ManageSipSwpPage(driver).isModuleScreenVisible());
+
+    private AdvisorAccountSession accountSession;
     private ManageSipSwpPage manageSipSwpPage;
 
+    /** Investor for the SIP-data cases (config key sipTestInvestorName). */
+    private String sipTestInvestor;
+
+    /** Set when set-up could not reach the module; the case then fails with this message instead of cascading skips. */
+    private String setupFailure;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        sipTestInvestor = ManageSipSwpPage.configuredInvestor();
+        accountSession = null;
+        manageSipSwpScreen.markClosed();
+    }
+
+    /**
+     * Prepares the regression account and the Manage SIP/SWP screen for each case. A failure here is recorded and
+     * reported by the case itself (see startExtentCase) so one broken set-up never skips the cases after it.
+     */
     @BeforeMethod(alwaysRun = true)
-    public void setUpManageSipSwpPage() {
-        manageSipSwpPage = new ManageSipSwpPage(driver);
+    @Parameters("loginMethod")
+    public void setUpManageSipSwpPage(Method testMethod, @Optional("PASSWORD") String loginMethod) {
+        manageSipSwpPage = null;
+        setupFailure = null;
+        AuthHelper.LoginMethod selectedMethod;
+        try {
+            selectedMethod = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+            manageSipSwpScreen.markClosed();
+        }
+
+        ManageSipSwpPage page = new ManageSipSwpPage(driver);
+        manageSipSwpPage = page;
+        try {
+            restoreModuleScreenLeftByPreviousCase(page);
+            prepareAccountSession(selectedMethod);
+            if (!manageSipSwpScreen.wasKeptByLastPrepare()) {
+                // prepare() ended on Hub: the module is closed. MSS_001 opens it itself; later cases re-open it here.
+                manageSipSwpScreen.markClosed();
+                if (!testMethod.getName().startsWith("MSS_001_")) {
+                    page.openManageSipSwpFromHub();
+                    manageSipSwpScreen.markOpened();
+                }
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            // A set-up failure must fail this one case, not skip the rest of the class (TestNG skips after a failed
+            // configuration method). The next case starts from a fresh session check.
+            accountSession.invalidate();
+            manageSipSwpScreen.markClosed();
+            setupFailure = "Set-up before " + testMethod.getName() + " could not reach Manage SIP/SWP: "
+                    + failure.getClass().getSimpleName() + ": " + failure.getMessage();
+            ReportLogger.info(setupFailure);
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
+
+    /**
+     * The previous case may have left the module on a deeper screen. One back with a wait, then the Hub tile, then an
+     * app restart (see {@link ManageSipSwpPage#restoreListingForSetUp()}), so prepare() never has to unwind it.
+     */
+    private void restoreModuleScreenLeftByPreviousCase(ManageSipSwpPage page) {
+        if (!manageSipSwpScreen.isOpened() || page.isModuleScreenVisible()) {
+            return;
+        }
+        if (!page.restoreListingForSetUp()) {
+            // The app was restarted: prepare() handles the PIN and ends on Hub, then the module is reopened.
+            manageSipSwpScreen.markClosed();
+        }
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. The current Manage SIP/SWP screen is kept only when the
+     * verified session is still inside the module; otherwise the module is re-opened from Hub.
+     */
+    private void prepareAccountSession(AuthHelper.LoginMethod selectedMethod) {
+        try {
+            manageSipSwpScreen.beginPrepare();
+            accountSession.prepare(MODULE_ACCOUNT, selectedMethod, manageSipSwpScreen::shouldKeepScreen);
+        } catch (IllegalStateException lateSecurityPrompt) {
+            // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+            if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                throw lateSecurityPrompt;
+            }
+            ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+            accountSession.invalidate();
+            manageSipSwpScreen.markClosed();
+            manageSipSwpScreen.beginPrepare();
+            accountSession.prepare(MODULE_ACCOUNT, selectedMethod, manageSipSwpScreen::shouldKeepScreen);
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
     }
 
     @Test(priority = 1, description = "Open Manage SIP/SWP module from Hub")
@@ -36,15 +149,11 @@ public class ManageSipSwpTest extends BaseTest {
         ReportLogger.step("Validation: Open Hub, tap Manage SIP/SWP, and verify Your SIPs/SWPs page opens");
         ReportLogger.step("Starting test case: MSS_001 - Open Manage SIP/SWP from Hub");
 
-        ReportLogger.step("Checking Advisor login/session");
-        AuthHelper authHelper = new AuthHelper(driver);
-        authHelper.ensureLoggedIn();
-        ReportLogger.pass("Advisor login/session confirmed");
-
         runFirstAvailablePageMethod(
                 "Open Manage SIP/SWP from Hub",
                 method("openManageSipSwpFromHub")
         );
+        manageSipSwpScreen.markOpened();
 
         ReportLogger.pass("MSS_001 - Manage SIP/SWP opened successfully");
         markExtentCasePassed("MSS_001", "Open Manage SIP/SWP from Hub");
@@ -84,16 +193,15 @@ public class ManageSipSwpTest extends BaseTest {
         startExtentCase(
                 "MSS_003",
                 "Change investor from dropdown",
-                "Open Choose Investor bottom sheet and select " + DEFAULT_INVESTOR_NAME
+                "Open Choose Investor bottom sheet and select " + sipTestInvestor
         );
 
-        ReportLogger.step("Validation: Open Choose Investor bottom sheet and select " + DEFAULT_INVESTOR_NAME);
+        ReportLogger.step("Validation: Open Choose Investor bottom sheet and select " + sipTestInvestor);
         ReportLogger.step("Starting test case: MSS_003 - Change investor from dropdown");
 
         runFirstAvailablePageMethod(
                 "Change investor from dropdown",
-                method("changeInvestorFromManageSipSwpDropdown", new Class<?>[]{String.class}, DEFAULT_INVESTOR_NAME),
-                method("changeInvestorFromDropdown")
+                method("changeInvestorFromDropdown", new Class<?>[]{String.class}, sipTestInvestor)
         );
 
         ReportLogger.pass("MSS_003 - Investor dropdown validated successfully");
@@ -114,6 +222,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Validate visible SIP card fund name, amount pattern and tag if exposed");
         ReportLogger.step("Starting test case: MSS_004 - Verify SIP card data");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify SIP card data",
@@ -126,7 +235,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 5,
-            dependsOnMethods = "MSS_004_VerifySipCardData",
             description = "Open SIP details and validate details"
     )
     public void MSS_005_OpenSipDetailsAndValidateDetails() {
@@ -138,6 +246,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Open first visible SIP card and validate SIP details page with live value capture");
         ReportLogger.step("Starting test case: MSS_005 - Open SIP details and validate details");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Open SIP details and validate details",
@@ -150,18 +259,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 6,
-            dependsOnMethods = "MSS_005_OpenSipDetailsAndValidateDetails",
             description = "Open View past investments and validate Transaction History"
     )
     public void MSS_006_OpenPastInvestmentsAndValidateTransactionHistory() {
         startExtentCase(
                 "MSS_006",
                 "Open past investments and validate Transaction History",
-                "Tap View past instalments/investments and validate Transaction History tabs/filters"
+                "Tap View past instalments once and validate Transaction History: Your Orders (SIP header, Sort/Filters, no asset tabs) and, under All Transactions, the Funds filter showing rows or an empty state"
         );
 
-        ReportLogger.step("Validation: Tap View past investments and validate Transaction History tabs/filters");
+        ReportLogger.step("Validation: Your Orders structure; All Transactions > Funds shows rows or an empty state");
         ReportLogger.step("Starting test case: MSS_006 - Open past investments and validate Transaction History");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Open past investments and validate Transaction History",
@@ -174,7 +283,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 7,
-            dependsOnMethods = "MSS_006_OpenPastInvestmentsAndValidateTransactionHistory",
             description = "Return from Transaction History to SIP details"
     )
     public void MSS_007_ReturnBackToSipDetails() {
@@ -186,6 +294,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Press back from Transaction History and verify SIP details page is restored");
         ReportLogger.step("Starting test case: MSS_007 - Return back to SIP details");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Return back to SIP details",
@@ -198,7 +307,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 8,
-            dependsOnMethods = "MSS_007_ReturnBackToSipDetails",
             description = "Return from SIP details to Your SIPs/SWPs listing"
     )
     public void MSS_008_ReturnBackToSipSwpListing() {
@@ -210,6 +318,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Press back from SIP details and verify Your SIPs/SWPs listing page is restored");
         ReportLogger.step("Starting test case: MSS_008 - Return back to SIP/SWP listing");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Return back to SIP/SWP listing",
@@ -220,9 +329,10 @@ public class ManageSipSwpTest extends BaseTest {
         markExtentCasePassed("MSS_008", "Return back to SIP/SWP listing");
     }
 
+    // No dependsOnMethods: an empty SWP tab is a valid result, so this must not be skipped by the SIP-data chain.
+    // verifySwpTabSwitch() re-opens Your SIPs/SWPs itself when the listing is not visible.
     @Test(
             priority = 9,
-            dependsOnMethods = "MSS_008_ReturnBackToSipSwpListing",
             description = "Verify SWP tab switch"
     )
     public void MSS_009_VerifySwpTabSwitch() {
@@ -246,7 +356,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 10,
-            dependsOnMethods = "MSS_009_VerifySwpTabSwitch",
             description = "Verify SIP action buttons visible only"
     )
     public void MSS_010_VerifyActionButtonsVisibleOnly() {
@@ -258,6 +367,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Open SIP details again and validate Invest more and Cancel SIP buttons are visible only. Cancel SIP is not tapped.");
         ReportLogger.step("Starting test case: MSS_010 - Verify action buttons visible only");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify SIP action buttons visible only",
@@ -270,7 +380,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 11,
-            dependsOnMethods = "MSS_010_VerifyActionButtonsVisibleOnly",
             description = "Verify strict SIP details field mapping"
     )
     public void MSS_011_VerifyStrictSipDetailsFieldMapping() {
@@ -282,6 +391,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Strictly map SIP details labels to their correct values");
         ReportLogger.step("Starting test case: MSS_011 - Verify strict SIP details field mapping");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify strict SIP details field mapping",
@@ -294,18 +404,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 12,
-            dependsOnMethods = "MSS_011_VerifyStrictSipDetailsFieldMapping",
             description = "Verify past instalments list and applied filter"
     )
     public void MSS_012_VerifyPastInstalmentsListAndAppliedFilter() {
         startExtentCase(
                 "MSS_012",
                 "Verify past instalments list and applied filter",
-                "Open View past instalments and verify Transaction History controls, applied SIP/fund/folio filters and first visible SIP transaction row"
+                "Open View past instalments; Your Orders rows are all for the SIP's fund and the first row is well-formed; the Funds filter is checked under All Transactions"
         );
 
-        ReportLogger.step("Validation: Verify past instalments list, applied filters and first visible transaction row");
+        ReportLogger.step("Validation: SIP-scoped rows on Your Orders; Funds filter under All Transactions");
         ReportLogger.step("Starting test case: MSS_012 - Verify past instalments list and applied filter");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify past instalments list and applied filter",
@@ -318,18 +428,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 13,
-            dependsOnMethods = "MSS_012_VerifyPastInstalmentsListAndAppliedFilter",
             description = "Open first past instalment and validate transaction details"
     )
     public void MSS_013_OpenFirstPastInstalmentAndValidateTransactionDetails() {
         startExtentCase(
                 "MSS_013",
                 "Open first past instalment and validate transaction details",
-                "Open first visible SIP transaction row and validate amount, investor, transaction type, date, folio, units/source details"
+                "Open the first Your Orders row and validate status, investor, amount and detail fields; Failed/Cancelled: Edit absent and Need help? present"
         );
 
-        ReportLogger.step("Validation: Open first past instalment and validate transaction detail page");
+        ReportLogger.step("Validation: Transaction detail fields and the status-dependent actions (nothing is tapped)");
         ReportLogger.step("Starting test case: MSS_013 - Open first past instalment and validate transaction details");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Open first past instalment and validate transaction details",
@@ -342,18 +452,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 14,
-            dependsOnMethods = "MSS_013_OpenFirstPastInstalmentAndValidateTransactionDetails",
             description = "Verify transaction detail action buttons visible only"
     )
     public void MSS_014_VerifyTransactionDetailActionButtonsVisibleOnly() {
         startExtentCase(
                 "MSS_014",
                 "Verify transaction detail action buttons visible only",
-                "Verify Edit and Delete buttons are visible on transaction detail page but do not tap them"
+                "Open the first transaction row; Failed/Cancelled: Edit absent and Need help? present; other statuses: Edit visible (TODO(prd-edit-statuses)). Nothing is tapped"
         );
 
-        ReportLogger.step("Validation: Verify Edit/Delete visible only. No edit/delete action will be tapped.");
+        ReportLogger.step("Validation: Edit/Need help? by transaction status. Edit and Need help? are never tapped.");
         ReportLogger.step("Starting test case: MSS_014 - Verify transaction detail action buttons visible only");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify transaction detail action buttons visible only",
@@ -366,7 +476,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 15,
-            dependsOnMethods = "MSS_014_VerifyTransactionDetailActionButtonsVisibleOnly",
             description = "Return from transaction detail to SIP details"
     )
     public void MSS_015_ReturnBackFromTransactionDetailToSipDetails() {
@@ -378,6 +487,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Return from transaction detail to SIP details page");
         ReportLogger.step("Starting test case: MSS_015 - Return from transaction detail to SIP details");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Return from transaction detail to SIP details",
@@ -391,7 +501,6 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 16,
-            dependsOnMethods = "MSS_015_ReturnBackFromTransactionDetailToSipDetails",
             description = "Verify Transaction History Sort bottom sheet"
     )
     public void MSS_016_VerifyTransactionHistorySortBottomSheet() {
@@ -403,6 +512,7 @@ public class ManageSipSwpTest extends BaseTest {
 
         ReportLogger.step("Validation: Open Sort bottom sheet from Transaction History and close it safely");
         ReportLogger.step("Starting test case: MSS_016 - Verify Transaction History Sort bottom sheet");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify Transaction History Sort bottom sheet",
@@ -415,18 +525,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 17,
-            dependsOnMethods = "MSS_016_VerifyTransactionHistorySortBottomSheet",
             description = "Verify Transaction History Filters screen"
     )
     public void MSS_017_VerifyTransactionHistoryFiltersScreen() {
         startExtentCase(
                 "MSS_017",
                 "Verify Transaction History Filters screen",
-                "Open Filters/Add Filter from Transaction History, validate filter categories/actions and return safely"
+                "Open Filters, check the options of Date/Fund Name/Transaction Type/Status, select one Status, Apply Filters and verify the rows all have that status (or an empty state)"
         );
 
-        ReportLogger.step("Validation: Open Filters screen from Transaction History and verify filter controls");
+        ReportLogger.step("Validation: Add Filter category options; apply one Status and check the filtered rows");
         ReportLogger.step("Starting test case: MSS_017 - Verify Transaction History Filters screen");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify Transaction History Filters screen",
@@ -439,18 +549,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 18,
-            dependsOnMethods = "MSS_017_VerifyTransactionHistoryFiltersScreen",
             description = "Verify Update Transactions page and return"
     )
     public void MSS_018_VerifyUpdateTransactionsPageAndReturn() {
         startExtentCase(
                 "MSS_018",
                 "Verify Update Transactions page and return",
-                "Open Update Transactions from Transaction History, validate update/import page and return without starting import"
+                "All Transactions > Update Transactions: verify the import page anchors, log Imports Available and the investor shown, return by back. The import is never started"
         );
 
-        ReportLogger.step("Validation: Open Update Transactions page and return without starting import");
+        ReportLogger.step("Validation: Update Transactions anchors, then back to Transaction History. Update Mutual Fund Holdings is never tapped.");
         ReportLogger.step("Starting test case: MSS_018 - Verify Update Transactions page and return");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify Update Transactions page and return",
@@ -463,18 +573,18 @@ public class ManageSipSwpTest extends BaseTest {
 
     @Test(
             priority = 19,
-            dependsOnMethods = "MSS_018_VerifyUpdateTransactionsPageAndReturn",
             description = "Verify Transaction History Sort apply"
     )
     public void MSS_019_VerifyTransactionHistorySortApply() {
         startExtentCase(
                 "MSS_019",
                 "Verify Transaction History Sort apply",
-                "Open Sort, select a safe visible sort option when exposed, apply/done and verify transaction list remains valid"
+                "Open Sort, select a safe visible sort option when exposed, apply/done, wait for rows to reappear and verify every row is well-formed"
         );
 
-        ReportLogger.step("Validation: Apply a safe Sort option and verify Transaction History remains valid");
+        ReportLogger.step("Validation: Apply a safe Sort option; rows reappear (else \"No rows after sort\") and are well-formed");
         ReportLogger.step("Starting test case: MSS_019 - Verify Transaction History Sort apply");
+        prepareSipDataCase();
 
         runFirstAvailablePageMethod(
                 "Verify Transaction History Sort apply",
@@ -506,6 +616,21 @@ public class ManageSipSwpTest extends BaseTest {
                         + "<b>Scenario:</b> " + title + "<br>"
                         + "<b>Validation:</b> " + validation
         );
+
+        if (setupFailure != null) {
+            throw new AssertionError(setupFailure);
+        }
+    }
+
+    /**
+     * Start state of every SIP-data case: the configured investor is selected, and the SIP tab has a card.
+     * An empty SIP tab skips the case (no active SIP is an account-state result, not a failure).
+     */
+    private void prepareSipDataCase() {
+        manageSipSwpPage.selectInvestor(sipTestInvestor);
+        if (!manageSipSwpPage.hasActiveSips()) {
+            throw new SkipException("No active SIP for " + sipTestInvestor);
+        }
     }
 
     private void markExtentCasePassed(String caseId, String title) {

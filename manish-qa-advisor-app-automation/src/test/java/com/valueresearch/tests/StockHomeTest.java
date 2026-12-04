@@ -22,10 +22,11 @@ import java.lang.reflect.Method;
 import java.util.Locale;
 
 /**
- * Stocks home page (Stocks bottom tab) - active VRSA subscriber.
- * Account: testEmail / testEmailPass from config.properties (AuthHelper.Account.DEFAULT).
+ * Stocks home page (Stocks bottom tab).
+ * SH_* (stock-home.xml): active VRSA subscriber - testEmail / testEmailPass (AuthHelper.Account.DEFAULT).
+ * SL_* (stock-home-lapsed.xml, groups = "lapsed-user"): lapsed VRSA user - LapsedUserEmail / LapsedUserPass
+ * (AuthHelper.Account.LAPSED_USER), per the PRD "Lapsed user variant".
  * Every case starts on Hub, opens the Stocks tab and finishes on Hub.
- * Lapsed-user cases can be added later with groups = "lapsed-user".
  */
 public class StockHomeTest extends BaseTest {
 
@@ -284,6 +285,88 @@ public class StockHomeTest extends BaseTest {
         stockHomePage.navigateBackToHub();
 
         markPassed("SH_015", "Upward arrow returned to the top of Stocks home, returned to Hub");
+    }
+
+    // =========================================================
+    // Lapsed user (PRD: Lapsed user variant) - stock-home-lapsed.xml
+    // =========================================================
+
+    @Test(priority = 101, groups = "lapsed-user",
+            description = "Lapsed user: header and own portfolio data are shown normally")
+    public void SL_001_LapsedHeaderAndPortfolioShownNormally() {
+        logValidation("SL_001",
+                "Lapsed user opens the Stocks tab: the header shows the investor picker, bell and search; Portfolio Value and 1D change (or the import widget when holdings are not imported) show normally, not gated, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyLapsedHeaderAndPortfolio();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_001", "Lapsed header and own portfolio data shown normally, returned to Hub");
+    }
+
+    @Test(priority = 102, groups = "lapsed-user",
+            description = "Lapsed user: import or update portfolio widget works as for an active user (if shown)")
+    public void SL_002_LapsedPortfolioWidgetIfShown() {
+        logValidation("SL_002",
+                "If the import widget is shown, open the import flow and go back; else if the Outdated Stocks Portfolio card is shown, Update Stocks Portfolio opens Update Transactions on Stocks & ETFs; if neither is shown the case passes, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyLapsedPortfolioWidgetIfPresent();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_002", "Lapsed import/update widget verified (or not shown), returned to Hub");
+    }
+
+    @Test(priority = 103, groups = "lapsed-user",
+            description = "Lapsed user: recommendation identities are blurred and the subscription card opens the purchase flow")
+    public void SL_003_LapsedRecommendationsGated() {
+        logValidation("SL_003",
+                "Scroll to Latest Recommendations: recommendation identities are blurred (or not exposed), a subscription card is shown in the section, its CTA opens the purchase flow, go back, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyLapsedRecommendationsGated();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_003", "Lapsed recommendations gated and subscription card verified, returned to Hub");
+    }
+
+    @Test(priority = 104, groups = "lapsed-user",
+            description = "Lapsed user: Big Moves stock names are blurred, return percentages stay visible")
+    public void SL_004_LapsedBigMovesGated() {
+        logValidation("SL_004",
+                "Scroll to Big Moves: for Gainers and Losers, at most 5 movers, each return % visible and each stock name blurred (or not exposed); an empty list is allowed, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyLapsedBigMovesGated();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_004", "Lapsed Big Moves names gated with returns visible, returned to Hub");
+    }
+
+    @Test(priority = 105, groups = "lapsed-user",
+            description = "Lapsed user: Renew card in Latest Recommendations shows the expected copy and price")
+    public void SL_005_LapsedRenewCardContent() {
+        logValidation("SL_005",
+                "Scroll to Latest Recommendations: the Renew card shows 'Our research didn't stop. Your access did.', the subtitle and the 5 benefits, a 'Renew for \u20B9<price>' button matching the '\u20B9<price> for one year' line, and the sticky bar shows the same price with a Renew button, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyLapsedRenewCard();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_005", "Renew card copy, price and sticky Renew bar verified, returned to Hub");
+    }
+
+    @Test(priority = 106, groups = {"lapsed-user", "stock-home", "regression"},
+            description = "Lapsed user, investor who never started an import: insight carousel sits between Import Portfolio and Latest Recommendations")
+    public void SL_006_LapsedNotImportedInsightCards() {
+        logValidation("SL_006",
+                "Select the never-imported investor (Pratham Kumar) in the header picker: 'Import Portfolio' is shown and the 4-card insight carousel between it and Latest Recommendations shows the expected exposed text on all 4 cards (found by swiping the carousel), cards are not tapped, the previously selected investor is restored, return to Hub");
+
+        stockHomePage.openStocksHome();
+        stockHomePage.verifyNotImportedInsightCarousel();
+        stockHomePage.navigateBackToHub();
+
+        markPassed("SL_006", "Not-imported insight carousel verified (4 cards, position), returned to Hub");
     }
 
     @AfterMethod(alwaysRun = true)

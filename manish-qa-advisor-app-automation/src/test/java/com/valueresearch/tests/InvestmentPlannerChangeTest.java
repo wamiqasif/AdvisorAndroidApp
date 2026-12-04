@@ -3,6 +3,7 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.InvestmentPlannerChangePage;
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ExtentManager;
@@ -169,7 +170,7 @@ public class InvestmentPlannerChangeTest extends BaseTest {
 
     /** Closes and reopens the Advisor app so the next attempt starts from a clean PIN screen. */
     private void relaunchApp() {
-        String appPackage = resolveAppPackage();
+        String appPackage = AppPackageResolver.resolve(driver);
         try {
             driver.terminateApp(appPackage);
         } catch (RuntimeException ignored) {
@@ -180,15 +181,6 @@ public class InvestmentPlannerChangeTest extends BaseTest {
         } catch (RuntimeException relaunchFailure) {
             ReportLogger.info("App relaunch failed (" + describe(relaunchFailure) + "); the next attempt will recover");
         }
-    }
-
-    private String resolveAppPackage() {
-        Object capability = driver.getCapabilities().getCapability("appium:appPackage");
-        if (!(capability instanceof String) || ((String) capability).trim().isEmpty()) {
-            capability = driver.getCapabilities().getCapability("appPackage");
-        }
-        if (capability instanceof String && !((String) capability).trim().isEmpty()) return ((String) capability).trim();
-        return com.valueresearch.utils.ConfigReader.getOptional("appPackage", "com.valueresearch.advisor").trim();
     }
 
     private void restoreSessionTimings() {

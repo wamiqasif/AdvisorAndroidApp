@@ -1,21 +1,28 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.pages.components.AppExitGuard;
+import com.valueresearch.utils.AppPackageResolver;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.Rectangle;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class SearchBarPage {
 
@@ -28,6 +35,7 @@ public class SearchBarPage {
     // SUPER_FAST_NO_TREE_SCAN_PATCH_ACTIVE
 
     private final AndroidDriver driver;
+    private final AppExitGuard appExitGuard;
     private String advisorAppPackage = "";
 
     /*
@@ -48,6 +56,8 @@ public class SearchBarPage {
 
     public SearchBarPage(AndroidDriver driver) {
         this.driver = driver;
+        // Module root = the search screen; reopening the module = opening global search again.
+        this.appExitGuard = new AppExitGuard(driver, this::isSearchScreenVisibleFast, this::openGlobalSearchFromDashboardForSearch);
     }
 
     // =========================================================
@@ -55,18 +65,10 @@ public class SearchBarPage {
     // =========================================================
 
     public void captureAdvisorAppPackageForSearch() {
-        advisorAppPackage = getCurrentPackageSafely();
+        advisorAppPackage = AppPackageResolver.resolve(driver);
         ReportLogger.pass("Advisor app package captured: " + advisorAppPackage);
     }
 
-    public void ensureAdvisorAppLoggedInForSearch() {
-        ReportLogger.step("Checking Advisor app login/session state");
-
-        AuthHelper authHelper = new AuthHelper(driver);
-        authHelper.ensureLoggedIn();
-
-        ReportLogger.pass("Advisor app login/session confirmed");
-    }
 
 
 
@@ -287,7 +289,7 @@ public class SearchBarPage {
             try {
                 if (!advisorAppPackage.equals(getCurrentPackageSafely())) {
                     driver.activateApp(advisorAppPackage);
-                    sleep(500);
+                    waitUntil(() -> advisorAppPackage.equals(getCurrentPackageSafely()), ExecutionProfile.shortWait());
                 }
             } catch (Exception e) {
                 ReportLogger.debug("activateApp fallback failed: " + cleanError(e.getMessage()));
@@ -300,8 +302,7 @@ public class SearchBarPage {
                 return;
             }
 
-            pressBackSilently();
-            sleep(450);
+            pressBackLeavingModuleSilently();
         }
 
         if (isDashboardVisibleForCleanupFast()) {
@@ -326,7 +327,6 @@ public class SearchBarPage {
         ReportLogger.step("Verifying global search bar flow for funds and stocks");
 
         captureAdvisorAppPackageForSearch();
-        ensureAdvisorAppLoggedInForSearch();
         openGlobalSearchFromDashboardForSearch();
         validateSearchScreenStructureForSearch();
         enterSearchKeywordForSearch();
@@ -458,21 +458,14 @@ public class SearchBarPage {
 
             tapByCoordinates(x, y);
 
-            long endTime = System.currentTimeMillis() + 6000L;
-
-            while (System.currentTimeMillis() < endTime) {
+            if (waitUntil(() -> isFundDetailsVisibleFastOnce() || !isSearchScreenVisibleFast(), Duration.ofSeconds(6))) {
                 if (isFundDetailsVisibleFastOnce()) {
                     ReportLogger.pass("Tapped HDFC mutual fund row by fast coordinate V3: " + selectedFundResult);
-                    return true;
-                }
-
-                if (!isSearchScreenVisibleFast()) {
+                } else {
                     ReportLogger.pass("Fund row tap moved away from search; treating as fund details navigation: "
                             + selectedFundResult);
-                    return true;
                 }
-
-                sleep(250);
+                return true;
             }
         }
 
@@ -495,7 +488,6 @@ public class SearchBarPage {
             }
 
             if (firstIndiaStockRow == null) {
-                sleep(300);
                 continue;
             }
 
@@ -507,6 +499,14 @@ public class SearchBarPage {
             long endTime = System.currentTimeMillis() + 18000L;
 
             while (System.currentTimeMillis() < endTime) {
+                Duration remaining = Duration.ofMillis(Math.max(1L, endTime - System.currentTimeMillis()));
+
+                if (!waitUntil(() -> isInvalidCompanyIdPageVisible()
+                        || isStockDetailsVisibleFastOnce()
+                        || !isSearchScreenVisibleFast(), remaining)) {
+                    break;
+                }
+
                 if (isInvalidCompanyIdPageVisible()) {
                     ReportLogger.debug("Invalid company id appeared after stock-row tap. Recovering and retrying once.");
 
@@ -529,8 +529,6 @@ public class SearchBarPage {
                             + selectedStockResult);
                     return true;
                 }
-
-                sleep(300);
             }
         }
 
@@ -1150,17 +1148,8 @@ public class SearchBarPage {
     }
 
     private boolean waitForFirstIndiaStockRowVisibleSilently(int timeoutSeconds) {
-        int loops = Math.max(1, timeoutSeconds * 2);
-
-        for (int i = 1; i <= loops; i++) {
-            if (findFirstIndiaStockRowFromInspectorLocator() != null) {
-                return true;
-            }
-
-            sleep(500);
-        }
-
-        return false;
+        return waitUntil(() -> findFirstIndiaStockRowFromInspectorLocator() != null,
+                Duration.ofSeconds(Math.max(1, timeoutSeconds)));
     }
 
     private WebElement findFirstIndiaStockRowFromInspectorLocator() {
@@ -1242,7 +1231,6 @@ public class SearchBarPage {
 
         for (int attempt = 1; attempt <= 3; attempt++) {
             pressBackSilently();
-            sleep(500);
 
             if (isSearchScreenVisibleFast()) {
                 ReportLogger.pass("Returned to search results after fund details using fast back attempt " + attempt);
@@ -1323,7 +1311,6 @@ public class SearchBarPage {
             }
 
             pressBackSilently();
-            sleep(1600);
 
             if (isSearchScreenVisible()) {
                 ReportLogger.pass("Recovered to search results after invalid company id/back attempt " + attempt);
@@ -1493,31 +1480,11 @@ public class SearchBarPage {
     }
 
     private boolean waitForSearchScreenVisibleFast(int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-
-        while (System.currentTimeMillis() < endTime) {
-            if (isSearchScreenVisibleFast()) {
-                return true;
-            }
-
-            sleep(250);
-        }
-
-        return false;
+        return waitUntil(this::isSearchScreenVisibleFast, Duration.ofSeconds(timeoutSeconds));
     }
 
     private boolean waitForFundDetailsVisibleFast(int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-
-        while (System.currentTimeMillis() < endTime) {
-            if (isFundDetailsVisibleFastOnce()) {
-                return true;
-            }
-
-            sleep(300);
-        }
-
-        return false;
+        return waitUntil(this::isFundDetailsVisibleFastOnce, Duration.ofSeconds(timeoutSeconds));
     }
 
     private boolean isFundDetailsVisibleFastOnce() {
@@ -1558,60 +1525,38 @@ public class SearchBarPage {
     }
 
     private WebElement waitForElementFast(By locator, int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
+        return waitForElement(() -> findFirstUsableElement(locator), timeoutSeconds);
+    }
 
-        while (System.currentTimeMillis() < endTime) {
-            try {
-                List<WebElement> elements = driver.findElements(locator);
+    /** One pass over the locator's matches; a failed lookup counts as "not there yet" so the wait retries. */
+    private WebElement findFirstUsableElement(By locator) {
+        try {
+            List<WebElement> elements = driver.findElements(locator);
 
-                for (WebElement element : elements) {
-                    if (isElementUsable(element)) {
-                        return element;
-                    }
+            for (WebElement element : elements) {
+                if (isElementUsable(element)) {
+                    return element;
                 }
-            } catch (Exception ignored) {
-                // Retry until timeout.
             }
-
-            sleep(250);
+        } catch (Exception ignored) {
+            // Retry until timeout (unchanged behaviour of the previous polling loop).
         }
 
         return null;
     }
 
     private WebElement waitForFirstIndiaStockRowFast(int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-
-        while (System.currentTimeMillis() < endTime) {
-            WebElement element = findFirstIndiaStockRowFromInspectorLocator();
-
-            if (element != null) {
-                return element;
-            }
-
-            sleep(250);
-        }
-
-        return null;
+        return waitForElement(this::findFirstIndiaStockRowFromInspectorLocator, timeoutSeconds);
     }
 
 
     private boolean waitForStockDetailsVisibleFast(int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-
-        while (System.currentTimeMillis() < endTime) {
-            if (isStockDetailsVisibleFastOnce()) {
-                return true;
-            }
-
-            if (isInvalidCompanyIdPageVisible()) {
-                return false;
-            }
-
-            sleep(300);
+        if (!waitUntil(() -> isStockDetailsVisibleFastOnce() || isInvalidCompanyIdPageVisible(),
+                Duration.ofSeconds(timeoutSeconds))) {
+            return false;
         }
 
-        return false;
+        return isStockDetailsVisibleFastOnce();
     }
 
     private boolean containsExactOrContains(List<String> values, String expectedText) {
@@ -1722,25 +1667,23 @@ public class SearchBarPage {
     }
 
     private WebElement findFirstElementFast(By locator, int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + Math.max(0, timeoutSeconds) * 1000L;
+        if (timeoutSeconds <= 0) {
+            return findFirstElementOnce(locator);
+        }
 
-        do {
-            try {
-                List<WebElement> elements = driver.findElements(locator);
+        return waitForElement(() -> findFirstElementOnce(locator), timeoutSeconds);
+    }
 
-                if (elements != null && !elements.isEmpty()) {
-                    return elements.get(0);
-                }
-            } catch (Exception ignored) {
-                // Direct locator failed. Caller can use fallback path.
+    private WebElement findFirstElementOnce(By locator) {
+        try {
+            List<WebElement> elements = driver.findElements(locator);
+
+            if (elements != null && !elements.isEmpty()) {
+                return elements.get(0);
             }
-
-            if (timeoutSeconds <= 0) {
-                break;
-            }
-
-            sleep(200);
-        } while (System.currentTimeMillis() < endTime);
+        } catch (Exception ignored) {
+            // Direct locator failed. Caller can use fallback path.
+        }
 
         return null;
     }
@@ -1941,14 +1884,8 @@ public class SearchBarPage {
 
 
     private void waitForAnyTextVisible(List<String> possibleTexts, int timeoutSeconds) {
-        long endTime = System.currentTimeMillis() + (timeoutSeconds * 1000L);
-
-        while (System.currentTimeMillis() < endTime) {
-            if (isAnyExpectedTextVisibleFast(possibleTexts)) {
-                return;
-            }
-
-            sleep(250);
+        if (waitUntil(() -> isAnyExpectedTextVisibleFast(possibleTexts), Duration.ofSeconds(timeoutSeconds))) {
+            return;
         }
 
         throw new AssertionError("None of the expected texts visible within timeout | expected=" + possibleTexts);
@@ -2139,15 +2076,25 @@ public class SearchBarPage {
     private void hideKeyboardIfVisible() {
         try {
             driver.hideKeyboard();
-            sleep(400);
+            waitUntil(() -> !driver.isKeyboardShown(), Duration.ofSeconds(2));
         } catch (Exception ignored) {
             // Keyboard was already hidden or unsupported by device.
         }
     }
 
+    /** Back inside the search module (search screen = module root, where the guard refuses to press). */
     private void pressBackSilently() {
         try {
-            driver.navigate().back();
+            appExitGuard.back("search navigation");
+        } catch (Exception e) {
+            ReportLogger.debug("Back press failed: " + cleanError(e.getMessage()));
+        }
+    }
+
+    /** Back that intentionally leaves the search module (cleanup towards the dashboard/home). */
+    private void pressBackLeavingModuleSilently() {
+        try {
+            appExitGuard.backLeavingModule("search cleanup towards dashboard");
         } catch (Exception e) {
             ReportLogger.debug("Back press failed: " + cleanError(e.getMessage()));
         }
@@ -2204,6 +2151,30 @@ public class SearchBarPage {
         }
 
         return normalizeSpaces(message);
+    }
+
+    /** Explicit wait on a condition (polling interval from ExecutionProfile); false on timeout. */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class, NoSuchElementException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
+    }
+
+    /** Explicit wait for a non-null element supplied by {@code finder}; null on timeout. */
+    private WebElement waitForElement(java.util.function.Supplier<WebElement> finder, int timeoutSeconds) {
+        WebElement[] found = new WebElement[1];
+
+        waitUntil(() -> {
+            found[0] = finder.get();
+            return found[0] != null;
+        }, Duration.ofSeconds(Math.max(0, timeoutSeconds)));
+
+        return found[0];
     }
 
     private void sleep(long millis) {

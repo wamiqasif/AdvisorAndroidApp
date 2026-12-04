@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 01-sip-listing-empty.xml. Captured 2026-11-25 from Appium Inspector.
+     "Your SIPs/SWPs" with SIP tab selected for investor "Sahil Verma": EMPTY STATE (no active SIPs).
+     SIP/SWP data depends on the selected investor; tabs are Views "SIP"/"SWP" (clickable, bounds SIP [70,609][276,718]).
+     Investor switch = Button "<name>, Shows investor selection list". Page title "Your SIPs/SWPs" is in the WebView-free native header.
+     FLATTENED: original nesting not preserved; bounds only where captured.
+     "\n" inside content-desc is a literal line break in the app. -->
+<hierarchy screen="sip-swp-listing-sip-empty" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.view.View content-desc="SIP" clickable="true" bounds="[70,609][276,718]"/>
+  <android.view.View content-desc="SWP"/>
+  <android.widget.Button content-desc="Sahil Verma, Shows investor selection list"/>
+  <android.view.View content-desc="You do not have any active SIPs\nStart your investment journey with us by setting up your transaction account.\nStart Now"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

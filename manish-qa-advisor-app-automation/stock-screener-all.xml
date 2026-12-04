@@ -9,7 +9,7 @@
     </listeners>
     <!-- Same methods as the three suite files; keep them in sync when a test is added. -->
     <!-- Active account. Every case added -->
-    <test name="Navigation - SS_001 to SS_008, SS_021 to SS_024" preserve-order="true">
+    <test name="Navigation - SS_001 to SS_008, SS_021 to SS_024, SS_039" preserve-order="true">
         <classes>
             <class name="com.valueresearch.tests.StockScreenerTest">
                 <methods>
@@ -25,6 +25,7 @@
                     <include name="SS_022_AttractiveBluechipsHeadingAfterRefresh"/>
                     <include name="SS_023_CreateAndVerifySavedScreen"/>
                     <include name="SS_024_SavedTabKeepsOwnScrollPosition"/>
+                    <include name="SS_039_PredefinedHeadingKeptAfterRefresh"/>
                 </methods>
             </class>
         </classes>
@@ -51,14 +52,18 @@
             </class>
         </classes>
     </test>
-    <!-- Active account. SS_037 leaves one saved screen per run (the app has no delete). -->
-    <test name="Customisation - SS_036 to SS_038" preserve-order="true">
+    <!-- Active account. SS_037 and SS_040 each leave one saved screen per run (the app has no delete). -->
+    <test name="Customisation - SS_036 to SS_038, SS_040 to SS_043" preserve-order="true">
         <classes>
             <class name="com.valueresearch.tests.StockScreenerTest">
                 <methods>
                     <include name="SS_036_ResetAllRestoresDefaultFilters"/>
                     <include name="SS_037_SavedScreenRestoresFiltersAndColumns"/>
                     <include name="SS_038_ExportToExcel"/>
+                    <include name="SS_040_SavedScreenShowsDescription"/>
+                    <include name="SS_041_RecommendationAndPortfolioFilterOptions"/>
+                    <include name="SS_042_RecommendationAndPortfolioAreExclusive"/>
+                    <include name="SS_043_MultipleOptionsHeadStockScreener"/>
                 </methods>
             </class>
         </classes>

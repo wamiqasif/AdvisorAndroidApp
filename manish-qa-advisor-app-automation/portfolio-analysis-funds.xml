@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Portfolio Analysis - Funds Suite"
+       verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+
+    <test name="Portfolio Analysis Funds Tests (PA_FUN_001 to PA_FUN_007)" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.PortfolioAnalysisTest">
+                <methods>
+                    <include name="PA_FUN_001_NavigateToFundsTab"/>
+                    <include name="PA_FUN_002_ChangeInvestorToLalitKumarKhatri"/>
+                    <include name="PA_FUN_003_VerifyFundPortfolioPerformanceCard"/>
+                    <include name="PA_FUN_004_VerifyFundActionCards"/>
+                    <include name="PA_FUN_005_VerifyPortfolioInsightsSection"/>
+                    <include name="PA_FUN_006_VerifyLiquiditySection"/>
+                    <include name="PA_FUN_007_VerifyLiquidityMoreDetailPage"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+</suite>

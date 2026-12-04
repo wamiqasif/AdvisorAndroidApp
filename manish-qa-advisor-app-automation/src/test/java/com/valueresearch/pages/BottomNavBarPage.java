@@ -1,5 +1,6 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
 import io.appium.java_client.AppiumBy;
@@ -16,6 +17,8 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 public class BottomNavBarPage {
 
@@ -30,6 +33,10 @@ public class BottomNavBarPage {
     private static final long RETAP_SETTLE_MS = 900L;
     private static final long MARKER_RETRY_MS = 500L;
 
+    private static final Pattern CONTENT_DESC = Pattern.compile("content-desc=\"([^\"]*)\"");
+
+    private final StockHomePage stockHomePage;
+
     private final By fundsTab = AppiumBy.accessibilityId(TAB_FUNDS);
     private final By stocksTab = AppiumBy.accessibilityId(TAB_STOCKS);
     private final By portfolioTab = AppiumBy.accessibilityId(TAB_PORTFOLIO);
@@ -40,13 +47,6 @@ public class BottomNavBarPage {
             "Outdated Portfolio",
             "Update Portfolio",
             "Rich Future Starts Here"
-    };
-
-    private final String[] stocksMarkers = new String[]{
-            "Value Research Stock Advisor",
-            "Stock Advisor",
-            "Quick Search",
-            "Search for a stock"
     };
 
     private final String[] portfolioMarkers = new String[]{
@@ -68,11 +68,21 @@ public class BottomNavBarPage {
             "Mutual Funds"
     };
 
+    /** Without a prepared session the Stocks check is unavailable; use the two-argument constructor for it. */
     public BottomNavBarPage(AndroidDriver driver) {
+        this(driver, null);
+    }
+
+    /**
+     * The prepared account session lets the Stocks check reuse StockHomePage's own "Stocks home is loaded" logic
+     * instead of a second, hardcoded marker list.
+     */
+    public BottomNavBarPage(AndroidDriver driver, AdvisorAccountSession preparedSession) {
         if (driver == null) {
             throw new IllegalArgumentException("AndroidDriver cannot be null.");
         }
         this.driver = driver;
+        this.stockHomePage = preparedSession == null ? null : new StockHomePage(driver, preparedSession);
     }
 
     // =====================================================================
@@ -302,8 +312,40 @@ public class BottomNavBarPage {
         waitForScreenMarkers("Funds", fundsMarkers, 1, 12);
     }
 
+    /**
+     * Stocks home check = StockHomePage.openStocksHome(): it recognises Stocks home structurally (the Stocks bottom tab is
+     * the selected one and the screen is not a sub-page) and waits for it explicitly. The tab is already tapped by the
+     * caller, so this normally returns at once ("already open"). On failure the visible content-descs are logged so the
+     * report shows which screen was actually shown.
+     */
     private void waitForStocksScreen() {
-        waitForScreenMarkers("Stocks", stocksMarkers, 1, 12);
+        ReportLogger.step("Waiting for the Stocks home (StockHomePage loaded check)");
+        if (stockHomePage == null) {
+            throw new IllegalStateException(
+                    "The Stocks check needs a prepared account session: create BottomNavBarPage(driver, accountSession)");
+        }
+        try {
+            stockHomePage.openStocksHome();
+        } catch (AssertionError notLoaded) {
+            String visible = visibleContentDescs();
+            ReportLogger.fail("Stocks screen did not load | visible content-descs=" + visible);
+            throw new RuntimeException("Stocks screen did not load: " + cleanError(notLoaded.getMessage())
+                    + " | visible content-descs=" + visible, notLoaded);
+        }
+        ReportLogger.pass("Stocks screen loaded (StockHomePage logic)");
+    }
+
+    /** Distinct non-blank content-desc values of the current screen (at most 40, each clipped), for failure reports. */
+    private String visibleContentDescs() {
+        Set<String> descs = new LinkedHashSet<>();
+        Matcher matcher = CONTENT_DESC.matcher(driver.getPageSource());
+        while (matcher.find() && descs.size() < 40) {
+            String desc = matcher.group(1).replace("&#10;", " ").replace("&amp;", "&").trim();
+            if (!desc.isEmpty()) {
+                descs.add(desc.length() > 60 ? desc.substring(0, 59) + "\u2026" : desc);
+            }
+        }
+        return descs.toString();
     }
 
     private void waitForPortfolioScreen() {
@@ -358,7 +400,6 @@ public class BottomNavBarPage {
 
     private boolean isAnyKnownAppScreenVisible() {
         return countPresentMarkers(fundsMarkers) >= 1
-                || countPresentMarkers(stocksMarkers) >= 1
                 || countPresentMarkers(portfolioMarkers) >= 2
                 || countPresentMarkers(hubMarkers) >= 2;
     }

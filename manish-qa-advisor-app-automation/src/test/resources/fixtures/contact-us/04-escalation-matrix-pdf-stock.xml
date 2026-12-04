@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contact Us VRSA capture: 04-escalation-matrix-pdf-stock.xml. Captured 2026-11-25 from Appium Inspector.
+     Escalation Matrix (Stock Advisor) opens in Chrome PDF viewer: package com.android.chrome, host shown "...k.valueresearch.in" (truncated).
+     PDF content is rendered in a SurfaceView (not readable). Visually: "Value Research Stock Advisor" logo, "Grievance Escalation Matrix",
+     Level I email stockadvisor@valueresearch.in. Return to the Advisor app with device BACK.
+     FLATTENED: original nesting not preserved; bounds only where captured.
+     "\n" inside content-desc is a literal line break in the app. -->
+<hierarchy screen="escalation-matrix-pdf-chrome-stock" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/action_bar_root"/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/edge_to_edge_base_layout"/>
+  <android.widget.FrameLayout/>
+  <android.view.ViewGroup resource-id="com.android.chrome:id/coordinator"/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/compositor_view_holder"/>
+  <android.widget.FrameLayout/>
+  <android.view.SurfaceView/>
+  <android.view.ViewGroup/>
+  <android.widget.FrameLayout/>
+  <android.view.ViewGroup/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/pdfContentLayout"/>
+  <android.widget.FrameLayout/>
+  <android.view.ViewGroup resource-id="com.android.chrome:id/pdf_annotation_view"/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/pdf_wet_strokes_view"/>
+  <android.widget.FrameLayout package="com.android.chrome" bounds="[0,336][1280,2646]"/>
+  <android.view.ViewGroup resource-id="com.android.chrome:id/toolBoxView"/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/control_container"/>
+  <android.widget.FrameLayout resource-id="com.android.chrome:id/toolbar_progress_bar_container"/>
+</hierarchy>

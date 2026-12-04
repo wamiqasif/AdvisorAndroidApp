@@ -4,6 +4,7 @@ import com.valueresearch.pages.components.DescSnapshot;
 import com.valueresearch.pages.components.PageScroller;
 import com.valueresearch.pages.components.VrsaCarousel;
 import com.valueresearch.pages.components.VrsaFaqSection;
+import com.valueresearch.pages.components.VrsaLegalPages;
 import com.valueresearch.utils.ConfigReader;
 import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
@@ -44,6 +45,7 @@ public class VRSALandingPage extends BasePage {
     private final PageScroller scroller;
     private final VrsaCarousel carousel;
     private final VrsaFaqSection faq;
+    private final VrsaLegalPages legal;
 
     /**
      * Normalized descriptions of the whole landing page in top-to-bottom order, captured once and reused by the
@@ -64,6 +66,7 @@ public class VRSALandingPage extends BasePage {
         }
         this.carousel = new VrsaCarousel(driver, scroller);
         this.faq = new VrsaFaqSection(driver, scroller);
+        this.legal = new VrsaLegalPages(driver, scroller, this::isLandingDisplayed, appPackage);
     }
 
     /** True when this page object was built for the given driver instance. */
@@ -127,6 +130,22 @@ public class VRSALandingPage extends BasePage {
             // Diagnostics must never hide the original failure (the session may be dead).
             return "screen description unavailable: " + unavailable.getClass().getSimpleName();
         }
+    }
+
+    /**
+     * Footer legal link {@code index} (the index-th entry of "legalPages" in the test data): scrolls to the footer,
+     * taps the link, checks the page it opens, taps Go back and waits for the landing.
+     */
+    public void verifyLegalPage(int index) {
+        VrsaLegalPages.LegalPage page = VrsaLegalPages.legalPage(index);
+        legal.openFromFooter(page, TestDataReader.getList(MODULE, "footer.texts").get(0));
+        legal.verifyOpened(page);
+        legal.goBack(page);
+    }
+
+    /** Before a test: leaves a WebView context and a legal page that an earlier failed test left open. */
+    public void recoverFromLegalPage() {
+        legal.recover();
     }
 
     /** Best-effort return to the landing from the payment page; never throws when the landing is not reached. */

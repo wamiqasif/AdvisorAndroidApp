@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Stock Analyst's Choice - Demerger"
+       verbose="1" parallel="false" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="loginMethod" value="PASSWORD"/>
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+    <test name="Stock Analyst's Choice - Demerger DM_01 to DM_05" preserve-order="true">
+        <classes>
+            <class name="com.valueresearch.tests.StockAnalystsChoiceDemergerTest"/>
+        </classes>
+    </test>
+</suite>

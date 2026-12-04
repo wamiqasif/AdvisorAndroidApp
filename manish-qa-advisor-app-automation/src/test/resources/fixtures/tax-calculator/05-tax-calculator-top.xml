@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 05-tax-calculator-top.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     Tax Calculator first screen. Positive anchor: "Tax Calculator" + "Financial Year" + "FY26"/"FY27". FY chips are Views "FY26", "FY27" (FY labels
+     change every year: read the available FY chips at runtime or from config). "Your Age" EditText has no desc: locate it as the first EditText
+     below the "Your Age" label. Bottom "Continue" (View) submits this step.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="tax-calculator-top" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View content-desc="Exit"/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Tax Calculator"/>
+  <android.view.View content-desc="•"/>
+  <android.view.View content-desc="Choose the more suitable tax system (old vs new)"/>
+  <android.view.View content-desc="•"/>
+  <android.view.View content-desc="Estimate your tax liability"/>
+  <android.view.View content-desc="•"/>
+  <android.view.View content-desc="Get ideas to save tax"/>
+  <android.view.View content-desc="Financial Year"/>
+  <android.view.View content-desc="FY26"/>
+  <android.view.View content-desc="FY27"/>
+  <android.view.View content-desc="Your Details"/>
+  <android.view.View content-desc="Your Age"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Income Details" index="13" bounds="[70,2179][524,2260]"/>
+  <android.widget.ImageView content-desc="Gross annual salary"/>
+  <android.view.View content-desc="₹"/>
+  <android.view.View content-desc="Continue"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

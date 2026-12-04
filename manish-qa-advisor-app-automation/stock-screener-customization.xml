@@ -7,14 +7,18 @@
     <listeners>
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>
-    <!-- Active account. SS_037 leaves one saved screen per run (the app has no delete). -->
-    <test name="Customisation - SS_036 to SS_038" preserve-order="true">
+    <!-- Active account. SS_037 and SS_040 each leave one saved screen per run (the app has no delete). -->
+    <test name="Customisation - SS_036 to SS_038, SS_040 to SS_043" preserve-order="true">
         <classes>
             <class name="com.valueresearch.tests.StockScreenerTest">
                 <methods>
                     <include name="SS_036_ResetAllRestoresDefaultFilters"/>
                     <include name="SS_037_SavedScreenRestoresFiltersAndColumns"/>
                     <include name="SS_038_ExportToExcel"/>
+                    <include name="SS_040_SavedScreenShowsDescription"/>
+                    <include name="SS_041_RecommendationAndPortfolioFilterOptions"/>
+                    <include name="SS_042_RecommendationAndPortfolioAreExclusive"/>
+                    <include name="SS_043_MultipleOptionsHeadStockScreener"/>
                 </methods>
             </class>
         </classes>

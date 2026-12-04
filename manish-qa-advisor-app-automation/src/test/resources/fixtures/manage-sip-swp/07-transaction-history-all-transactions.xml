@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 07-transaction-history-all-transactions.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     Transaction History, tab "All Transactions". Asset-class tabs in a HorizontalScrollView (only on-screen ones are exposed; scroll to see the rest):
+     "Funds, tab 1 of 7", "Stocks & ETFs, tab 2 of 7", "NPS, tab 3 of 7", "Bonds & FDs, tab 4 of 7", "SGB, tab 5 of 7", "Reits/Invits, tab 6 of 7", "PPF, tab 7 of 7".
+     Use descriptionStartsWith("Funds,") etc., never the "tab N of 7" suffix. View "Update Transactions" exists ONLY on this tab.
+     Rows here are android.widget.ImageView (not View), same desc format; status can be "Imported". Controls: Sort, Filters.
+     Row/field VALUES (dates, statuses, fund names, amounts, IDs) are LIVE DATA: read at runtime, never assert fixed values.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="transaction-history-all-transactions" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.widget.HorizontalScrollView/>
+  <android.view.View content-desc="Funds, tab 1 of 7"/>
+  <android.view.View content-desc="Stocks &amp; ETFs, tab 2 of 7"/>
+  <android.view.View content-desc="NPS, tab 3 of 7"/>
+  <android.view.View content-desc="Bonds &amp; FDs, tab 4 of 7"/>
+  <android.view.View content-desc="SGB, tab 5 of 7"/>
+  <android.view.View content-desc="Reits/Invits, tab 6 of 7"/>
+  <android.view.View content-desc="PPF, tab 7 of 7"/>
+  <android.widget.Button content-desc="Manish Khatri, Shows investor selection list"/>
+  <android.view.View content-desc="Transaction History"/>
+  <android.view.View/>
+  <android.view.View content-desc="Your Orders, tab 1 of 2"/>
+  <android.view.View content-desc="All Transactions, tab 2 of 2"/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Update Transactions"/>
+  <android.widget.ImageView content-desc="11 August, 2026\nImported\nICICI Pru Value Dir-G\nSIP Investment\n₹999.95"/>
+  <android.widget.ImageView content-desc="11 August, 2026\nImported\nNippon India Multi Cap Dir-G\nSIP Investment\n₹999.95"/>
+  <android.widget.ImageView content-desc="23 July, 2026\nImported\nBandhan Small Cap Dir-G\nSIP Investment\n₹999.95"/>
+  <android.widget.ImageView content-desc="13 July, 2026\nImported\nICICI Pru Value Dir-G\nSIP Investment\n₹999.95"/>
+  <android.widget.ImageView content-desc="Sort"/>
+  <android.view.View content-desc="|"/>
+  <android.widget.ImageView content-desc="Filters"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

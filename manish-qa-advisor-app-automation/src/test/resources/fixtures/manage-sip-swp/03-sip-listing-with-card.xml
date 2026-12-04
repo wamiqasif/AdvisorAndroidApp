@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 03-sip-listing-with-card.xml. Captured 2026-11-25 from Appium Inspector.
+     "Your SIPs/SWPs", SIP tab, investor Manish Khatri: 3 SIP cards.
+     CARD TAP TARGET: the fund-name View itself is clickable=true and spans the card title row (e.g. [70,1666][1210,1803]) -> tap that node.
+     Each card = fund-name View (clickable) + ImageView "Autopay Pending". Amount/date are NOT per-card nodes: they are only in the parent
+     View's combined content-desc ("<amount>/month\n<day> of every month" repeated per card, in card order).
+     Fund names can REPEAT (two "Tata Money Market Fund Direct-Growth" SIPs): identify a card by its index, not by name alone.
+     All names/amounts/dates are LIVE DATA: read at runtime, never hardcode.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="sip-listing-with-cards" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.view.View content-desc="SIP" clickable="true"/>
+  <android.view.View content-desc="SWP"/>
+  <android.widget.Button content-desc="Manish Khatri, Shows investor selection list"/>
+  <android.view.View content-desc="₹ 100/month\n22nd of every month\n₹ 500/month\n20th of every month\n₹ 500/month\n22nd of every month"/>
+  <android.view.View content-desc="HDFC Balanced Advantage Fund Direct-Growth" clickable="true"/>
+  <android.widget.ImageView content-desc="Autopay Pending"/>
+  <android.view.View content-desc="Tata Money Market Fund Direct-Growth" clickable="true"/>
+  <android.widget.ImageView content-desc="Autopay Pending"/>
+  <android.view.View content-desc="Tata Money Market Fund Direct-Growth" index="4" clickable="true" bounds="[70,1666][1210,1803]"/>
+  <android.widget.ImageView content-desc="Autopay Pending"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contact Us VRSA capture: 01-dropdown-closed-fund.xml. Captured 2026-11-25 from Appium Inspector.
+     Top of Contact us, service dropdown closed with Fund Advisor selected. Closed dropdown desc = "<service>, Select" (NOT the bare service name).
+     FLATTENED: original nesting not preserved; bounds only where captured.
+     "\n" inside content-desc is a literal line break in the app. -->
+<hierarchy screen="contact-us-dropdown-closed-fund" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Contact us"/>
+  <android.widget.Button content-desc="Value Research Fund Advisor, Select"/>
+  <android.view.View content-desc="Your Message"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Choose File, Attach a document or screenshot for support"/>
+  <android.view.View content-desc="Escalation Matrix"/>
+  <android.view.View content-desc="Phone"/>
+  <android.view.View content-desc="+91-9999 322 422"/>
+  <android.view.View content-desc="Monday-Friday\n9:30 a.m. - 6 p.m."/>
+  <android.view.View content-desc="Postal Address"/>
+  <android.view.View content-desc="Independent Advisors Private Limited\nC-103, Sector 65\nNoida, Gautam Buddha Nagar\nUttar Pradesh, 201301"/>
+  <android.view.View/>
+  <android.view.View content-desc="Submit"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

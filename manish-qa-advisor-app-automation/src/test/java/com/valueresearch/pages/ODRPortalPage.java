@@ -1,6 +1,6 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.AppiumBy;
@@ -52,14 +52,6 @@ public class ODRPortalPage {
         ReportLogger.pass("Advisor app package captured: " + advisorAppPackage);
     }
 
-    public void ensureAdvisorAppLoggedInForODR() {
-        ReportLogger.step("Checking Advisor app login/session state");
-
-        AuthHelper authHelper = new AuthHelper(driver);
-        authHelper.ensureLoggedIn();
-
-        ReportLogger.pass("Advisor app login/session confirmed");
-    }
 
 
 
@@ -327,7 +319,7 @@ public class ODRPortalPage {
         ReportLogger.step("Returning back to Advisor App after ODR validation");
 
         if (advisorAppPackage == null || advisorAppPackage.trim().isEmpty()) {
-            advisorAppPackage = "com.valueresearch.advisor";
+            advisorAppPackage = AppPackageResolver.resolve(driver);
         }
 
         if (isBackOnAdvisorApp()) {
@@ -367,7 +359,6 @@ public class ODRPortalPage {
         ReportLogger.step("Verifying ODR Portal redirection from Hub");
 
         captureAdvisorAppPackageForODR();
-        ensureAdvisorAppLoggedInForODR();
         openHubFromBottomNavigationForODR();
         scrollToODRPortalInHubForODR();
         tapODRPortalForODR();

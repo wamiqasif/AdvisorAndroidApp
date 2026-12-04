@@ -3,6 +3,9 @@
 
 <suite name="Investor Complaint Module Suite" verbose="1" preserve-order="true" parallel="false">
 
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+
     <listeners>
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>
@@ -12,6 +15,7 @@
             <class name="com.valueresearch.tests.InvestorComplaintTest">
                 <methods>
                     <include name="IC_001_VerifyInvestorComplaintFromHub"/>
+                    <include name="IC_002_VerifyInvestorComplaintStockAdvisorFromHub"/>
                 </methods>
             </class>
         </classes>

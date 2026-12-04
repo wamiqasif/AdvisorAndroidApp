@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Audit Status capture: 03-audit-webview-go-back-only.xml. Captured 2026-11-25 from Appium Inspector.
+     Audit page variant B (from Inspector screenshot): "Go back" only, NO X; WebView with bottom nav (Portfolio/Funds/Stocks/Hub) still visible.
+     Go back bounds [0,140][210,336]. Visible WebView content (NOT in native tree): SUBSCRIBE / LOGIN header, "STATUS OF ANNUAL COMPLIANCE AUDIT",
+     SEBI Regulation 19(3) disclosure, table SR. NO. / FINANCIAL YEAR / COMPLIANCE AUDIT STATUS / REMARKS, IF ANY.
+     ADVISOR NOT YET CONFIRMED (Fund or Stock).
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="audit-status-webview-go-back-only" complete="false">
+  <android.widget.FrameLayout/>
+  <android.widget.LinearLayout/>
+  <android.widget.FrameLayout resource-id="android:id/content"/>
+  <android.widget.FrameLayout/>
+  <android.widget.FrameLayout/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back" clickable="true" bounds="[0,140][210,336]"/>
+  <android.view.View/>
+  <android.view.ViewGroup/>
+  <android.webkit.WebView/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+  <android.widget.ImageView content-desc="Hub"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

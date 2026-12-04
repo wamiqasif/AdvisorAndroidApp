@@ -1,5 +1,6 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ConfigReader;
 import com.valueresearch.utils.KycOtpEmailReader;
@@ -31,8 +32,9 @@ import java.util.regex.Pattern;
 public class OnboardingPage {
 
     private final AndroidDriver driver;
+    // The package under test (prod, QA or dev), resolved once from the session; never hardcoded.
+    private final String advisorPackage;
 
-    private static final String ADVISOR_PACKAGE = "com.valueresearch.advisor";
 
     private static final By SUBSCRIBE_NOW = AppiumBy.accessibilityId("Subscribe Now");
     private static final By STARTS_AT_JUST = descContains("Starts at just");
@@ -89,6 +91,7 @@ public class OnboardingPage {
 
     public OnboardingPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorPackage = AppPackageResolver.resolve(driver);
     }
 
     // =========================================================
@@ -1737,7 +1740,7 @@ public class OnboardingPage {
                 String source = driver.getPageSource();
                 if (source != null
                         && (source.contains("android.webkit.WebView")
-                        || source.contains("com.valueresearch.advisor:id/webViewLayout"))) {
+                        || source.contains(advisorPackage + ":id/webViewLayout"))) {
                     return true;
                 }
             } catch (Exception ignored) {
@@ -2322,12 +2325,12 @@ public class OnboardingPage {
     private void activateAdvisorAppIfNeeded() {
         try {
             String currentPackage = safeCurrentPackage();
-            if (ADVISOR_PACKAGE.equals(currentPackage)) {
+            if (advisorPackage.equals(currentPackage)) {
                 return;
             }
 
             Map<String, Object> params = new HashMap<>();
-            params.put("appId", ADVISOR_PACKAGE);
+            params.put("appId", advisorPackage);
             driver.executeScript("mobile: activateApp", params);
             sleep(2000);
         } catch (Exception e) {

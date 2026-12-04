@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stories & Videos capture: 03-story-detail-top.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     FLATTENED: original nesting, bounds and selected/checked/clickable attributes were NOT captured.
+     "\n" inside content-desc is a literal line break in the app (Inspector shows it as \n). -->
+<hierarchy screen="story-detail-top" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Illustration : Anand Kumar/AI-Generated Image"/>
+  <android.view.View content-desc="FUND ADVISOR'S NOTE"/>
+  <android.view.View content-desc="BY "/>
+  <android.view.View content-desc="DHIRENDRA KUMAR"/>
+  <android.view.View content-desc="23 Nov, 2026"/>
+  <android.view.View content-desc="The retiree who can afford risk"/>
+  <android.view.View content-desc="Money beyond what your income needs can take more risk. It will swing more, and that is fine, because your monthly income does not depend on it."/>
+  <android.view.View content-desc="Summary: We told retirees to keep 35 to 40 per cent in equity. Then a retired subscriber with 68 per cent asked whether he had it all wrong. The answer hinges on one number in his plan, and it may change how much risk your own money can take."/>
+  <android.view.View content-desc="Ramesh Singh is retired. He keeps 68 per cent of his portfolio in equity and withdraws 2 per cent a year. At Fund Advisor Live on 31 October, we said a retiree who lives on his investments should keep 35 to 40 per cent in equity. Ramesh asked whether he had it wrong."/>
+  <android.view.View content-desc="He does not, and the reason is his 2 per cent withdrawal rate. His was one of about 18 questions on how the plan applies to each of you."/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

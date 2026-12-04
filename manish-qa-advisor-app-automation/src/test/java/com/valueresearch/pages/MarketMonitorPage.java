@@ -1,61 +1,54 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.ExtentTestManager;
+import com.valueresearch.pages.components.DescSnapshot;
+import com.valueresearch.pages.components.PageScroller;
+import com.valueresearch.utils.AdvisorAccountSession;
+import com.valueresearch.utils.AppPackageResolver;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
+import com.valueresearch.utils.TextNormalizer;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
-import org.openqa.selenium.Dimension;
 import org.openqa.selenium.Rectangle;
-import org.openqa.selenium.Point;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
-import org.openqa.selenium.remote.RemoteWebElement;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-import java.io.StringReader;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fast and stable page object for Stocks -> Market Monitor.
+ * Market Monitor, opened from the Hub "Stocks" section tile "Open Market Monitor screen" (it no longer lives on the
+ * Stocks home). The page has a Quick Search card (not part of this module) and the Market Monitor section: market
+ * filters (All / Indian / Global), period tabs (Trailing / Annual / Quarterly / Monthly) and a table whose first
+ * column header is "Index" and whose period column headers sit in a HorizontalScrollView.
  *
- * Performance design:
- * - Uses exact accessibility ids for taps.
- * - Reads one Appium page source and validates all visible controls locally.
- * - Avoids repeated //* scans and repeated getAttribute calls.
- * - Accepts a structurally valid table immediately after an interaction instead
- *   of waiting for data to change when the selected option was already active.
- * - Uses short bounded retries only for real Flutter rebuild frames.
- *
- * Stability design:
- * - No hardcoded market values, index names, years, quarters, or months.
- * - Uses the parent android.widget.ScrollView for vertical scrolling.
- * - Uses the nested table area only for horizontal scrolling.
+ * Only structure is verified. Index names, headers and numbers are live data and are never asserted: the period
+ * column headers depend on the period tab and on the horizontal scroll position, so no header list is required.
+ * Evidence: src/test/resources/fixtures/market-monitor.xml/ (01 Hub tile, 02 Market Monitor page).
  */
-public class MarketMonitorPage {
+public class MarketMonitorPage extends BasePage {
 
-    public static final String BUILD_VERSION = "MM_FAST_STABLE_V6_20260728";
+    public static final String BUILD_VERSION = "MM_HUB_ENTRY_V1_20261125";
 
-    private static final String STOCKS_TAB = "Stocks";
     private static final String MARKET_MONITOR = "Market Monitor";
-    private static final String INDEX_HEADER = "Index";
-    private static final String QUICK_SEARCH = "Quick Search";
-    private static final String SEARCH_PLACEHOLDER = "Search for a stock";
+    private static final String INDEX = "Index";
 
     private static final String FILTER_ALL = "All";
     private static final String FILTER_INDIAN = "Indian";
@@ -66,1740 +59,793 @@ public class MarketMonitorPage {
     private static final String PERIOD_QUARTERLY = "Quarterly";
     private static final String PERIOD_MONTHLY = "Monthly";
 
-    private static final String[] MARKET_FILTERS = {
-            FILTER_ALL, FILTER_INDIAN, FILTER_GLOBAL
-    };
+    private static final List<String> NAV_TABS = List.of("portfolio", "funds", "stocks", "hub");
 
-    private static final String[] PERIOD_TABS = {
-            PERIOD_TRAILING, PERIOD_ANNUAL, PERIOD_QUARTERLY, PERIOD_MONTHLY
-    };
+    private static final By HUB_TILE = AppiumBy.accessibilityId("Open Market Monitor screen");
+    private static final By HEADING = AppiumBy.accessibilityId(MARKET_MONITOR);
+    private static final By GO_BACK = AppiumBy.accessibilityId("Go back");
+    private static final By FUNDS_TAB = AppiumBy.accessibilityId("Funds");
+    private static final By SCROLL_VIEW = AppiumBy.className("android.widget.ScrollView");
+    private static final By HORIZONTAL_SCROLL_VIEW = AppiumBy.className("android.widget.HorizontalScrollView");
 
-    private static final Pattern BOUNDS_PATTERN = Pattern.compile(
-            "\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]"
-    );
+    private static final int MAX_HUB_SWIPES = 6;
+    private static final int VERTICAL_DRAGS = 3;
+    private static final int RESTORE_DRAGS = 4;
+    private static final int HORIZONTAL_DRAGS_PER_DIRECTION = 2;
+    private static final int STALE_RETRIES = 3;
+    private static final Duration SETTLE_WAIT = Duration.ofSeconds(3);
+    private static final Duration DRAG_MOVE = Duration.ofMillis(800);
+    private static final Duration DRAG_HOLD = Duration.ofMillis(300);
+    private static final double DRAG_FROM = 0.80;
+    private static final double DRAG_TO = 0.20;
+    private static final Pattern NODE_BOUNDS =
+            Pattern.compile("<([\\w.$]+)\\s[^>]*?bounds=\"\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]\"");
 
-    private static final Pattern PURE_NUMBER = Pattern.compile(
-            "^[+-]?(?:\\d{1,3}(?:,\\d{3})*|\\d+)(?:\\.\\d+)?%?$"
-    );
+    private enum Group {
+        FILTER("market filter", FILTER_ALL, FILTER_INDIAN, FILTER_GLOBAL),
+        PERIOD("period tab", PERIOD_TRAILING, PERIOD_ANNUAL, PERIOD_QUARTERLY, PERIOD_MONTHLY);
 
-    private static final Pattern NUMBER_TOKEN = Pattern.compile(
-            "(?<![A-Za-z0-9])[-+]?(?:\\d{1,3}(?:,\\d{3})*|\\d+)(?:\\.\\d+)?%?(?![A-Za-z0-9-])"
-    );
+        private final String displayName;
+        private final List<String> labels;
 
-    private static final Pattern MONTH_YEAR_HEADER = Pattern.compile(
-            "(?i)^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-' ]?\\d{2,4}$"
-    );
+        Group(String displayName, String... labels) {
+            this.displayName = displayName;
+            this.labels = List.of(labels);
+        }
+    }
 
-    private static final Pattern YEAR_HEADER = Pattern.compile("^(?:19|20)\\d{2}$");
+    /** One structural reading of the Market Monitor table from a single page source. */
+    private record Table(DescSnapshot.Entry index, List<DescSnapshot.Entry> headers,
+                         List<DescSnapshot.Entry> rows, List<DescSnapshot.Entry> all, int navTop) {
+        boolean complete() {
+            return index != null && !headers.isEmpty() && !rows.isEmpty();
+        }
+    }
 
-    private static final long SOURCE_CACHE_TTL_MS = 850L;
-    private static final int TABLE_READY_ATTEMPTS = 5;
-    private static final int INTERACTION_SETTLE_MS = 280;
+    private final AdvisorAccountSession session;
+    private final PageScroller scroller = new PageScroller(driver, MARKET_MONITOR);
+    private final Set<Group> selectionNotExposedLogged = EnumSet.noneOf(Group.class);
 
-    private final AndroidDriver driver;
-
-    private UiSnapshot uiSnapshotCache;
-    private long uiSnapshotCacheAtMs;
-
-    private boolean horizontalBaselineInitialised;
-    private boolean tableHorizontallyShifted;
-
+    /** Without a prepared account session the page can only check its own anchor, not navigate from Hub. */
     public MarketMonitorPage(AndroidDriver driver) {
-        this.driver = driver;
+        this(driver, null);
+    }
+
+    public MarketMonitorPage(AndroidDriver driver, AdvisorAccountSession session) {
+        super(driver);
+        this.session = session;
     }
 
     // =========================================================
-    // MM_001 - OPEN MARKET MONITOR
+    // ENTRY: Hub -> Stocks section tile -> Market Monitor page
     // =========================================================
 
-    public void openMarketMonitorFromStocks() {
+    /** Positive anchor: the "Market Monitor" heading and the "Go back" button are both on screen. */
+    public boolean isModuleScreenVisible() {
+        return isMarketMonitorPageLoaded();
+    }
+
+    /**
+     * Per-case precondition. Reuses the open page when its anchor is visible; otherwise returns to Hub (a no-op when
+     * already there), finds the tile with a bounded scroll and opens it. Fails with a clear message when it cannot.
+     */
+    public void openMarketMonitorFromHub() {
+        ReportLogger.step("Opening Market Monitor from Hub | build=" + BUILD_VERSION);
+        if (isMarketMonitorPageLoaded()) {
+            ReportLogger.pass("Market Monitor page is already open; reusing it");
+            return;
+        }
+        if (session == null) {
+            throw new IllegalStateException(
+                    "Opening Market Monitor from Hub needs a prepared account session: use MarketMonitorPage(driver, session)");
+        }
         try {
-            ReportLogger.step("Opening Stocks module and Market Monitor | build=" + BUILD_VERSION);
-
-            UiSnapshot current = getUiSnapshot(false);
-            if (isMarketMonitorVisible(current)) {
-                ReportLogger.pass("Market Monitor controls and table are already visible");
-                return;
-            }
-
-            // After the vertical-scroll test the Market Monitor table can remain
-            // visible while the filter row and heading are above the viewport.
-            // Restore that existing page state instead of tapping the already
-            // selected Stocks tab, which does not reset Flutter scroll position.
-            if (isMarketMonitorTableContextVisible(current)
-                    && restoreMarketMonitorControlArea()) {
-                ReportLogger.pass("Existing Market Monitor table state restored to the control area");
-                return;
-            }
-
-            recoverToAdvisorMainNavigationIfNeeded();
-            tapStocksBottomTab();
-            waitForStocksLandingPage();
-            bringMarketMonitorIntoView();
-            waitForMarketMonitor();
-
-            horizontalBaselineInitialised = false;
-            tableHorizontallyShifted = false;
-            ReportLogger.pass("Stocks Market Monitor opened successfully");
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Failed to open Stocks Market Monitor: " + cleanError(e.getMessage()),
-                    e
-            );
+            session.returnToHub();
+        } catch (TimeoutException | IllegalStateException e) {
+            throw new AssertionError("Could not return to Hub before opening Market Monitor: "
+                    + ReportLogger.summary(e), e);
         }
+        findHubTileWithBoundedScroll();
+        tapHubTile();
+        ReportLogger.pass("Market Monitor page is open");
     }
 
-    private void tapStocksBottomTab() {
-        ReportLogger.step("Tapping Stocks bottom navigation tab");
-
-        WebElement stocks = findExactAccessibilityElement(STOCKS_TAB);
-        if (stocks != null && isInBottomNavigationBand(safeRect(stocks))) {
-            tapElementCenter(stocks);
-            sleep(320);
-            ReportLogger.pass("Stocks bottom tab tapped using accessibility locator");
-            return;
-        }
-
-        NodeInfo sourceNode = findExactNode(getUiSnapshot(false), STOCKS_TAB);
-        if (sourceNode != null && isInBottomNavigationBand(sourceNode.rect)) {
-            tapRectCenter(sourceNode.rect);
-            sleep(320);
-            ReportLogger.pass("Stocks bottom tab tapped using page-source bounds");
-            return;
-        }
-
-        Dimension size = driver.manage().window().getSize();
-        int x = (int) (size.getWidth() * 0.375);
-        int y = (int) (size.getHeight() * 0.955);
-        tapByCoordinates(x, y);
-        sleep(420);
-
-        if (!isStocksLandingPageVisible()) {
-            throw new AssertionError("Stocks bottom tab could not be opened"
-                    + " | visibleValues=" + collectVisibleStrings());
-        }
-
-        ReportLogger.pass("Stocks bottom tab tapped using screen-ratio fallback");
-    }
-
-    private void waitForStocksLandingPage() {
-        for (int attempt = 1; attempt <= 7; attempt++) {
-            if (isStocksLandingPageVisible()) {
-                ReportLogger.pass("Stocks landing page is ready");
-                return;
-            }
-            sleep(300);
-            invalidateUiSnapshot();
-        }
-
-        throw new AssertionError("Stocks landing page did not load"
-                + " | visibleValues=" + collectVisibleStrings());
-    }
-
-    private boolean isStocksLandingPageVisible() {
-        UiSnapshot snapshot = getUiSnapshot(false);
-        return isMarketMonitorVisible(snapshot)
-                || isMarketMonitorTableContextVisible(snapshot)
-                || snapshot.contains(QUICK_SEARCH)
-                || snapshot.contains(SEARCH_PLACEHOLDER)
-                || snapshot.contains("Stock Advisor")
-                || snapshot.contains(MARKET_MONITOR);
-    }
-
-    private void bringMarketMonitorIntoView() {
-        ReportLogger.step("Locating complete Market Monitor interaction area | build=" + BUILD_VERSION);
-
-        UiSnapshot current = getUiSnapshot(false);
-        if (isMarketMonitorVisible(current)) {
-            ReportLogger.pass("Market Monitor interaction area is already visible");
-            return;
-        }
-
-        // The table may already be open but vertically scrolled below the filter
-        // row. In that state the correct recovery direction is upward, not the
-        // normal navigation scroll towards the section.
-        if (isMarketMonitorTableContextVisible(current)
-                && restoreMarketMonitorControlArea()) {
-            ReportLogger.pass("Market Monitor interaction area restored from table-only viewport");
-            return;
-        }
-
-        // Fast primary strategy: bounded central swipes. This avoids the long
-        // internal UiScrollable timeout observed on the Flutter page.
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            ReportLogger.step("Scrolling Stocks page towards Market Monitor | attempt=" + attempt);
-            scrollStocksPageDownOneStep();
-            sleep(260);
-
-            if (isMarketMonitorVisible()) {
-                ReportLogger.pass("Market Monitor interaction area found after scroll attempt " + attempt);
-                return;
-            }
-        }
-
-        // Last-resort semantic scroll. Run only once after the fast gestures.
-        if (tryScrollIntoView(FILTER_ALL) || tryScrollIntoView(PERIOD_TRAILING)) {
-            sleep(300);
-            if (isMarketMonitorVisible()) {
-                ReportLogger.pass("Market Monitor interaction area found using UiScrollable fallback");
-                return;
-            }
-        }
-
-        throw new AssertionError("Unable to bring complete Market Monitor interaction area into view"
-                + " | build=" + BUILD_VERSION
-                + " | visibleValues=" + collectVisibleStrings());
-    }
-
-    private boolean tryScrollIntoView(String targetText) {
-        String escaped = escapeUiAutomatorText(targetText);
-        String selector = "new UiScrollable(new UiSelector().scrollable(true))"
-                + ".setAsVerticalList().scrollIntoView(new UiSelector().description(\""
-                + escaped + "\"))";
-
-        try {
-            driver.findElement(AppiumBy.androidUIAutomator(selector));
-            invalidateUiSnapshot();
-            ReportLogger.debug("UiScrollable resolved Market Monitor target: " + targetText);
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private void scrollStocksPageDownOneStep() {
-        Dimension size = driver.manage().window().getSize();
-
-        try {
-            Map<String, Object> args = new LinkedHashMap<>();
-            args.put("left", Math.max(8, (int) (size.getWidth() * 0.08)));
-            args.put("top", Math.max(100, (int) (size.getHeight() * 0.16)));
-            args.put("width", Math.max(100, (int) (size.getWidth() * 0.84)));
-            args.put("height", Math.max(260, (int) (size.getHeight() * 0.66)));
-            args.put("direction", "down");
-            args.put("percent", 0.72);
-
-            driver.executeScript("mobile: scrollGesture", args);
-            invalidateUiSnapshot();
-            return;
-        } catch (Exception gestureError) {
-            ReportLogger.debug("Central scrollGesture failed; using W3C fallback: "
-                    + cleanError(gestureError.getMessage()));
-        }
-
-        performSwipe(0.52, 0.80, 0.52, 0.32, 420);
-    }
-
-    private void waitForMarketMonitor() {
-        AssertionError lastFailure = null;
-
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            if (isMarketMonitorVisible()) {
-                try {
-                    waitForTableReady("Market Monitor initial table");
-                    ReportLogger.pass("Market Monitor controls and table are ready | build=" + BUILD_VERSION);
+    /**
+     * findElements check, then one slow drag inside the Hub ScrollView, at most {@value #MAX_HUB_SWIPES} drags in
+     * total. The direction follows the tile when it is in the tree but off screen; a drag that moves nothing means
+     * that edge was reached, so the direction flips once and a second dead edge ends the search.
+     */
+    private void findHubTileWithBoundedScroll() {
+        scroller.refresh();
+        boolean towardBottom = true;
+        boolean flipped = false;
+        int swipes = 0;
+        while (true) {
+            Rectangle viewport = hubViewport();
+            Rectangle tile = retryStale(() -> firstVisibleRect(HUB_TILE));
+            if (tile != null) {
+                if (tile.getY() >= viewport.getY()
+                        && tile.getY() + tile.getHeight() <= viewport.getY() + viewport.getHeight()) {
+                    ReportLogger.pass("Hub tile 'Open Market Monitor screen' is in view after " + swipes + " swipe(s)");
                     return;
-                } catch (AssertionError e) {
-                    lastFailure = e;
                 }
+                towardBottom = tile.getY() + tile.getHeight() / 2 > viewport.getY() + viewport.getHeight() / 2;
             }
-
-            sleep(260);
-            invalidateUiSnapshot();
+            if (swipes == MAX_HUB_SWIPES) {
+                break;
+            }
+            boolean moved = towardBottom ? scroller.dragUp() : scroller.dragDown();
+            swipes++;
+            if (!moved) {
+                if (flipped) {
+                    break;
+                }
+                flipped = true;
+                towardBottom = !towardBottom;
+                ReportLogger.info("Hub content stopped moving after swipe " + swipes + "; trying the other direction");
+            }
         }
+        throw new AssertionError("Hub tile 'Open Market Monitor screen' was not found after " + swipes
+                + " swipe(s) (limit " + MAX_HUB_SWIPES + ") | visible=" + firstDescs(scroller.currentDescs(), 25));
+    }
 
-        throw new AssertionError("Market Monitor did not become ready"
-                + " | build=" + BUILD_VERSION
-                + (lastFailure == null ? "" : " | lastTableFailure=" + lastFailure.getMessage())
-                + " | visibleValues=" + collectVisibleStrings());
+    /** The tile is a Button that reports clickable=false: element.click() first, one W3C tap at its centre second. */
+    private void tapHubTile() {
+        retryStale(() -> {
+            driver.findElement(HUB_TILE).click();
+            return null;
+        });
+        if (waitUntil(ExecutionProfile.shortWait(), this::isMarketMonitorPageLoaded)) {
+            ReportLogger.info("Hub tile opened Market Monitor with element.click()");
+            return;
+        }
+        Rectangle tile = retryStale(() -> firstVisibleRect(HUB_TILE));
+        if (tile == null) {
+            throw new AssertionError("element.click() on the Hub tile left Hub, but the Market Monitor page anchor"
+                    + " ('Market Monitor' + 'Go back') did not appear | visible=" + visibleDescs());
+        }
+        ReportLogger.info("element.click() did not open Market Monitor; tapping the tile centre with a W3C tap");
+        scroller.tapAt(tile.getX() + tile.getWidth() / 2, tile.getY() + tile.getHeight() / 2);
+        if (waitUntil(ExecutionProfile.defaultWait(), this::isMarketMonitorPageLoaded)) {
+            ReportLogger.info("Hub tile opened Market Monitor with a W3C tap at getRect() centre");
+            return;
+        }
+        throw new AssertionError("Market Monitor did not open after element.click() and a W3C tap on the Hub tile"
+                + " | visible=" + visibleDescs());
+    }
+
+    private Rectangle hubViewport() {
+        Rectangle scroll = retryStale(() -> firstVisibleRect(SCROLL_VIEW));
+        if (scroll == null) {
+            throw new AssertionError("The Hub ScrollView is not visible | visible=" + visibleDescs());
+        }
+        Rectangle nav = retryStale(() -> firstVisibleRect(FUNDS_TAB));
+        int bottom = scroll.getY() + scroll.getHeight();
+        if (nav != null && nav.getY() > scroll.getY()) {
+            bottom = Math.min(bottom, nav.getY());
+        }
+        return new Rectangle(scroll.getX(), scroll.getY(), bottom - scroll.getY(), scroll.getWidth());
+    }
+
+    private boolean isMarketMonitorPageLoaded() {
+        return retryStale(() -> firstVisibleRect(HEADING) != null && firstVisibleRect(GO_BACK) != null);
     }
 
     // =========================================================
-    // MM_002 - OVERVIEW
+    // MM_001 / MM_002 - OPEN AND OVERVIEW
     // =========================================================
+
+    /** The page anchor is visible and the table has an Index header, at least one period header and one data row. */
+    public void verifyMarketMonitorOpened() {
+        requirePageOpen();
+        Table table = waitForTable("Market Monitor right after opening", ExecutionProfile.defaultWait());
+        assertAdvisorForeground("after opening Market Monitor");
+        ReportLogger.pass("Market Monitor table is present | " + describe(table));
+    }
 
     public void verifyMarketMonitorOverview() {
-        try {
-            ReportLogger.step("Validating Market Monitor overview and controls");
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
+        ReportLogger.step("Validating Market Monitor section controls and table structure");
+        requirePageOpen();
+        Table table = waitForTable("Market Monitor overview", ExecutionProfile.defaultWait());
 
-            UiSnapshot snapshot = getUiSnapshot(true);
-            assertTextVisible(snapshot, MARKET_MONITOR, "Market Monitor heading");
-            assertTextVisible(snapshot, QUICK_SEARCH, "Quick Search heading");
-
-            if (snapshot.contains(SEARCH_PLACEHOLDER)) {
-                logValidatedText("Quick Search placeholder", SEARCH_PLACEHOLDER);
-            } else {
-                ReportLogger.debug("Search placeholder is not separately exposed by Flutter semantics");
+        List<String> missing = new ArrayList<>();
+        for (Group group : Group.values()) {
+            for (String label : group.labels) {
+                if (controlRectOrNull(label) == null) {
+                    missing.add(group.displayName + " '" + label + "'");
+                }
             }
-
-            for (String filter : MARKET_FILTERS) {
-                assertControlVisible(snapshot, filter, "Market filter");
-            }
-            for (String period : PERIOD_TABS) {
-                assertControlVisible(snapshot, period, "Period tab");
-            }
-
-            TableSnapshot table = captureTableSnapshot(snapshot);
-            validateTableSnapshot(table, "Market Monitor overview table");
-            logTableSnapshot("Market Monitor overview", table);
-
-            ReportLogger.pass("Market Monitor overview and controls validated successfully");
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Market Monitor overview validation failed: " + cleanError(e.getMessage()),
-                    e
-            );
         }
+        if (!missing.isEmpty()) {
+            throw new AssertionError("Market Monitor controls not found below the heading: " + missing
+                    + " | visible=" + visibleDescs());
+        }
+        assertAdvisorForeground("on the Market Monitor overview");
+        ReportLogger.pass("Heading, 3 market filters, 4 period tabs and the table are present | " + describe(table));
     }
 
     // =========================================================
-    // MM_003..MM_005 - FILTERS
+    // MM_003..MM_009 - FILTERS AND PERIOD TABS
     // =========================================================
 
     public void verifyAllMarketFilter() {
-        verifyMarketFilter(FILTER_ALL);
+        verifyControl(FILTER_ALL, Group.FILTER);
     }
 
     public void verifyIndianMarketFilter() {
-        verifyMarketFilter(FILTER_INDIAN);
+        verifyControl(FILTER_INDIAN, Group.FILTER);
     }
 
     public void verifyGlobalMarketFilter() {
-        verifyMarketFilter(FILTER_GLOBAL);
+        verifyControl(FILTER_GLOBAL, Group.FILTER);
     }
-
-    private void verifyMarketFilter(String filterName) {
-        try {
-            ReportLogger.step("Validating Market Monitor filter: " + filterName);
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
-
-            TableSnapshot before = captureTableSnapshot(getUiSnapshot(true));
-            tapMarketMonitorControl(filterName, ControlType.MARKET_FILTER);
-            TableSnapshot after = waitForTableAfterInteraction(
-                    before == null ? "" : before.signature,
-                    "Market filter " + filterName
-            );
-
-            logSelectionAttributes(filterName);
-            logTableSnapshot(filterName + " filter", after);
-
-            if (before != null && !before.signature.equals(after.signature)) {
-                ReportLogger.pass(filterName + " filter refreshed the visible table data");
-            } else {
-                ReportLogger.debug(filterName
-                        + " filter produced the same visible signature. "
-                        + "This is valid when that filter was already active or visible rows overlap.");
-            }
-
-            ReportLogger.pass("Market filter validated successfully: " + filterName);
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Market filter validation failed for " + filterName + ": "
-                            + cleanError(e.getMessage()),
-                    e
-            );
-        }
-    }
-
-    // =========================================================
-    // MM_006..MM_009 - PERIODS
-    // =========================================================
 
     public void verifyTrailingPeriod() {
-        verifyPeriodTab(PERIOD_TRAILING);
+        verifyControl(PERIOD_TRAILING, Group.PERIOD);
     }
 
     public void verifyAnnualPeriod() {
-        verifyPeriodTab(PERIOD_ANNUAL);
+        verifyControl(PERIOD_ANNUAL, Group.PERIOD);
     }
 
     public void verifyQuarterlyPeriod() {
-        verifyPeriodTab(PERIOD_QUARTERLY);
+        verifyControl(PERIOD_QUARTERLY, Group.PERIOD);
     }
 
     public void verifyMonthlyPeriod() {
-        verifyPeriodTab(PERIOD_MONTHLY);
+        verifyControl(PERIOD_MONTHLY, Group.PERIOD);
     }
 
-    private void verifyPeriodTab(String periodName) {
-        try {
-            ReportLogger.step("Validating Market Monitor period tab: " + periodName);
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
+    private void verifyControl(String label, Group group) {
+        ReportLogger.step("Validating Market Monitor " + group.displayName + ": " + label);
+        requirePageOpen();
+        Table table = selectControl(label, group);
+        ReportLogger.pass(group.displayName + " '" + label + "' validated | " + describe(table));
+    }
 
-            TableSnapshot before = captureTableSnapshot(getUiSnapshot(true));
-            tapMarketMonitorControl(periodName, ControlType.PERIOD_TAB);
-            TableSnapshot after = waitForTableAfterInteraction(
-                    before == null ? "" : before.signature,
-                    "Period tab " + periodName
-            );
-
-            validatePeriodHeaderShape(periodName, after);
-            logSelectionAttributes(periodName);
-            logTableSnapshot(periodName + " period", after);
-
-            if (before != null && !before.signature.equals(after.signature)) {
-                ReportLogger.pass(periodName + " period refreshed table headers/data");
-            } else {
-                ReportLogger.debug(periodName
-                        + " period produced the same visible signature. "
-                        + "This is valid when that period was already selected.");
-            }
-
-            ReportLogger.pass("Period tab validated successfully: " + periodName);
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Period tab validation failed for " + periodName + ": "
-                            + cleanError(e.getMessage()),
-                    e
-            );
+    /**
+     * Tap, explicit wait for the table to be structurally present again, then the selection state: asserted when the
+     * group exposes selected/checked (some member reports true before or after the tap), otherwise logged once as not
+     * exposed. Returns the table read after the tap.
+     */
+    private Table selectControl(String label, Group group) {
+        ReportLogger.step("Tapping " + group.displayName + ": " + label);
+        Table before = waitForTable("Before tapping " + label, ExecutionProfile.shortWait());
+        Set<String> activeBefore = activeLabels(group);
+        Rectangle rect = controlRectOrNull(label);
+        if (rect == null) {
+            throw new AssertionError(group.displayName + " '" + label + "' not found below the Market Monitor heading"
+                    + " | visible=" + visibleDescs());
         }
+        scroller.tapAt(rect.getX() + rect.getWidth() / 2, rect.getY() + rect.getHeight() / 2);
+
+        Table after = waitForTable("After tapping " + group.displayName + " '" + label + "'",
+                ExecutionProfile.shortWait());
+        verifySelection(group, label, activeBefore);
+        assertAdvisorForeground("after tapping " + group.displayName + " '" + label + "'");
+
+        ReportLogger.info(signature(before).equals(signature(after))
+                ? "Table structure/headers unchanged after '" + label + "' (valid when it was already active)"
+                : "Table re-rendered after '" + label + "' (headers or first rows differ)");
+        return after;
     }
 
-    private void validatePeriodHeaderShape(String periodName, TableSnapshot snapshot) {
-        if (PERIOD_TRAILING.equals(periodName)) {
-            boolean trailingShape = false;
-            for (String header : snapshot.columnHeaders) {
-                String lower = header.toLowerCase(Locale.ENGLISH);
-                if (lower.contains("day")
-                        || lower.contains("week")
-                        || lower.contains("month")
-                        || lower.contains("year")
-                        || lower.equals("ytd")) {
-                    trailingShape = true;
-                    break;
-                }
-            }
-
-            if (!trailingShape) {
-                throw new AssertionError("Trailing period headers do not contain a trailing interval"
-                        + " | headers=" + snapshot.columnHeaders);
+    private void verifySelection(Group group, String label, Set<String> activeBefore) {
+        Set<String> expected = Set.of(label);
+        if (activeBefore.isEmpty() && activeLabels(group).isEmpty()) {
+            if (selectionNotExposedLogged.add(group)) {
+                ReportLogger.info("Selection state of the " + group.displayName + " group is not exposed (no member"
+                        + " reports selected/checked=true); only the table re-render is verified");
             }
             return;
         }
+        if (!waitUntil(ExecutionProfile.shortWait(), () -> activeLabels(group).equals(expected))) {
+            throw new AssertionError("After tapping " + group.displayName + " '" + label + "' the selected "
+                    + group.displayName + " set is " + activeLabels(group) + ", expected [" + label + "]");
+        }
+        ReportLogger.pass(group.displayName + " '" + label + "' reports selected/checked state");
+    }
 
-        boolean dated = false;
-        for (String header : snapshot.columnHeaders) {
-            for (String part : splitSemanticValue(header)) {
-                if (MONTH_YEAR_HEADER.matcher(part).matches()
-                        || YEAR_HEADER.matcher(part).matches()) {
-                    dated = true;
-                    break;
+    /** Members of the group reporting selected=true or checked=true, one UiAutomator query per attribute. */
+    private Set<String> activeLabels(Group group) {
+        int headingTop = headingTop();
+        return retryStale(() -> {
+            Set<String> active = new LinkedHashSet<>();
+            for (String attribute : new String[]{"selected", "checked"}) {
+                By locator = AppiumBy.androidUIAutomator("new UiSelector().descriptionMatches(\""
+                        + String.join("|", group.labels) + "\")." + attribute + "(true)");
+                for (WebElement element : driver.findElements(locator)) {
+                    if (element.getRect().getY() >= headingTop) {
+                        active.add(element.getAttribute("content-desc"));
+                    }
                 }
             }
-            if (dated) {
-                break;
-            }
-        }
-
-        if (dated) {
-            logValidatedText(periodName + " dated headers", snapshot.columnHeaders.toString());
-        } else {
-            ReportLogger.debug(periodName
-                    + " headers are dynamic and do not match known date formats: "
-                    + snapshot.columnHeaders);
-        }
+            return active;
+        });
     }
 
     // =========================================================
     // MM_010 - VERTICAL SCROLL
     // =========================================================
 
+    /**
+     * Up to 3 slow drags inside the table area (from the Index header's bottom edge to the bottom navigation, at the
+     * Index column's x, so never on the filters or tabs). Asserts the visible row set changed. Reaching the bottom
+     * (a drag after which nothing changed) is only logged. Afterwards the page is scrolled back up, best effort.
+     */
     public void verifyMarketMonitorVerticalScroll() {
-        try {
-            ReportLogger.step("Validating vertical scrolling in Market Monitor table");
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
+        ReportLogger.step("Validating vertical scrolling of the Market Monitor table");
+        requirePageOpen();
+        selectControl(FILTER_ALL, Group.FILTER);
+        Table start = waitForTable("Vertical scroll start", ExecutionProfile.shortWait());
 
-            tapMarketMonitorControl(FILTER_ALL, ControlType.MARKET_FILTER);
-            tapMarketMonitorControl(PERIOD_TRAILING, ControlType.PERIOD_TAB);
-            waitForTableReady("Vertical scroll initial table");
-
-            VerticalViewport before = captureVerticalViewport(getUiSnapshot(true));
-            if (before.rowLabels.size() < 2) {
-                throw new AssertionError("Insufficient visible rows before vertical scroll"
-                        + " | viewport=" + before
-                        + " | values=" + collectVisibleStrings());
-            }
-
-            VerticalViewport after = tryVerticalDirection(before, ScrollDirection.DOWN);
-            if (!hasVerticalViewportMoved(before, after)) {
-                ReportLogger.debug("Downward content scroll did not move; trying reverse direction because the page may already be at an edge");
-                after = tryVerticalDirection(before, ScrollDirection.UP);
-            }
-
-            if (!hasVerticalViewportMoved(before, after)) {
-                throw new AssertionError("Market Monitor parent ScrollView did not move in either direction"
-                        + " | before=" + before
-                        + " | after=" + after
-                        + " | note=gesture was sent to android.widget.ScrollView and then to the fixed Index column fallback");
-            }
-
-            logValidatedText("Rows before vertical scroll", before.rowLabels.toString());
-            logValidatedText("Rows after vertical scroll", after.rowLabels.toString());
-            logValidatedText("Vertical row geometry before", before.geometrySignature);
-            logValidatedText("Vertical row geometry after", after.geometrySignature);
-
-            // Leave a deterministic page state for the next independent test.
-            // Failure to restore here is non-fatal because ensureMarketMonitorVisible()
-            // contains the same recovery path, but normally this completes in one
-            // upward parent-scroll gesture.
-            if (!restoreMarketMonitorControlArea()) {
-                ReportLogger.debug("Market Monitor control area was not restored after vertical validation; next test will retry recovery");
-            }
-
-            ReportLogger.pass("Market Monitor vertical table scrolling validated successfully");
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Market Monitor vertical scroll validation failed: "
-                            + cleanError(e.getMessage()),
-                    e
-            );
+        DescSnapshot.Bounds column = start.index().bounds();
+        int x = centerX(column);
+        int top = column.bottom();
+        int bottom = start.navTop();
+        if (bottom - top < 200) {
+            throw new AssertionError("The table area is too small to drag in (y " + top + ".." + bottom + ")");
         }
+        Set<String> chrome = chromeAbove(start);
+        List<String> rowsBefore = rowLabels(start.all(), column, chrome, bottom);
+        if (rowsBefore.isEmpty()) {
+            throw new AssertionError("No visible data rows before the vertical scroll | " + describe(start));
+        }
+        ReportLogger.info("Vertical drags inside the table area: x=" + x + ", y " + yAt(top, bottom, DRAG_FROM)
+                + " -> " + yAt(top, bottom, DRAG_TO) + " (table area y " + top + ".." + bottom + ")");
+
+        List<String> current = rowsBefore;
+        boolean bottomReached = false;
+        int drags = 0;
+        for (int i = 1; i <= VERTICAL_DRAGS; i++) {
+            drag(x, yAt(top, bottom, DRAG_FROM), x, yAt(top, bottom, DRAG_TO));
+            drags++;
+            List<String> previous = current;
+            AtomicReference<List<String>> latest = new AtomicReference<>(previous);
+            boolean moved = waitUntil(SETTLE_WAIT, () -> {
+                List<DescSnapshot.Entry> entries = DescSnapshot.screen(driver);
+                List<String> rows = rowLabels(entries, column, chrome, navTop(entries));
+                latest.set(rows);
+                return !rows.isEmpty() && !rows.equals(previous);
+            });
+            if (!moved) {
+                bottomReached = true;
+                ReportLogger.info("Content did not change after vertical drag " + i + ": bottom of the table reached");
+                break;
+            }
+            current = latest.get();
+        }
+
+        boolean changed = !current.equals(rowsBefore);
+        scrollBackToControls(x, top, bottom);
+        if (!changed) {
+            throw new AssertionError("The visible row set did not change after " + drags + " vertical drag(s)"
+                    + " | rowsBefore=" + firstDescs(rowsBefore, 8) + " | rowsAfter=" + firstDescs(current, 8));
+        }
+        assertAdvisorForeground("after the vertical scroll");
+        ReportLogger.pass("Vertical scroll changed the visible rows (first row '" + rowsBefore.get(0) + "' -> '"
+                + current.get(0) + "') after " + drags + " drag(s)"
+                + (bottomReached ? "; bottom reached" : "; bottom not reached (not required)"));
     }
 
-    private VerticalViewport tryVerticalDirection(
-            VerticalViewport baseline,
-            ScrollDirection direction
-    ) {
-        VerticalViewport latest = baseline;
-
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            ReportLogger.step("Scrolling Market Monitor rows vertically"
-                    + " | direction=" + direction.label
-                    + " | attempt=" + attempt);
-
-            scrollParentMarketPage(direction);
-            sleep(320);
-            latest = captureVerticalViewport(getUiSnapshot(true));
-
-            ReportLogger.debug("Vertical viewport comparison"
-                    + " | direction=" + direction.label
-                    + " | attempt=" + attempt
-                    + " | before=" + baseline.geometrySignature
-                    + " | after=" + latest.geometrySignature);
-
-            if (hasVerticalViewportMoved(baseline, latest)) {
-                return latest;
+    /** Best effort, bounded: drags back down until the heading is visible again. Never fails the case. */
+    private void scrollBackToControls(int x, int top, int bottom) {
+        for (int i = 0; i < RESTORE_DRAGS; i++) {
+            if (isMarketMonitorPageLoaded()) {
+                ReportLogger.info("Market Monitor heading and filters are visible again after scrolling back up");
+                return;
+            }
+            drag(x, yAt(top, bottom, DRAG_TO), x, yAt(top, bottom, DRAG_FROM));
+            if (waitUntil(SETTLE_WAIT, this::isMarketMonitorPageLoaded)) {
+                ReportLogger.info("Scrolled back up: Market Monitor heading and filters are visible again");
+                return;
             }
         }
-
-        return latest;
+        ReportLogger.info("Could not scroll back up within " + RESTORE_DRAGS
+                + " drags; the next case's precondition reopens Market Monitor through Hub");
     }
 
-    private VerticalViewport captureVerticalViewport(UiSnapshot snapshot) {
-        Dimension screen = driver.manage().window().getSize();
-        NodeInfo indexHeader = findIndexHeaderNode(snapshot.nodes);
-        int topLimit = indexHeader == null
-                ? (int) (screen.getHeight() * 0.35)
-                : indexHeader.rect.getY() + indexHeader.rect.getHeight();
-        int bottomLimit = findTableBottomY(snapshot.nodes, screen);
-
-        Map<String, Integer> rowPositions = new LinkedHashMap<>();
-
-        for (NodeInfo node : snapshot.nodes) {
-            int centerX = centerX(node.rect);
-            int centerY = centerY(node.rect);
-            String text = normalizeSpaces(node.text);
-
-            if (centerY <= topLimit || centerY >= bottomLimit) {
-                continue;
-            }
-            if (centerX > (int) (screen.getWidth() * 0.47)) {
-                continue;
-            }
-            if (!isPotentialIndexRowLabel(text)) {
-                continue;
-            }
-
-            String label = cleanRowLabel(text);
-            if (!label.isEmpty()) {
-                rowPositions.putIfAbsent(label, centerY);
-            }
-        }
-
-        List<String> rowLabels = limitList(new ArrayList<>(rowPositions.keySet()), 16);
-        List<String> geometry = new ArrayList<>();
-
-        for (String label : rowLabels) {
-            Integer y = rowPositions.get(label);
-            if (y != null) {
-                geometry.add(label + "@" + ((y / 8) * 8));
-            }
-        }
-
-        return new VerticalViewport(
-                rowLabels,
-                String.join("|", rowLabels),
-                String.join("|", geometry)
-        );
+    /** Rows are the first-column entries (they start left of the Index column's right edge) that are not page chrome. */
+    private List<String> rowLabels(List<DescSnapshot.Entry> entries, DescSnapshot.Bounds column,
+                                   Set<String> chrome, int navTop) {
+        return entries.stream()
+                .filter(e -> e.bounds().left() < column.right())
+                .filter(e -> centerY(e.bounds()) > 0 && centerY(e.bounds()) < navTop)
+                .filter(e -> !chrome.contains(rowLabel(e)))
+                .sorted(Comparator.comparingInt((DescSnapshot.Entry e) -> e.bounds().top())
+                        .thenComparingInt(e -> e.bounds().left()))
+                .map(MarketMonitorPage::rowLabel)
+                .distinct()
+                .toList();
     }
 
-    private boolean hasVerticalViewportMoved(VerticalViewport before, VerticalViewport after) {
-        if (before == null || after == null || after.rowLabels.isEmpty()) {
-            return false;
-        }
-        return !before.rowSignature.equals(after.rowSignature)
-                || !before.geometrySignature.equals(after.geometrySignature);
-    }
-
-    private void scrollParentMarketPage(ScrollDirection direction) {
-        WebElement scrollView = findLargestVisibleScrollView();
-        boolean executed = false;
-
-        if (scrollView instanceof RemoteWebElement) {
-            try {
-                Map<String, Object> args = new LinkedHashMap<>();
-                args.put("elementId", ((RemoteWebElement) scrollView).getId());
-                args.put("direction", direction.appiumDirection);
-                args.put("percent", 0.74);
-
-                Object result = driver.executeScript("mobile: scrollGesture", args);
-                executed = !(result instanceof Boolean) || ((Boolean) result);
-                invalidateUiSnapshot();
-
-                ReportLogger.debug("Parent ScrollView scrollGesture executed"
-                        + " | direction=" + direction.label
-                        + " | result=" + result);
-            } catch (Exception e) {
-                ReportLogger.debug("Parent ScrollView scrollGesture failed: "
-                        + cleanError(e.getMessage()));
+    /** Everything on or above the Index header row (app bar, Quick Search card, heading, filters, tabs) plus the nav. */
+    private Set<String> chromeAbove(Table table) {
+        Set<String> chrome = new LinkedHashSet<>();
+        for (DescSnapshot.Entry entry : table.all()) {
+            if (centerY(entry.bounds()) <= table.index().bounds().bottom() || isNavLabel(entry.desc())) {
+                chrome.add(rowLabel(entry));
             }
         }
-
-        if (executed) {
-            return;
-        }
-
-        // Fixed left Index column fallback. This stays outside the nested
-        // HorizontalScrollView used by the return-value columns.
-        if (direction == ScrollDirection.DOWN) {
-            performSwipe(0.18, 0.86, 0.18, 0.31, 520);
-        } else {
-            performSwipe(0.18, 0.31, 0.18, 0.86, 520);
-        }
-    }
-
-    private WebElement findLargestVisibleScrollView() {
-        WebElement largest = null;
-        long largestArea = -1L;
-
-        try {
-            List<WebElement> scrollViews = driver.findElements(
-                    AppiumBy.className("android.widget.ScrollView")
-            );
-
-            for (WebElement element : scrollViews) {
-                Rectangle rect = safeRect(element);
-                if (rect == null || rect.getWidth() <= 0 || rect.getHeight() <= 0) {
-                    continue;
-                }
-
-                long area = (long) rect.getWidth() * rect.getHeight();
-                if (area > largestArea) {
-                    largest = element;
-                    largestArea = area;
-                }
-            }
-        } catch (Exception ignored) {
-            // W3C fallback will be used.
-        }
-
-        return largest;
+        return chrome;
     }
 
     // =========================================================
     // MM_011 - HORIZONTAL SCROLL
     // =========================================================
 
+    /**
+     * Swipes inside the HorizontalScrollView found by class (the table body wraps it; the period headers are ImageViews
+     * outside it): at the vertical middle of its rect, from 80% to 20% of its width (and back for the previous
+     * columns). Passes when a period header that was not visible before is visible; if no header changed, when the
+     * first visible row's cell values changed.
+     */
     public void verifyMarketMonitorHorizontalScroll() {
-        try {
-            ReportLogger.step("Validating horizontal scrolling in Market Monitor table");
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
+        ReportLogger.step("Validating horizontal scrolling of the Market Monitor table");
+        requirePageOpen();
+        Table start = selectControl(PERIOD_TRAILING, Group.PERIOD);
+        Set<String> headersBefore = headerDescs(start);
+        Set<String> firstRowBefore = firstRowCells(start);
+        Rectangle area = tableScrollArea(start);
+        int y = area.getY() + area.getHeight() / 2;
+        int x80 = area.getX() + (int) (area.getWidth() * DRAG_FROM);
+        int x20 = area.getX() + (int) (area.getWidth() * DRAG_TO);
+        ReportLogger.info("Horizontal swipe area (HorizontalScrollView, clipped to the table body): x " + area.getX()
+                + ".." + (area.getX() + area.getWidth()) + ", y=" + y + ", " + x80 + " -> " + x20);
 
-            tapMarketMonitorControl(PERIOD_TRAILING, ControlType.PERIOD_TAB);
-            TableSnapshot before = waitForTableReady("Horizontal scroll initial table");
-
-            boolean changed = false;
-            TableSnapshot after = before;
-
-            for (int attempt = 1; attempt <= 3; attempt++) {
-                swipeTableHorizontallyLeft(before.headerCenterY);
-                sleep(320);
-                after = waitForTableReady("Horizontal scroll table attempt " + attempt);
-
-                if (!before.headerSignature.equals(after.headerSignature)
-                        || !before.valueSignature.equals(after.valueSignature)) {
-                    changed = true;
-                    break;
+        // Toward the next columns first; when the table already sits at its right end, toward the previous ones.
+        for (boolean toNext : new boolean[]{true, false}) {
+            for (int attempt = 1; attempt <= HORIZONTAL_DRAGS_PER_DIRECTION; attempt++) {
+                drag(toNext ? x80 : x20, y, toNext ? x20 : x80, y);
+                AtomicReference<Table> latest = new AtomicReference<>();
+                AtomicReference<Set<String>> revealed = new AtomicReference<>(Set.of());
+                boolean headersChanged = waitUntil(SETTLE_WAIT, () -> {
+                    Table now = readTable(DescSnapshot.screen(driver));
+                    latest.set(now);
+                    Set<String> fresh = new LinkedHashSet<>(headerDescs(now));
+                    fresh.removeAll(headersBefore);
+                    revealed.set(fresh);
+                    return now.complete() && !fresh.isEmpty();
+                });
+                String direction = toNext ? "next" : "previous";
+                if (headersChanged) {
+                    assertAdvisorForeground("after the horizontal scroll");
+                    ReportLogger.pass("Horizontal scroll (" + direction + " columns, swipe " + attempt
+                            + ") revealed period headers that were not visible before: " + revealed.get());
+                    return;
+                }
+                Table now = latest.get();
+                Set<String> firstRowNow = now == null ? Set.of() : firstRowCells(now);
+                if (!firstRowBefore.isEmpty() && !firstRowNow.isEmpty() && !firstRowNow.equals(firstRowBefore)) {
+                    assertAdvisorForeground("after the horizontal scroll");
+                    ReportLogger.pass("Horizontal scroll (" + direction + " columns, swipe " + attempt
+                            + ") left the period headers unchanged but changed the first visible row's cell values");
+                    return;
                 }
             }
-
-            if (!changed) {
-                throw new AssertionError("Market Monitor horizontal table content did not change after repeated swipes"
-                        + " | beforeHeaders=" + before.columnHeaders
-                        + " | afterHeaders=" + after.columnHeaders);
-            }
-
-            logValidatedText("Headers before horizontal scroll", before.columnHeaders.toString());
-            logValidatedText("Headers after horizontal scroll", after.columnHeaders.toString());
-
-            swipeTableHorizontallyRight(after.headerCenterY);
-            sleep(250);
-            ReportLogger.pass("Market Monitor horizontal table scrolling validated successfully");
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Market Monitor horizontal scroll validation failed: "
-                            + cleanError(e.getMessage()),
-                    e
-            );
         }
+        Table end = readTable(DescSnapshot.screen(driver));
+        throw new AssertionError("Horizontal swipes inside the HorizontalScrollView changed neither the period headers"
+                + " nor the first visible row's cells | area=" + area.getX() + "," + area.getY() + " "
+                + area.getWidth() + "x" + area.getHeight() + " | headersBefore=" + headersBefore
+                + " | headersNow=" + headerDescs(end));
+    }
+
+    /**
+     * The widest HorizontalScrollView (by class) that intersects the table area, clipped vertically to the table body
+     * (below the Index header, above the bottom navigation). Fails listing the visible classes when there is none.
+     */
+    private Rectangle tableScrollArea(Table table) {
+        DescSnapshot.Bounds index = table.index().bounds();
+        int areaTop = index.top();
+        int areaBottom = table.navTop();
+        Rectangle scrollView = retryStale(() -> {
+            Rectangle widest = null;
+            for (WebElement candidate : driver.findElements(HORIZONTAL_SCROLL_VIEW)) {
+                Rectangle r = candidate.getRect();
+                if (r.getWidth() <= 0 || r.getHeight() <= 0
+                        || r.getY() + r.getHeight() <= areaTop || r.getY() >= areaBottom) {
+                    continue;
+                }
+                if (widest == null || r.getWidth() > widest.getWidth()) {
+                    widest = r;
+                }
+            }
+            return widest;
+        });
+        if (scrollView == null) {
+            throw new AssertionError("No android.widget.HorizontalScrollView in the table area (y " + areaTop + ".."
+                    + areaBottom + ") | classes in the table area=" + classesBetween(areaTop, areaBottom));
+        }
+        int top = Math.max(scrollView.getY(), index.bottom());
+        int bottom = Math.min(scrollView.getY() + scrollView.getHeight(), areaBottom);
+        if (bottom - top < 40) {
+            throw new AssertionError("The HorizontalScrollView has no usable swipe area (y " + top + ".." + bottom
+                    + ") | rect=" + scrollView.getX() + "," + scrollView.getY() + " " + scrollView.getWidth() + "x"
+                    + scrollView.getHeight());
+        }
+        return new Rectangle(scrollView.getX(), top, bottom - top, scrollView.getWidth());
+    }
+
+    /** Classes of all on-screen nodes that overlap the given vertical band, from one page source. */
+    private List<String> classesBetween(int top, int bottom) {
+        Set<String> classes = new LinkedHashSet<>();
+        Matcher node = NODE_BOUNDS.matcher(driver.getPageSource());
+        while (node.find()) {
+            int nodeTop = Integer.parseInt(node.group(3));
+            int nodeBottom = Integer.parseInt(node.group(5));
+            if (nodeBottom > nodeTop && nodeBottom > top && nodeTop < bottom) {
+                classes.add(node.group(1));
+            }
+        }
+        return new ArrayList<>(classes);
+    }
+
+    /** Descs of everything on the first visible data row's line (label and cells), normalized. */
+    private static Set<String> firstRowCells(Table table) {
+        List<DescSnapshot.Entry> rows = table.rows().stream()
+                .sorted(Comparator.comparingInt((DescSnapshot.Entry e) -> e.bounds().top())
+                        .thenComparingInt(e -> e.bounds().left()))
+                .toList();
+        if (rows.isEmpty()) {
+            return Set.of();
+        }
+        int rowY = centerY(rows.get(0).bounds());
+        Set<String> cells = new LinkedHashSet<>();
+        for (DescSnapshot.Entry entry : table.all()) {
+            if (entry.bounds().top() <= rowY && entry.bounds().bottom() >= rowY && !isNavLabel(entry.desc())) {
+                cells.add(TextNormalizer.normalize(entry.desc()));
+            }
+        }
+        return cells;
+    }
+
+    private static int yAt(int top, int bottom, double fraction) {
+        return top + (int) ((bottom - top) * fraction);
+    }
+
+    /** One slow W3C drag with a pause before release, so Flutter does not fling. */
+    private void drag(int fromX, int fromY, int toX, int toY) {
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence drag = new Sequence(finger, 0)
+                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), fromX, fromY))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(finger.createPointerMove(DRAG_MOVE, PointerInput.Origin.viewport(), toX, toY))
+                .addAction(new Pause(finger, DRAG_HOLD))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(List.of(drag));
     }
 
     // =========================================================
-    // MM_012 - FILTER/PERIOD MATRIX
+    // MM_012 - FILTER x PERIOD MATRIX
     // =========================================================
 
     public void verifyAllMarketAndPeriodCombinations() {
-        try {
-            ReportLogger.step("Validating all Market Monitor filter and period combinations");
-            ensureMarketMonitorVisible();
-            resetTableToTopAndLeft();
-
-            for (String filter : MARKET_FILTERS) {
-                tapMarketMonitorControl(filter, ControlType.MARKET_FILTER);
-
-                for (String period : PERIOD_TABS) {
-                    tapMarketMonitorControl(period, ControlType.PERIOD_TAB);
-                    TableSnapshot snapshot = waitForTableReady(
-                            "Matrix combination " + filter + " / " + period
-                    );
-                    validatePeriodHeaderShape(period, snapshot);
-                    logValidatedText(
-                            "Validated Market Monitor combination",
-                            filter + " / " + period
-                                    + " | rows=" + snapshot.rowLabels.size()
-                                    + " | numericCells=" + snapshot.numericValues.size()
-                    );
+        ReportLogger.step("Validating every Market Monitor filter x period combination");
+        requirePageOpen();
+        int checked = 0;
+        for (String filter : Group.FILTER.labels) {
+            for (String period : Group.PERIOD.labels) {
+                try {
+                    if (period.equals(Group.PERIOD.labels.get(0))) {
+                        selectControl(filter, Group.FILTER);
+                    }
+                    selectControl(period, Group.PERIOD);
+                } catch (AssertionError | TimeoutException | StaleElementReferenceException e) {
+                    throw new AssertionError("Combination filter='" + filter + "' + period='" + period + "' failed: "
+                            + ReportLogger.summary(e), e);
                 }
+                checked++;
             }
-
-            tapMarketMonitorControl(FILTER_ALL, ControlType.MARKET_FILTER);
-            tapMarketMonitorControl(PERIOD_TRAILING, ControlType.PERIOD_TAB);
-            resetTableToTopAndLeft();
-
-            ReportLogger.pass("All Market Monitor filter/period combinations validated successfully");
-        } catch (AssertionError e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AssertionError(
-                    "Market Monitor combination validation failed: "
-                            + cleanError(e.getMessage()),
-                    e
-            );
         }
+        ReportLogger.pass("All " + checked + " filter x period combinations kept a valid table");
     }
 
     // =========================================================
-    // CONTROL / TABLE HELPERS
+    // TABLE READING
     // =========================================================
 
-    private void ensureMarketMonitorVisible() {
-        UiSnapshot current = getUiSnapshot(false);
-        if (isMarketMonitorVisible(current)) {
-            return;
-        }
-
-        if (isMarketMonitorTableContextVisible(current)
-                && restoreMarketMonitorControlArea()) {
-            return;
-        }
-
-        openMarketMonitorFromStocks();
-
-        if (!isMarketMonitorVisible()) {
-            throw new AssertionError("Market Monitor is not visible after recovery"
-                    + " | visibleValues=" + collectVisibleStrings());
+    private void requirePageOpen() {
+        if (!isMarketMonitorPageLoaded()) {
+            throw new AssertionError("Market Monitor page anchor ('Market Monitor' + 'Go back') is not visible"
+                    + " | visible=" + visibleDescs());
         }
     }
 
-    private boolean isMarketMonitorVisible() {
-        return isMarketMonitorVisible(getUiSnapshot(false));
-    }
-
-    private boolean isMarketMonitorVisible(UiSnapshot snapshot) {
-        int filters = countExactLabels(snapshot, MARKET_FILTERS);
-        int periods = countExactLabels(snapshot, PERIOD_TABS);
-        return filters >= 2 && periods >= 2 && findIndexHeaderNode(snapshot.nodes) != null;
+    private Table waitForTable(String context, Duration timeout) {
+        AtomicReference<Table> last = new AtomicReference<>();
+        boolean ready = waitUntil(timeout, () -> {
+            Table table = readTable(DescSnapshot.screen(driver));
+            last.set(table);
+            return table.complete();
+        });
+        if (!ready) {
+            throw new AssertionError(context + ": the Market Monitor table is not present within " + timeout.toSeconds()
+                    + "s | " + describe(last.get()));
+        }
+        return last.get();
     }
 
     /**
-     * Detects the same Market Monitor screen when the page has been vertically
-     * scrolled and the heading/filter row is above the viewport. This state is
-     * still valid and must be restored in-place; tapping Stocks again does not
-     * reset the Flutter ScrollView position.
+     * Index header: first "Index" desc below the Market Monitor heading. Period headers: entries on the Index header's
+     * row to its right. Data rows: entries below that row, above the bottom navigation, starting in the first column.
+     * Rows are not in the fixture (02 has the headers only), so this is the part to confirm on a device.
      */
-    private boolean isMarketMonitorTableContextVisible(UiSnapshot snapshot) {
-        if (snapshot == null || findIndexHeaderNode(snapshot.nodes) == null) {
-            return false;
+    private Table readTable(List<DescSnapshot.Entry> entries) {
+        DescSnapshot.Entry heading = first(entries, e -> same(e.desc(), MARKET_MONITOR));
+        int minTop = heading == null ? Integer.MIN_VALUE : heading.bounds().top();
+        DescSnapshot.Entry index = first(entries, e -> same(e.desc(), INDEX) && e.bounds().top() >= minTop);
+        int navTop = navTop(entries);
+        if (index == null) {
+            return new Table(null, List.of(), List.of(), entries, navTop);
         }
+        DescSnapshot.Bounds ib = index.bounds();
+        int headerY = centerY(ib);
+        List<DescSnapshot.Entry> headers = new ArrayList<>();
+        List<DescSnapshot.Entry> rows = new ArrayList<>();
+        for (DescSnapshot.Entry entry : entries) {
+            DescSnapshot.Bounds b = entry.bounds();
+            if (entry == index) {
+                continue;
+            }
+            if (b.top() <= headerY && b.bottom() >= headerY && centerX(b) > ib.right()) {
+                headers.add(entry);
+            } else if (centerY(b) > ib.bottom() && centerY(b) < navTop && b.left() < ib.right()) {
+                rows.add(entry);
+            }
+        }
+        return new Table(index, headers, rows, entries, navTop);
+    }
 
-        int periods = countExactLabels(snapshot, PERIOD_TABS);
-        boolean stocksNavigationVisible = snapshot.hasExact(STOCKS_TAB)
-                || snapshot.hasExact("Funds")
-                || snapshot.hasExact("Portfolio")
-                || snapshot.hasExact("Hub");
+    private int navTop(List<DescSnapshot.Entry> entries) {
+        int screenHeight = driver.manage().window().getSize().getHeight();
+        int top = screenHeight;
+        for (DescSnapshot.Entry entry : entries) {
+            if (isNavLabel(entry.desc()) && entry.bounds().top() > screenHeight / 2) {
+                top = Math.min(top, entry.bounds().top());
+            }
+        }
+        return top;
+    }
 
-        return periods >= 2 && stocksNavigationVisible;
+    private static boolean isNavLabel(String desc) {
+        return NAV_TABS.contains(TextNormalizer.normalize(desc));
+    }
+
+    private static Set<String> headerDescs(Table table) {
+        Set<String> descs = new LinkedHashSet<>();
+        for (DescSnapshot.Entry header : table.headers()) {
+            descs.add(TextNormalizer.normalize(header.desc()));
+        }
+        return descs;
+    }
+
+    private static String signature(Table table) {
+        List<String> firstRows = table.rows().stream().map(MarketMonitorPage::rowLabel).limit(5).toList();
+        return headerDescs(table) + "::" + firstRows;
+    }
+
+    private static String describe(Table table) {
+        if (table == null) {
+            return "table not read";
+        }
+        return "index=" + (table.index() != null) + ", periodHeaders=" + headerDescs(table)
+                + ", dataRows=" + table.rows().size();
+    }
+
+    /** First line of the desc, normalized: a row cell can carry label and values in one desc. */
+    private static String rowLabel(DescSnapshot.Entry entry) {
+        return TextNormalizer.normalize(entry.desc().split("\\R|\\\\n", 2)[0]);
+    }
+
+    private static boolean same(String actual, String expected) {
+        return TextNormalizer.normalize(actual).equals(TextNormalizer.normalize(expected));
+    }
+
+    private static DescSnapshot.Entry first(List<DescSnapshot.Entry> entries, Predicate<DescSnapshot.Entry> match) {
+        return entries.stream().filter(match).findFirst().orElse(null);
+    }
+
+    private static int centerX(DescSnapshot.Bounds b) {
+        return (b.left() + b.right()) / 2;
+    }
+
+    private static int centerY(DescSnapshot.Bounds b) {
+        return (b.top() + b.bottom()) / 2;
+    }
+
+    // =========================================================
+    // CONTROLS (scoped to the Market Monitor area)
+    // =========================================================
+
+    private int headingTop() {
+        Rectangle heading = retryStale(() -> firstVisibleRect(HEADING));
+        if (heading == null) {
+            throw new AssertionError("The 'Market Monitor' heading is not visible, so filters and tabs cannot be scoped"
+                    + " to the Market Monitor area | visible=" + visibleDescs());
+        }
+        return heading.getY();
     }
 
     /**
-     * Scrolls the parent Market Monitor ScrollView upward until the market
-     * filters, period tabs and Index header are visible together.
+     * Rect of the control with this accessibility id that lies at or below the "Market Monitor" heading, so a short
+     * generic desc such as "All" cannot resolve to something above it. Logs when scoping actually dropped a match.
      */
-    private boolean restoreMarketMonitorControlArea() {
-        ReportLogger.step("Restoring Market Monitor controls after vertical table scroll");
-
-        for (int attempt = 1; attempt <= 5; attempt++) {
-            UiSnapshot snapshot = getUiSnapshot(true);
-            if (isMarketMonitorVisible(snapshot)) {
-                ReportLogger.pass("Market Monitor control area restored");
-                return true;
-            }
-
-            if (!isMarketMonitorTableContextVisible(snapshot)) {
-                ReportLogger.debug("Table-only Market Monitor context is no longer visible during restore"
-                        + " | attempt=" + attempt);
-                return false;
-            }
-
-            ReportLogger.step("Scrolling parent Market Monitor viewport upward"
-                    + " | attempt=" + attempt);
-            scrollParentMarketPage(ScrollDirection.UP);
-            sleep(280);
-        }
-
-        UiSnapshot finalSnapshot = getUiSnapshot(true);
-        boolean restored = isMarketMonitorVisible(finalSnapshot);
-        if (restored) {
-            ReportLogger.pass("Market Monitor control area restored");
-        } else {
-            ReportLogger.debug("Unable to restore complete Market Monitor control area"
-                    + " | visibleValues=" + finalSnapshot.values);
-        }
-        return restored;
-    }
-
-    private int countExactLabels(UiSnapshot snapshot, String[] labels) {
-        int count = 0;
-        for (String label : labels) {
-            if (snapshot.hasExact(label)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private void tapMarketMonitorControl(String label, ControlType type) {
-        ReportLogger.step("Tapping " + type.displayName + ": " + label);
-
-        WebElement element = findExactAccessibilityElement(label);
-        if (element != null) {
-            tapElementCenter(element);
-        } else {
-            NodeInfo node = findExactNode(getUiSnapshot(true), label);
-            if (node == null) {
-                throw new AssertionError(type.displayName + " not found: " + label
-                        + " | visibleValues=" + collectVisibleStrings());
-            }
-            tapRectCenter(node.rect);
-        }
-
-        if (type == ControlType.MARKET_FILTER || type == ControlType.PERIOD_TAB) {
-            tableHorizontallyShifted = false;
-        }
-
-        sleep(INTERACTION_SETTLE_MS);
-        ReportLogger.pass("Tapped " + type.displayName + ": " + label);
-    }
-
-    private void assertTextVisible(UiSnapshot snapshot, String expected, String label) {
-        if (!snapshot.contains(expected)) {
-            throw new AssertionError(label + " not visible. Expected: " + expected
-                    + " | visibleValues=" + snapshot.values);
-        }
-        logValidatedText(label, expected);
-    }
-
-    private void assertControlVisible(
-            UiSnapshot snapshot,
-            String label,
-            String controlType
-    ) {
-        if (!snapshot.hasExact(label)) {
-            throw new AssertionError(controlType + " not visible: " + label
-                    + " | visibleValues=" + snapshot.values);
-        }
-        logValidatedText(controlType, label);
-    }
-
-    private TableSnapshot waitForTableReady(String context) {
-        AssertionError lastFailure = null;
-
-        for (int attempt = 1; attempt <= TABLE_READY_ATTEMPTS; attempt++) {
-            try {
-                UiSnapshot ui = getUiSnapshot(true);
-                TableSnapshot table = captureTableSnapshot(ui);
-                validateTableSnapshot(table, context);
-                return table;
-            } catch (AssertionError e) {
-                lastFailure = e;
-                sleep(220);
-            }
-        }
-
-        throw new AssertionError(context + " did not become valid"
-                + (lastFailure == null ? "" : " | lastFailure=" + lastFailure.getMessage()));
-    }
-
-    private TableSnapshot waitForTableAfterInteraction(
-            String previousSignature,
-            String context
-    ) {
-        // Structural validity is the requirement. Do not wait for all retries just
-        // because the selected option was already active and the signature stayed
-        // unchanged. This removes the former 60-70 second delay per test.
-        TableSnapshot snapshot = waitForTableReady(context);
-
-        if (previousSignature != null
-                && !previousSignature.isEmpty()
-                && previousSignature.equals(snapshot.signature)) {
-            ReportLogger.debug(context
-                    + " returned a valid unchanged signature; accepting immediately");
-        }
-
-        return snapshot;
-    }
-
-    private TableSnapshot captureTableSnapshot(UiSnapshot ui) {
-        Dimension screen = driver.manage().window().getSize();
-        NodeInfo indexHeader = findIndexHeaderNode(ui.nodes);
-
-        if (indexHeader == null) {
-            throw new AssertionError("Market Monitor table 'Index' header is not visible"
-                    + " | values=" + ui.values);
-        }
-
-        int headerCenterY = centerY(indexHeader.rect);
-        int headerTolerance = Math.max(55, indexHeader.rect.getHeight() * 2);
-        int rowStartY = indexHeader.rect.getY() + Math.max(38, indexHeader.rect.getHeight());
-        int tableBottomY = findTableBottomY(ui.nodes, screen);
-
-        LinkedHashSet<String> columnHeaders = new LinkedHashSet<>();
-        LinkedHashSet<String> rowLabels = new LinkedHashSet<>();
-        LinkedHashSet<String> numericValues = new LinkedHashSet<>();
-
-        for (NodeInfo node : ui.nodes) {
-            Rectangle rect = node.rect;
-            int x = centerX(rect);
-            int y = centerY(rect);
-            String text = normalizeSpaces(node.text);
-
-            if (text.isEmpty()) {
-                continue;
-            }
-
-            if (Math.abs(y - headerCenterY) <= headerTolerance
-                    && x > centerX(indexHeader.rect)
-                    && !isMarketPageControlText(text)
-                    && !text.equalsIgnoreCase(INDEX_HEADER)) {
-                columnHeaders.add(text);
-            }
-
-            if (y <= rowStartY || y >= tableBottomY) {
-                continue;
-            }
-
-            for (String number : extractNumericTokens(text)) {
-                numericValues.add(number);
-            }
-
-            boolean leftColumn = x <= (int) (screen.getWidth() * 0.47)
-                    || rect.getX() <= (int) (screen.getWidth() * 0.12);
-
-            if (leftColumn && isPotentialIndexRowLabel(text)) {
-                rowLabels.add(cleanRowLabel(text));
-            } else if (containsLetters(text)
-                    && !extractNumericTokens(text).isEmpty()
-                    && !isMarketPageControlText(text)) {
-                rowLabels.add(cleanRowLabel(text));
-            }
-        }
-
-        LinkedHashSet<String> normalizedHeaders = new LinkedHashSet<>();
-        for (String header : columnHeaders) {
-            for (String part : splitSemanticValue(header)) {
-                if (!part.equalsIgnoreCase(INDEX_HEADER)
-                        && !isMarketPageControlText(part)
-                        && !PURE_NUMBER.matcher(part).matches()) {
-                    normalizedHeaders.add(part);
-                }
-            }
-        }
-
-        // Flutter sometimes exposes row semantic nodes more reliably than the
-        // visual header cells. Derive date/interval evidence from visible nodes as
-        // a safe fallback without hardcoding actual dates.
-        if (normalizedHeaders.size() < 2) {
-            for (NodeInfo node : ui.nodes) {
-                if (centerY(node.rect) <= rowStartY || centerY(node.rect) >= tableBottomY) {
+    private Rectangle controlRectOrNull(String label) {
+        int headingTop = headingTop();
+        return retryStale(() -> {
+            Rectangle found = null;
+            int dropped = 0;
+            for (WebElement candidate : driver.findElements(AppiumBy.accessibilityId(label))) {
+                Rectangle r = candidate.getRect();
+                if (r.getWidth() <= 0 || r.getHeight() <= 0) {
                     continue;
                 }
-                for (String part : splitSemanticValue(node.text)) {
-                    String lower = part.toLowerCase(Locale.ENGLISH);
-                    if (MONTH_YEAR_HEADER.matcher(part).matches()
-                            || YEAR_HEADER.matcher(part).matches()
-                            || lower.equals("ytd")
-                            || lower.contains("day")
-                            || lower.contains("week")
-                            || lower.contains("month")
-                            || lower.contains("year")) {
-                        normalizedHeaders.add(part);
-                    }
+                if (r.getY() >= headingTop && found == null) {
+                    found = r;
+                } else if (r.getY() < headingTop) {
+                    dropped++;
                 }
             }
-        }
-
-        List<String> headers = limitList(new ArrayList<>(normalizedHeaders), 16);
-        List<String> rows = limitList(new ArrayList<>(rowLabels), 14);
-        List<String> values = limitList(new ArrayList<>(numericValues), 28);
-
-        String headerSignature = String.join("|", headers);
-        String rowSignature = String.join("|", rows);
-        String valueSignature = String.join("|", values);
-
-        return new TableSnapshot(
-                headers,
-                rows,
-                values,
-                headerCenterY,
-                headerSignature,
-                rowSignature,
-                valueSignature,
-                headerSignature + "::" + rowSignature + "::" + valueSignature
-        );
-    }
-
-    private void validateTableSnapshot(TableSnapshot snapshot, String context) {
-        if (snapshot == null) {
-            throw new AssertionError(context + ": table snapshot is null");
-        }
-        if (snapshot.columnHeaders.size() < 2) {
-            throw new AssertionError(context + ": fewer than two table headers found"
-                    + " | snapshot=" + snapshot);
-        }
-        if (snapshot.rowLabels.isEmpty()) {
-            throw new AssertionError(context + ": no visible index row label found"
-                    + " | snapshot=" + snapshot);
-        }
-        if (snapshot.numericValues.size() < 2) {
-            throw new AssertionError(context + ": insufficient numeric return data found"
-                    + " | snapshot=" + snapshot);
-        }
-    }
-
-    private NodeInfo findIndexHeaderNode(List<NodeInfo> nodes) {
-        NodeInfo fallback = null;
-
-        for (NodeInfo node : nodes) {
-            String lower = normalizeSpaces(node.text).toLowerCase(Locale.ENGLISH);
-            if (lower.equals("index")) {
-                return node;
+            if (dropped > 0) {
+                ReportLogger.info("Scoping to the Market Monitor area dropped " + dropped + " match(es) of '" + label + "'");
             }
-            if (fallback == null
-                    && (lower.startsWith("index ")
-                    || lower.startsWith("index,")
-                    || lower.startsWith("index ▾")
-                    || lower.startsWith("index ▼"))) {
-                fallback = node;
-            }
-        }
-
-        return fallback;
-    }
-
-    private int findTableBottomY(List<NodeInfo> nodes, Dimension screen) {
-        int bottom = (int) (screen.getHeight() * 0.925);
-
-        for (NodeInfo node : nodes) {
-            String text = normalizeSpaces(node.text);
-            if (text.equalsIgnoreCase("Funds")
-                    || text.equalsIgnoreCase("Stocks")
-                    || text.equalsIgnoreCase("Portfolio")
-                    || text.equalsIgnoreCase("Hub")) {
-                int candidate = node.rect.getY();
-                if (candidate > (int) (screen.getHeight() * 0.70)) {
-                    bottom = Math.min(bottom, candidate);
-                }
-            }
-        }
-
-        return bottom;
-    }
-
-    private boolean isPotentialIndexRowLabel(String value) {
-        String clean = normalizeSpaces(value);
-        String lower = clean.toLowerCase(Locale.ENGLISH);
-
-        if (clean.length() < 3
-                || PURE_NUMBER.matcher(clean).matches()
-                || MONTH_YEAR_HEADER.matcher(clean).matches()
-                || YEAR_HEADER.matcher(clean).matches()
-                || isMarketPageControlText(clean)
-                || !containsLetters(clean)) {
-            return false;
-        }
-
-        return !lower.equals("index")
-                && !lower.equals("return")
-                && !lower.equals("returns");
-    }
-
-    private String cleanRowLabel(String value) {
-        String clean = normalizeSpaces(value);
-        String withoutTrailingCells = clean.replaceFirst(
-                "(?:\\s+[-+]?\\d+(?:,\\d{3})*(?:\\.\\d+)?%?){2,}$",
-                ""
-        ).trim();
-        return withoutTrailingCells.isEmpty() ? clean : withoutTrailingCells;
-    }
-
-    private List<String> extractNumericTokens(String value) {
-        String clean = normalizeSpaces(value);
-        List<String> result = new ArrayList<>();
-
-        if (MONTH_YEAR_HEADER.matcher(clean).matches() || YEAR_HEADER.matcher(clean).matches()) {
-            return result;
-        }
-
-        Matcher matcher = NUMBER_TOKEN.matcher(clean);
-        while (matcher.find()) {
-            result.add(matcher.group());
-        }
-        return result;
-    }
-
-    private List<String> splitSemanticValue(String value) {
-        LinkedHashSet<String> parts = new LinkedHashSet<>();
-        String prepared = value == null
-                ? ""
-                : value.replace("\\n", "\n").replace("\r", "\n");
-
-        for (String part : prepared.split("\\n+|\\|")) {
-            String clean = normalizeSpaces(part);
-            if (!clean.isEmpty()) {
-                parts.add(clean);
-            }
-        }
-
-        if (parts.isEmpty() && value != null && !normalizeSpaces(value).isEmpty()) {
-            parts.add(normalizeSpaces(value));
-        }
-        return new ArrayList<>(parts);
-    }
-
-    private boolean isMarketPageControlText(String value) {
-        String lower = normalizeSpaces(value).toLowerCase(Locale.ENGLISH);
-
-        return lower.isEmpty()
-                || lower.equals(MARKET_MONITOR.toLowerCase(Locale.ENGLISH))
-                || lower.equals(QUICK_SEARCH.toLowerCase(Locale.ENGLISH))
-                || lower.contains("search for a stock")
-                || lower.contains("search any stock")
-                || lower.contains("comprehensive research")
-                || lower.contains("stock advisor")
-                || lower.equals(FILTER_ALL.toLowerCase(Locale.ENGLISH))
-                || lower.equals(FILTER_INDIAN.toLowerCase(Locale.ENGLISH))
-                || lower.equals(FILTER_GLOBAL.toLowerCase(Locale.ENGLISH))
-                || lower.equals(PERIOD_TRAILING.toLowerCase(Locale.ENGLISH))
-                || lower.equals(PERIOD_ANNUAL.toLowerCase(Locale.ENGLISH))
-                || lower.equals(PERIOD_QUARTERLY.toLowerCase(Locale.ENGLISH))
-                || lower.equals(PERIOD_MONTHLY.toLowerCase(Locale.ENGLISH))
-                || lower.equals("funds")
-                || lower.equals("stocks")
-                || lower.equals("portfolio")
-                || lower.equals("hub")
-                || lower.equals("value research stock advisor")
-                || lower.equals("open stock advisor details");
-    }
-
-    private void logTableSnapshot(String label, TableSnapshot snapshot) {
-        logValidatedText(label + " headers", snapshot.columnHeaders.toString());
-        logValidatedText(label + " visible rows", snapshot.rowLabels.toString());
-        logValidatedText(label + " numeric values", snapshot.numericValues.toString());
-    }
-
-    private void resetTableToTopAndLeft() {
-        if (!isMarketMonitorVisible()) {
-            openMarketMonitorFromStocks();
-        }
-
-        if (!horizontalBaselineInitialised || tableHorizontallyShifted) {
-            int headerY = resolveIndexHeaderCenterY();
-            swipeTableHorizontallyRight(headerY);
-            sleep(220);
-            swipeTableHorizontallyRight(headerY);
-            sleep(220);
-            horizontalBaselineInitialised = true;
-            tableHorizontallyShifted = false;
-        }
-    }
-
-    private int resolveIndexHeaderCenterY() {
-        NodeInfo index = findIndexHeaderNode(getUiSnapshot(false).nodes);
-        if (index != null) {
-            return centerY(index.rect);
-        }
-        return (int) (driver.manage().window().getSize().getHeight() * 0.69);
+            return found;
+        });
     }
 
     // =========================================================
-    // NAVIGATION / ELEMENT HELPERS
+    // SHARED HELPERS
     // =========================================================
 
-    private void recoverToAdvisorMainNavigationIfNeeded() {
-        if (bottomNavigationVisible()) {
-            return;
-        }
-
-        for (int attempt = 1; attempt <= 4; attempt++) {
-            pressBackSilently();
-            sleep(300);
-            if (bottomNavigationVisible()) {
-                return;
-            }
+    private void assertAdvisorForeground(String when) {
+        String expected = AppPackageResolver.resolve(driver);
+        String actual = driver.getCurrentPackage();
+        if (!expected.equals(actual)) {
+            throw new AssertionError("The Advisor app (" + expected + ") is not in the foreground " + when
+                    + "; current package is " + actual);
         }
     }
 
-    private boolean bottomNavigationVisible() {
-        UiSnapshot snapshot = getUiSnapshot(false);
-        return snapshot.hasExact("Funds")
-                || snapshot.hasExact(STOCKS_TAB)
-                || snapshot.hasExact("Portfolio")
-                || snapshot.hasExact("Hub");
-    }
-
-    private WebElement findExactAccessibilityElement(String label) {
+    private boolean waitUntil(Duration timeout, BooleanSupplier condition) {
         try {
-            WebElement element = driver.findElement(AppiumBy.accessibilityId(label));
-            Rectangle rect = safeRect(element);
-            return rect != null && rect.getWidth() > 0 && rect.getHeight() > 0
-                    ? element
-                    : null;
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private Rectangle safeRect(WebElement element) {
-        if (element == null) {
-            return null;
-        }
-        try {
-            return element.getRect();
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private boolean isInBottomNavigationBand(Rectangle rect) {
-        if (rect == null) {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException e) {
             return false;
         }
-        Dimension size = driver.manage().window().getSize();
-        return centerY(rect) >= (int) (size.getHeight() * 0.80);
     }
 
-    private String escapeUiAutomatorText(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-    private NodeInfo findExactNode(UiSnapshot snapshot, String label) {
-        String expected = normalizeSpaces(label).toLowerCase(Locale.ENGLISH);
-        for (NodeInfo node : snapshot.nodes) {
-            if (normalizeSpaces(node.text).toLowerCase(Locale.ENGLISH).equals(expected)) {
-                return node;
+    /** Rect of the first matching element that has a non-empty size, or null when none is on screen. */
+    private Rectangle firstVisibleRect(By locator) {
+        for (WebElement element : driver.findElements(locator)) {
+            Rectangle r = element.getRect();
+            if (r.getWidth() > 0 && r.getHeight() > 0) {
+                return r;
             }
         }
         return null;
     }
 
-    private void logSelectionAttributes(String label) {
-        NodeInfo node = findExactNode(getUiSnapshot(false), label);
-        if (node == null) {
-            return;
-        }
-
-        ReportLogger.debug("Control state after tap"
-                + " | label=" + label
-                + " | selected=" + node.selected
-                + " | checked=" + node.checked
-                + " | clickable=" + node.clickable);
-    }
-
-    // =========================================================
-    // FAST PAGE-SOURCE SNAPSHOT
-    // =========================================================
-
-    private UiSnapshot getUiSnapshot(boolean forceRefresh) {
-        long now = System.currentTimeMillis();
-
-        if (!forceRefresh
-                && uiSnapshotCache != null
-                && now - uiSnapshotCacheAtMs <= SOURCE_CACHE_TTL_MS) {
-            return uiSnapshotCache;
-        }
-
-        UiSnapshot parsed = parsePageSource(driver.getPageSource());
-        uiSnapshotCache = parsed;
-        uiSnapshotCacheAtMs = System.currentTimeMillis();
-        return parsed;
-    }
-
-    private UiSnapshot parsePageSource(String xml) {
-        List<NodeInfo> nodes = new ArrayList<>();
-        LinkedHashSet<String> values = new LinkedHashSet<>();
-
-        try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(false);
-            factory.setExpandEntityReferences(false);
+    /** Runs the action, retrying only on stale element references (at most 3 attempts) and rethrowing the last. */
+    private <T> T retryStale(Supplier<T> action) {
+        StaleElementReferenceException last = null;
+        for (int attempt = 1; attempt <= STALE_RETRIES; attempt++) {
             try {
-                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            } catch (Exception ignored) {
-                // Some JDK XML implementations may not expose this feature.
-            }
-
-            Document document = factory.newDocumentBuilder().parse(
-                    new InputSource(new StringReader(xml == null ? "" : xml))
-            );
-            NodeList all = document.getElementsByTagName("*");
-
-            for (int i = 0; i < all.getLength(); i++) {
-                if (!(all.item(i) instanceof Element)) {
-                    continue;
-                }
-
-                Element element = (Element) all.item(i);
-                Rectangle rect = parseBounds(element.getAttribute("bounds"));
-                if (rect == null || rect.getWidth() <= 0 || rect.getHeight() <= 0) {
-                    continue;
-                }
-
-                String displayed = element.getAttribute("displayed");
-                if ("false".equalsIgnoreCase(displayed)) {
-                    continue;
-                }
-
-                LinkedHashSet<String> readable = new LinkedHashSet<>();
-                addReadableValues(readable, element.getAttribute("content-desc"));
-                addReadableValues(readable, element.getAttribute("text"));
-                addReadableValues(readable, element.getAttribute("name"));
-
-                for (String value : readable) {
-                    values.add(value);
-                    nodes.add(new NodeInfo(
-                            value,
-                            rect,
-                            element.getAttribute("class"),
-                            element.getAttribute("clickable"),
-                            element.getAttribute("selected"),
-                            element.getAttribute("checked")
-                    ));
-                }
-            }
-        } catch (Exception e) {
-            throw new AssertionError("Unable to parse Appium page source: "
-                    + cleanError(e.getMessage()), e);
-        }
-
-        return new UiSnapshot(nodes, new ArrayList<>(values));
-    }
-
-    private void addReadableValues(Set<String> target, String raw) {
-        if (raw == null) {
-            return;
-        }
-
-        String whole = normalizeSpaces(raw);
-        if (!whole.isEmpty() && !whole.equalsIgnoreCase("null")) {
-            target.add(whole);
-        }
-
-        String prepared = raw.replace("\\n", "\n").replace("\r", "\n");
-        for (String part : prepared.split("\\n+|\\|")) {
-            String clean = normalizeSpaces(part);
-            if (!clean.isEmpty() && !clean.equalsIgnoreCase("null")) {
-                target.add(clean);
+                return action.get();
+            } catch (StaleElementReferenceException e) {
+                last = e;
             }
         }
+        throw last;
     }
 
-    private Rectangle parseBounds(String bounds) {
-        Matcher matcher = BOUNDS_PATTERN.matcher(bounds == null ? "" : bounds);
-        if (!matcher.matches()) {
-            return null;
-        }
-
-        int x1 = Integer.parseInt(matcher.group(1));
-        int y1 = Integer.parseInt(matcher.group(2));
-        int x2 = Integer.parseInt(matcher.group(3));
-        int y2 = Integer.parseInt(matcher.group(4));
-        return new Rectangle(
-                new Point(x1, y1),
-                new Dimension(Math.max(0, x2 - x1), Math.max(0, y2 - y1))
-        );
+    private List<String> visibleDescs() {
+        return firstDescs(DescSnapshot.descs(DescSnapshot.screen(driver)), 25);
     }
 
-    private List<String> collectVisibleStrings() {
-        return new ArrayList<>(getUiSnapshot(false).values);
-    }
-
-    private void invalidateUiSnapshot() {
-        uiSnapshotCache = null;
-        uiSnapshotCacheAtMs = 0L;
-    }
-
-    // =========================================================
-    // GESTURES
-    // =========================================================
-
-    private void tapElementCenter(WebElement element) {
-        Rectangle rect = safeRect(element);
-        if (rect == null) {
-            throw new AssertionError("Unable to read element bounds for tap");
-        }
-        tapRectCenter(rect);
-    }
-
-    private void tapRectCenter(Rectangle rect) {
-        tapByCoordinates(centerX(rect), centerY(rect));
-    }
-
-    private void tapByCoordinates(int x, int y) {
-        invalidateUiSnapshot();
-
-        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
-        Sequence tap = new Sequence(finger, 1);
-        tap.addAction(finger.createPointerMove(
-                Duration.ZERO,
-                PointerInput.Origin.viewport(),
-                x,
-                y
-        ));
-        tap.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
-        tap.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
-        driver.perform(Collections.singletonList(tap));
-    }
-
-    private void swipeTableHorizontallyLeft(int headerCenterY) {
-        Dimension size = driver.manage().window().getSize();
-        double y = clampRatio((double) (headerCenterY + 95) / size.getHeight(), 0.64, 0.82);
-        performSwipe(0.87, y, 0.38, y, 420);
-        tableHorizontallyShifted = true;
-    }
-
-    private void swipeTableHorizontallyRight(int headerCenterY) {
-        Dimension size = driver.manage().window().getSize();
-        double y = clampRatio((double) (headerCenterY + 95) / size.getHeight(), 0.64, 0.82);
-        performSwipe(0.35, y, 0.88, y, 360);
-        tableHorizontallyShifted = false;
-    }
-
-    private void performSwipe(
-            double startXRatio,
-            double startYRatio,
-            double endXRatio,
-            double endYRatio,
-            int durationMillis
-    ) {
-        invalidateUiSnapshot();
-
-        Dimension size = driver.manage().window().getSize();
-        int startX = (int) (size.getWidth() * startXRatio);
-        int startY = (int) (size.getHeight() * startYRatio);
-        int endX = (int) (size.getWidth() * endXRatio);
-        int endY = (int) (size.getHeight() * endYRatio);
-
-        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
-        Sequence swipe = new Sequence(finger, 1);
-        swipe.addAction(finger.createPointerMove(
-                Duration.ZERO,
-                PointerInput.Origin.viewport(),
-                startX,
-                startY
-        ));
-        swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
-        swipe.addAction(finger.createPointerMove(
-                Duration.ofMillis(durationMillis),
-                PointerInput.Origin.viewport(),
-                endX,
-                endY
-        ));
-        swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
-        driver.perform(Collections.singletonList(swipe));
-    }
-
-    private void pressBackSilently() {
-        try {
-            invalidateUiSnapshot();
-            driver.navigate().back();
-        } catch (Exception ignored) {
-            // Recovery back must not hide the original failure.
-        }
-    }
-
-    // =========================================================
-    // VALUE / REPORT HELPERS
-    // =========================================================
-
-    private int centerX(Rectangle rect) {
-        return rect.getX() + rect.getWidth() / 2;
-    }
-
-    private int centerY(Rectangle rect) {
-        return rect.getY() + rect.getHeight() / 2;
-    }
-
-    private double clampRatio(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private boolean containsLetters(String value) {
-        return value != null && value.matches(".*[A-Za-z].*");
-    }
-
-    private String normalizeSpaces(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value
-                .replace("\\n", " ")
-                .replace("\n", " ")
-                .replace("\r", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
-    }
-
-    private <T> List<T> limitList(List<T> input, int maxSize) {
-        if (input.size() <= maxSize) {
-            return input;
-        }
-        return new ArrayList<>(input.subList(0, maxSize));
-    }
-
-    private void logValidatedText(String label, String value) {
-        String safeLabel = normalizeSpaces(label);
-        String safeValue = normalizeSpaces(value);
-
-        if (safeValue.isEmpty()) {
-            return;
-        }
-
-        ReportLogger.pass("Validated text/value - " + safeLabel + ": " + safeValue);
-
-        try {
-            if (ExtentTestManager.getTest() != null) {
-                ExtentTestManager.getTest().pass(
-                        "<b>Validated text/value:</b> " + safeLabel + " = " + safeValue
-                );
-            }
-        } catch (Exception ignored) {
-            // Reporting must never affect app validation.
-        }
-    }
-
-    private void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private String cleanError(String message) {
-        if (message == null) {
-            return "";
-        }
-        return message.replace("\n", " ")
-                .replace("\r", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
-    }
-
-    private enum ControlType {
-        MARKET_FILTER("market filter"),
-        PERIOD_TAB("period tab");
-
-        private final String displayName;
-
-        ControlType(String displayName) {
-            this.displayName = displayName;
-        }
-    }
-
-    private enum ScrollDirection {
-        DOWN("down", "down"),
-        UP("up", "up");
-
-        private final String label;
-        private final String appiumDirection;
-
-        ScrollDirection(String label, String appiumDirection) {
-            this.label = label;
-            this.appiumDirection = appiumDirection;
-        }
-    }
-
-    private static final class NodeInfo {
-        private final String text;
-        private final Rectangle rect;
-        private final String className;
-        private final String clickable;
-        private final String selected;
-        private final String checked;
-
-        private NodeInfo(
-                String text,
-                Rectangle rect,
-                String className,
-                String clickable,
-                String selected,
-                String checked
-        ) {
-            this.text = text;
-            this.rect = rect;
-            this.className = className;
-            this.clickable = clickable;
-            this.selected = selected;
-            this.checked = checked;
-        }
-    }
-
-    private static final class UiSnapshot {
-        private final List<NodeInfo> nodes;
-        private final List<String> values;
-        private final Set<String> exactLower;
-
-        private UiSnapshot(List<NodeInfo> nodes, List<String> values) {
-            this.nodes = nodes;
-            this.values = values;
-            this.exactLower = new LinkedHashSet<>();
-            for (String value : values) {
-                exactLower.add(value.toLowerCase(Locale.ENGLISH));
-            }
-        }
-
-        private boolean hasExact(String expected) {
-            return expected != null
-                    && exactLower.contains(expected.trim().toLowerCase(Locale.ENGLISH));
-        }
-
-        private boolean contains(String expected) {
-            if (expected == null || expected.trim().isEmpty()) {
-                return false;
-            }
-            String target = expected.trim().toLowerCase(Locale.ENGLISH);
-            for (String value : values) {
-                String lower = value.toLowerCase(Locale.ENGLISH);
-                if (lower.equals(target) || lower.contains(target)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
-
-    private static final class VerticalViewport {
-        private final List<String> rowLabels;
-        private final String rowSignature;
-        private final String geometrySignature;
-
-        private VerticalViewport(
-                List<String> rowLabels,
-                String rowSignature,
-                String geometrySignature
-        ) {
-            this.rowLabels = rowLabels;
-            this.rowSignature = rowSignature;
-            this.geometrySignature = geometrySignature;
-        }
-
-        @Override
-        public String toString() {
-            return "VerticalViewport{"
-                    + "rowLabels=" + rowLabels
-                    + ", geometrySignature='" + geometrySignature + '\''
-                    + '}';
-        }
-    }
-
-    private static final class TableSnapshot {
-        private final List<String> columnHeaders;
-        private final List<String> rowLabels;
-        private final List<String> numericValues;
-        private final int headerCenterY;
-        private final String headerSignature;
-        private final String rowSignature;
-        private final String valueSignature;
-        private final String signature;
-
-        private TableSnapshot(
-                List<String> columnHeaders,
-                List<String> rowLabels,
-                List<String> numericValues,
-                int headerCenterY,
-                String headerSignature,
-                String rowSignature,
-                String valueSignature,
-                String signature
-        ) {
-            this.columnHeaders = columnHeaders;
-            this.rowLabels = rowLabels;
-            this.numericValues = numericValues;
-            this.headerCenterY = headerCenterY;
-            this.headerSignature = headerSignature;
-            this.rowSignature = rowSignature;
-            this.valueSignature = valueSignature;
-            this.signature = signature;
-        }
-
-        @Override
-        public String toString() {
-            return "TableSnapshot{"
-                    + "columnHeaders=" + columnHeaders
-                    + ", rowLabels=" + rowLabels
-                    + ", numericValues=" + numericValues
-                    + '}';
-        }
+    private static List<String> firstDescs(List<String> descs, int max) {
+        return descs.size() <= max ? descs : descs.subList(0, max);
     }
 }

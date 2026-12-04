@@ -1,27 +1,34 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.pages.components.AdvisorSheetFlow;
+import com.valueresearch.pages.components.AppExitGuard;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
-import io.appium.java_client.android.nativekey.AndroidKey;
-import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.Rectangle;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.Pause;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.io.StringReader;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
@@ -52,19 +59,26 @@ public class AnalystChoicePage {
 
     public static final String BUILD_VERSION = "VRSA-AC-2026-09-13-2.5";
 
-    private static final long POLL_MS = 300L;
     private static final long SHORT_WAIT_MS = 12_000L;
     private static final long PAGE_WAIT_MS = 18_000L;
     private static final int MAX_LISTING_SCROLLS = 8;
 
+    /** Content-desc of the Hub tile that opens the module (also the AdvisorSheetFlow tile id). */
+    private static final String HUB_TILE_ID = "Open Fund Analyst's Choice screen";
+
     private final AndroidDriver driver;
+
+    /** Shared bounded Hub scroll-and-find and Hub-only "is the Hub open" proof (the Hub tab icon is on every screen). */
+    private final AdvisorSheetFlow hubFlow;
+
+    /** Every back press goes through this guard; module root = the Analyst's Choice listing. */
+    private final AppExitGuard backGuard;
 
     // ================= HUB / LISTING =================
 
     private final By hubTab = AppiumBy.accessibilityId("Hub");
-    private final By analystChoiceHubMenu = AppiumBy.accessibilityId("Open Analyst's Choice screen");
 
-    private final By analystChoiceTitle = AppiumBy.accessibilityId("Analyst’s Choice");
+    private final By analystChoiceTitle = AppiumBy.accessibilityId("Fund Analyst’s Choice");
     private final By analystChoiceSubtitle = AppiumBy.accessibilityId(
             "Our recommended funds to match your financial goals."
     );
@@ -139,6 +153,8 @@ public class AnalystChoicePage {
 
     public AnalystChoicePage(AndroidDriver driver) {
         this.driver = driver;
+        this.hubFlow = new AdvisorSheetFlow(driver, HUB_TILE_ID);
+        this.backGuard = new AppExitGuard(driver, this::isListingState, this::openAnalystChoiceFromHub);
         this.cards = List.of(
                 aggressiveGrowth,
                 growth,
@@ -231,7 +247,7 @@ public class AnalystChoicePage {
 
         if (isDetailState()) {
             ReportLogger.step("Analyst's Choice detail state detected from previous test; returning to listing once");
-            pressBackOnce();
+            pressBackOnce("restore the listing from a detail screen left by a previous test");
             if (!waitForListingState(7_000L)) {
                 throw new AssertionError(
                         "Unable to restore Analyst's Choice listing from existing detail state"
@@ -300,7 +316,8 @@ public class AnalystChoicePage {
 
         WebElement hub = waitForVisibleOptional(hubTab, 4_000L);
         if (hub == null) {
-            pressBackOnce();
+            // The bottom navigation is hidden on this screen; back is the way out toward it.
+            pressBackToRevealBottomNav();
             hub = waitForVisibleOptional(hubTab, 4_000L);
         }
 
@@ -309,22 +326,18 @@ public class AnalystChoicePage {
         }
 
         tap(hub, "Hub tab");
-        sleep(700L);
 
-        WebElement menu = waitForInViewportOptional(analystChoiceHubMenu, 1_800L);
-
-        for (int attempt = 1; menu == null && attempt <= MAX_LISTING_SCROLLS; attempt++) {
-            ReportLogger.step("Searching Analyst's Choice tile in Hub | attempt=" + attempt);
-            swipeUp(0.50, 0.76, 0.34, 600L);
-            sleep(400L);
-            menu = waitForInViewportOptional(analystChoiceHubMenu, 900L);
+        // The Hub tab icon is on every screen, so it proves nothing: wait for a Hub-only anchor instead.
+        if (!hubFlow.ensureOnHub()) {
+            throw new AssertionError("Hub is not open after tapping the Hub tab: " + hubFlow.describeScreen());
         }
 
-        if (menu == null) {
-            throw new AssertionError("Analyst's Choice Hub tile was not found");
+        if (!hubFlow.scrollToTile()) {
+            throw new AssertionError("Analyst's Choice Hub tile was not found: accessibilityId(\"" + HUB_TILE_ID
+                    + "\") after " + hubFlow.swipesUsed() + " swipes of the Hub ScrollView");
         }
-
-        tap(menu, "Analyst's Choice Hub tile");
+        hubFlow.tapTile();
+        ReportLogger.step("Analyst's Choice Hub tile clicked");
 
         if (!waitForListingState(PAGE_WAIT_MS)) {
             throw new AssertionError("Analyst's Choice listing did not open");
@@ -349,6 +362,8 @@ public class AnalystChoicePage {
         tap(cardElement, card.name + " card");
 
         waitForVisible(card.detailTitle, PAGE_WAIT_MS);
+        // Existing detail-only anchors (Fund header / Compare in screener / no-recommendations text).
+        waitUntil(this::isDetailState, Duration.ofMillis(SHORT_WAIT_MS));
         ReportLogger.pass(card.name + " detail opened");
 
         List<String> funds = captureCurrentDetailFundNames(card);
@@ -368,9 +383,9 @@ public class AnalystChoicePage {
         for (int attempt = 1; attempt <= MAX_LISTING_SCROLLS; attempt++) {
             ReportLogger.step("Finding " + card.name + " card | scroll=" + attempt);
             swipeUp(0.50, 0.76, 0.34, 550L);
-            sleep(350L);
 
-            element = waitForInViewportOptional(card.cardLocator, 800L);
+            // Explicit wait on the card itself (in the viewport with unchanged bounds), instead of a fixed settle sleep.
+            element = waitForStableInViewport(card.cardLocator, 1_500L);
             if (element != null) {
                 return element;
             }
@@ -698,7 +713,7 @@ public class AnalystChoicePage {
             return;
         }
 
-        pressBackOnce();
+        pressBackOnce("close the card detail page after " + cardName);
 
         if (!waitForListingState(7_000L)) {
             throw new AssertionError(
@@ -714,7 +729,7 @@ public class AnalystChoicePage {
         }
 
         // If a detail screen is still active, one Back is the only safe recovery.
-        pressBackOnce();
+        pressBackOnce("recover the listing after a card failure");
 
         if (!waitForListingState(7_000L)) {
             throw new AssertionError("Unable to recover Analyst's Choice listing safely");
@@ -722,16 +737,7 @@ public class AnalystChoicePage {
     }
 
     private boolean waitForListingState(long timeoutMs) {
-        long endAt = System.currentTimeMillis() + timeoutMs;
-
-        while (System.currentTimeMillis() < endAt) {
-            if (isListingState()) {
-                return true;
-            }
-            sleep(POLL_MS);
-        }
-
-        return false;
+        return waitUntil(this::isListingState, Duration.ofMillis(timeoutMs));
     }
 
     private boolean isDetailState() {
@@ -779,31 +785,62 @@ public class AnalystChoicePage {
     }
 
     private WebElement waitForVisibleOptional(By locator, long timeoutMs) {
-        long endAt = System.currentTimeMillis() + timeoutMs;
-
-        while (System.currentTimeMillis() < endAt) {
-            WebElement element = firstDisplayed(locator);
-            if (element != null) {
-                return element;
-            }
-            sleep(POLL_MS);
-        }
-
-        return null;
+        AtomicReference<WebElement> found = new AtomicReference<>();
+        waitUntil(() -> {
+            found.set(firstDisplayed(locator));
+            return found.get() != null;
+        }, Duration.ofMillis(timeoutMs));
+        return found.get();
     }
 
     private WebElement waitForInViewportOptional(By locator, long timeoutMs) {
-        long endAt = System.currentTimeMillis() + timeoutMs;
+        AtomicReference<WebElement> found = new AtomicReference<>();
+        waitUntil(() -> {
+            found.set(firstInViewport(locator));
+            return found.get() != null;
+        }, Duration.ofMillis(timeoutMs));
+        return found.get();
+    }
 
-        while (System.currentTimeMillis() < endAt) {
+    /**
+     * Waits for the element to be in the viewport with the same bounds on two consecutive polls (a scrolled list has
+     * stopped moving). Returns the last in-viewport element even when it never settled, or null when it never appeared.
+     */
+    private WebElement waitForStableInViewport(By locator, long timeoutMs) {
+        AtomicReference<WebElement> found = new AtomicReference<>();
+        AtomicReference<int[]> previous = new AtomicReference<>();
+        waitUntil(() -> {
             WebElement element = firstInViewport(locator);
-            if (element != null) {
-                return element;
+            if (element == null) {
+                previous.set(null);
+                return false;
             }
-            sleep(POLL_MS);
-        }
+            int[] bounds;
+            try {
+                Rectangle rect = element.getRect();
+                bounds = new int[]{rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight()};
+            } catch (StaleElementReferenceException stale) {
+                previous.set(null);
+                return false;
+            }
+            found.set(element);
+            boolean stable = Arrays.equals(bounds, previous.get());
+            previous.set(bounds);
+            return stable;
+        }, Duration.ofMillis(timeoutMs));
+        return found.get();
+    }
 
-        return null;
+    /** Explicit wait for a condition; false on timeout (the caller asserts). */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
     }
 
     private WebElement firstDisplayed(By locator) {
@@ -873,12 +910,16 @@ public class AnalystChoicePage {
         }
 
         ReportLogger.step(label + " clicked");
-        sleep(450L);
     }
 
-    private void pressBackOnce() {
-        driver.pressKey(new KeyEvent(AndroidKey.BACK));
-        sleep(700L);
+    /** One back press inside the module, through the app-exit guard (skipped at the listing, the module root). */
+    private void pressBackOnce(String purpose) {
+        backGuard.back(purpose);
+    }
+
+    /** Back that intentionally may leave the module (Hub tab hidden); same app-exit recovery, no root check. */
+    private void pressBackToRevealBottomNav() {
+        backGuard.backLeavingModule("reveal the Hub tab");
     }
 
     private void swipeUp(double xRatio, double startYRatio, double endYRatio, long durationMs) {
@@ -970,15 +1011,6 @@ public class AnalystChoicePage {
 
         int buildInfo = value.indexOf("Build info:");
         return (buildInfo > 0 ? value.substring(0, buildInfo) : value).trim();
-    }
-
-    private void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Thread interrupted", e);
-        }
     }
 
     private static final class CardConfig {

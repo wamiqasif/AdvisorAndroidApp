@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 04-invest-to-save-tax.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     "Invest to save tax" screen: shows Investor + selected name, amount EditText, link View "Help me calculate this" (opens Tax Calculator),
+     dismissible "Please note" lock-in banner, bottom "Continue" (proceeds with the typed amount; NOT needed to reach Tax Calculator).
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="invest-to-save-tax" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View content-desc="Exit"/>
+  <android.view.View content-desc="Invest to save tax"/>
+  <android.view.View content-desc="Investor"/>
+  <android.view.View content-desc="Manish Khatri"/>
+  <android.view.View content-desc="How much do you need to invest to save tax?"/>
+  <android.view.View content-desc="₹"/>
+  <android.widget.EditText/>
+  <android.view.View content-desc="Help me calculate this"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Please note"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Tax-saving funds have a lock-in period of 3 years but ideally you should invest in them for at least 7 years or more."/>
+  <android.view.View content-desc="Continue" clickable="true" bounds="[70,2454][1210,2611]"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

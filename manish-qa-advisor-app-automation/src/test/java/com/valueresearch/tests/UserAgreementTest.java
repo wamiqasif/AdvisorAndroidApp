@@ -3,12 +3,72 @@ package com.valueresearch.tests;
 import com.aventstack.extentreports.ExtentTest;
 import com.valueresearch.base.BaseTest;
 import com.valueresearch.pages.UserAgreementPage;
+import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.AdvisorAccountSession;
 import com.valueresearch.utils.ExtentManager;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import org.testng.annotations.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Optional;
+import org.testng.annotations.Parameters;
 
+import java.util.Locale;
+
+/**
+ * VRSA User Agreement automation.
+ *
+ * Account: REGRESSION (testEmailRegression / testEmailPassRegression), logged in with the suite
+ * loginMethod (default PASSWORD) and the configured appPin. Credentials come only from config.properties
+ * via AuthHelper.
+ */
 public class UserAgreementTest extends BaseTest {
+
+    private static final AuthHelper.Account MODULE_ACCOUNT = AuthHelper.Account.REGRESSION;
+
+    private AdvisorAccountSession accountSession;
+
+    @BeforeClass(alwaysRun = true)
+    public void resetAccountSession() {
+        accountSession = null;
+    }
+
+    /**
+     * Verifies the regression account once per driver session, completes the app PIN/biometric screen
+     * and logs in with password when required. Every case starts from Hub.
+     */
+    @BeforeMethod(alwaysRun = true)
+    @Parameters("loginMethod")
+    public void prepareUserAgreementAccount(@Optional("PASSWORD") String loginMethod) {
+        AuthHelper.LoginMethod method;
+        try {
+            method = AuthHelper.LoginMethod.valueOf(loginMethod.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Suite loginMethod must be OTP or PASSWORD");
+        }
+        if (accountSession == null || !accountSession.isForDriver(driver)) {
+            accountSession = new AdvisorAccountSession(driver);
+        }
+        try {
+            try {
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            } catch (IllegalStateException lateSecurityPrompt) {
+                // After a driver recovery the PIN/biometric screen can appear late; prepare once more.
+                if (!String.valueOf(lateSecurityPrompt.getMessage()).contains("authentication screen")) {
+                    throw lateSecurityPrompt;
+                }
+                ReportLogger.info("Security screen appeared late after app relaunch; preparing the account once more");
+                accountSession.invalidate();
+                accountSession.prepare(MODULE_ACCOUNT, method);
+            }
+        } catch (RuntimeException | AssertionError failure) {
+            accountSession.invalidate();
+            throw failure;
+        } finally {
+            accountSession.restoreTimingSettings();
+        }
+    }
 
     @Test(priority = 1)
     public void UA_001_VerifyUserAgreementPdfFlowFromHub() {
@@ -27,10 +87,6 @@ public class UserAgreementTest extends BaseTest {
             ReportLogger.step("UA STEP 01 - Capture Advisor app package");
             userAgreementPage.captureAdvisorAppPackageForUserAgreement();
             ReportLogger.pass("UA STEP 01 PASSED - Advisor app package captured");
-
-            ReportLogger.step("UA STEP 02 - Check Advisor app login/session");
-            userAgreementPage.ensureAdvisorAppLoggedInForUserAgreement();
-            ReportLogger.pass("UA STEP 02 PASSED - Advisor app login/session confirmed");
 
             ReportLogger.step("UA STEP 03 - Open Hub from bottom navigation");
             userAgreementPage.openHubFromBottomNavigationForUserAgreement();

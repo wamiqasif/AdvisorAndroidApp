@@ -8,7 +8,7 @@
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>
     <!-- Active account. Every case added -->
-    <test name="Navigation - SS_001 to SS_008, SS_021 to SS_024" preserve-order="true">
+    <test name="Navigation - SS_001 to SS_008, SS_021 to SS_024, SS_039" preserve-order="true">
         <classes>
             <class name="com.valueresearch.tests.StockScreenerTest">
                 <methods>
@@ -24,6 +24,7 @@
                     <include name="SS_022_AttractiveBluechipsHeadingAfterRefresh"/>
                     <include name="SS_023_CreateAndVerifySavedScreen"/>
                     <include name="SS_024_SavedTabKeepsOwnScrollPosition"/>
+                    <include name="SS_039_PredefinedHeadingKeptAfterRefresh"/>
                 </methods>
             </class>
         </classes>

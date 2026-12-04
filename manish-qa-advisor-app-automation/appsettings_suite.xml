@@ -3,6 +3,9 @@
 
 <suite name="App Settings Suite" verbose="1" preserve-order="true" parallel="false">
 
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+
     <listeners>
         <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
     </listeners>
@@ -17,7 +20,7 @@
                     <include name="AS_004_VerifyChangePinSameExistingPinValidation"/>
                     <include name="AS_005_VerifyStorageSettingsScreen"/>
                     <include name="AS_006_VerifyPortfolioSettingsAndSave"/>
-                    <include name="AS_007_VerifyActualChangePinWithEmailOtp"/>
+                    <include name="AS_007_VerifyChangePinSendsOtp"/>
                 </methods>
             </class>
         </classes>

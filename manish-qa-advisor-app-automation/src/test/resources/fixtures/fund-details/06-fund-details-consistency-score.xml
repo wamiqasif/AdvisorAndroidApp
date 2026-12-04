@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 06-fund-details-consistency-score.xml. Captured 2026-11-26 from Appium Inspector (fund: HDFC Defence Dir, opened via search).
+     Consistency Score sits mid-page (needs scrolling): heading "Consistency Score", score value node "<n>", percent node "<n>%", and the sentence
+     "The fund has beaten the benchmark <n>% of the times in any 1Y period since <Mon-YYYY>". Next section: "What is the risk?" + "More".
+     Above it: overlap/benchmark block that can show "Not Available" / "Sufficient long-term performance history not available" (fund-age dependent).
+     Values are LIVE DATA: assert the score is 0-100, the "%" node equals the score, and the sentence contains the same %; never fixed numbers.
+     Sticky bottom View "Invest" (never tap). FLATTENED: original nesting not preserved. -->
+<hierarchy screen="fund-details-consistency-score" complete="false">
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Not Available"/>
+  <android.view.View content-desc="Short-term (1Y)"/>
+  <android.view.View content-desc="Long-term (5Y)"/>
+  <android.view.View content-desc="Sufficient long-term performance history not available"/>
+  <android.view.View/>
+  <android.view.View/>
+  <android.view.View content-desc="Consistency Score"/>
+  <android.view.View content-desc="98" bounds="[81,1468][235,1622]"/>
+  <android.view.View content-desc="98%"/>
+  <android.view.View content-desc="The fund has beaten the benchmark 98% of the times in any 1Y period since Jun-2023"/>
+  <android.view.View content-desc="What is the risk?"/>
+  <android.view.View content-desc="More"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Very High"/>
+  <android.view.View content-desc="SEBI Riskometer"/>
+  <android.view.View content-desc="Invest"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

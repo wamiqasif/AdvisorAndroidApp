@@ -9,7 +9,10 @@ import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
@@ -25,7 +28,28 @@ public class SipCalculatorPage {
     private final AndroidDriver driver;
 
     private final By hubTab = AppiumBy.accessibilityId("Hub");
+    /*
+     * TODO: verify this Hub tile content-desc in Appium Inspector on the current build.
+     * No XML dump or locator file in this repo contains it (only this class), so it is kept
+     * unchanged rather than guessed.
+     */
     private final By sipCalculator = AppiumBy.accessibilityId("Open SIP Return Calculator screen");
+
+    /*
+     * Hub-loaded anchors (same section labels AdvisorAccountSession uses to recognise Hub).
+     * Profile / Investor Accounts are now the first sections, which pushes the SIP tile below the fold.
+     */
+    private final By hubLoadedAnchor = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.view.View\")"
+                    + ".descriptionMatches(\"^(Profile|Investor Accounts|Mutual Funds|Stocks|More)$\")"
+    );
+
+    private static final int HUB_LOAD_WAIT_SECONDS = 15;
+    private static final int HUB_TILE_MAX_SWIPES = 6;
+    private static final int HUB_TILE_SETTLE_WAIT_SECONDS = 2;
+    private static final double HUB_SWIPE_START_RATIO = 0.70;
+    private static final double HUB_SWIPE_END_RATIO = 0.35;
+    private static final long HUB_SWIPE_DURATION_MS = 600;
 
     /*
      * Stable SIP Calculator locators from Appium Inspector.
@@ -120,36 +144,99 @@ public class SipCalculatorPage {
         this.driver = driver;
     }
 
+    /**
+     * True when the SIP Calculator form is currently on screen. Instant check (implicit wait is 0),
+     * used to decide between reusing the screen and reopening it from Hub.
+     */
+    public boolean isSipCalculatorScreenVisible() {
+        return isInViewport(sipTitle) && isInViewport(monthlyInvestmentLabel);
+    }
+
     public void openSipCalculatorFromHub() {
         try {
             ReportLogger.step("Opening SIP Calculator flow");
 
-            WaitUtils.waitForElement(driver, hubTab, 60);
-
-            WebElement hub = driver.findElement(hubTab);
-
-            if (!hub.isDisplayed()) {
-                ReportLogger.fail("Hub tab is not visible. Login/session may not be completed.");
-                throw new RuntimeException("Hub tab is not visible. Login/session may not be completed.");
-            }
-
+            WebElement hub = WaitUtils.waitForElement(driver, hubTab, 60);
             hub.click();
             ReportLogger.step("Hub clicked");
-            sleep(700);
 
-            WaitUtils.waitForElement(driver, sipCalculator, 60);
-            driver.findElement(sipCalculator).click();
+            WaitUtils.waitForElement(driver, hubLoadedAnchor, HUB_LOAD_WAIT_SECONDS);
+
+            WebElement tile = findSipTileWithBoundedScroll();
+            tile.click();
             ReportLogger.step("SIP Calculator clicked");
-            sleep(1200);
 
             waitForMonthlyInputVisible();
             waitForActionButtonOrFormVisible();
 
             ReportLogger.pass("SIP Calculator opened successfully");
 
-        } catch (Exception e) {
+        } catch (TimeoutException | NoSuchElementException e) {
             ReportLogger.fail("Failed to open SIP Calculator flow");
             throw new RuntimeException("Failed to open SIP Calculator flow: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Flutter does not expose off-screen Hub tiles, so the tile is only findable once scrolled into view.
+     * Bounded: one instant check, then at most HUB_TILE_MAX_SWIPES swipes, failing fast afterwards.
+     */
+    private WebElement findSipTileWithBoundedScroll() {
+        WebElement tile = findInViewport(sipCalculator);
+        if (tile != null) {
+            return tile;
+        }
+
+        for (int swipe = 1; swipe <= HUB_TILE_MAX_SWIPES; swipe++) {
+            swipeUpW3C(HUB_SWIPE_START_RATIO, HUB_SWIPE_END_RATIO, HUB_SWIPE_DURATION_MS);
+            ReportLogger.step("Hub scroll " + swipe + "/" + HUB_TILE_MAX_SWIPES + " while looking for SIP Calculator tile");
+
+            try {
+                // Returns as soon as the tile appears; the short bound also lets the scroll settle.
+                return WaitUtils.waitForElement(driver, sipCalculator, HUB_TILE_SETTLE_WAIT_SECONDS);
+            } catch (TimeoutException notYetVisible) {
+                // keep scrolling
+            }
+        }
+
+        throw new NoSuchElementException(
+                "SIP Calculator tile not found on Hub after " + HUB_TILE_MAX_SWIPES
+                        + " swipes | locator=" + sipCalculator
+        );
+    }
+
+    private WebElement findInViewport(By locator) {
+        for (WebElement element : driver.findElements(locator)) {
+            if (element.isDisplayed()) {
+                return element;
+            }
+        }
+        return null;
+    }
+
+    private boolean isInViewport(By locator) {
+        return findInViewport(locator) != null;
+    }
+
+    private void swipeUpW3C(double startRatio, double endRatio, long durationMs) {
+        try {
+            Dimension size = driver.manage().window().getSize();
+            int x = size.getWidth() / 2;
+            int startY = (int) (size.getHeight() * startRatio);
+            int endY = (int) (size.getHeight() * endRatio);
+
+            PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "sipHubScrollFinger");
+            Sequence swipe = new Sequence(finger, 1);
+
+            swipe.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+            swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+            swipe.addAction(finger.createPointerMove(Duration.ofMillis(durationMs), PointerInput.Origin.viewport(), x, endY));
+            swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+
+            driver.perform(Collections.singletonList(swipe));
+
+        } catch (WebDriverException e) {
+            throw new RuntimeException("W3C swipe up failed: " + e.getMessage(), e);
         }
     }
 

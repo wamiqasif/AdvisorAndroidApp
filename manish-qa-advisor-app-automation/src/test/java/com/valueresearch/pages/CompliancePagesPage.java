@@ -1,6 +1,7 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
+import com.valueresearch.utils.ExecutionProfile;
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
@@ -12,6 +13,8 @@ import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.remote.RemoteWebElement;
+import org.openqa.selenium.support.ui.WebDriverWait;
+import org.openqa.selenium.TimeoutException;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -38,8 +41,9 @@ import java.util.Map;
 public class CompliancePagesPage {
 
     private final AndroidDriver driver;
+    // The package under test (prod, QA or dev), resolved once from the session; never hardcoded.
+    private final String advisorPackage;
 
-    private static final String ADVISOR_PACKAGE = "com.valueresearch.advisor";
 
     private static final int HUB_CONTENT_WAIT_SECONDS = 15;
     private static final int MORE_SECTION_WAIT_SECONDS = 7;
@@ -142,6 +146,7 @@ public class CompliancePagesPage {
 
     public CompliancePagesPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorPackage = AppPackageResolver.resolve(driver);
     }
 
     // =========================================================
@@ -150,9 +155,6 @@ public class CompliancePagesPage {
 
     public void prepareHubForCompliancePages() {
         ReportLogger.step("Preparing Hub -> More for Compliance Pages");
-
-        new AuthHelper(driver).ensureLoggedIn();
-        ReportLogger.pass("Advisor login/session confirmed for Compliance Pages");
 
         activateAdvisorAppIfNeeded();
 
@@ -295,7 +297,7 @@ public class CompliancePagesPage {
 
             if (currentPackage != null
                     && !currentPackage.isEmpty()
-                    && !ADVISOR_PACKAGE.equals(currentPackage)) {
+                    && !advisorPackage.equals(currentPackage)) {
 
                 // The old run already proved Chrome exposes SMARTODR/Investor Login on
                 // this device. Keep it as extra evidence, but package transition itself
@@ -594,7 +596,7 @@ public class CompliancePagesPage {
             // the completed-download system dialog.
             if (currentPackage != null
                     && !currentPackage.isEmpty()
-                    && !ADVISOR_PACKAGE.equals(currentPackage)) {
+                    && !advisorPackage.equals(currentPackage)) {
                 ReportLogger.pass(
                         "Stock Advisor User Agreement opened externally"
                                 + " | currentPackage=" + currentPackage
@@ -1039,7 +1041,7 @@ public class CompliancePagesPage {
         String currentPackage = safeCurrentPackage();
         return currentPackage != null
                 && !currentPackage.isEmpty()
-                && !ADVISOR_PACKAGE.equals(currentPackage);
+                && !advisorPackage.equals(currentPackage);
     }
 
     private boolean isVrsaWebViewVisible() {
@@ -1189,19 +1191,31 @@ public class CompliancePagesPage {
     private void activateAdvisorAppIfNeeded() {
         String currentPackage = safeCurrentPackage();
 
-        if (ADVISOR_PACKAGE.equals(currentPackage)) {
+        if (advisorPackage.equals(currentPackage)) {
             return;
         }
 
         try {
             Map<String, Object> args = new LinkedHashMap<>();
-            args.put("appId", ADVISOR_PACKAGE);
+            args.put("appId", advisorPackage);
             ((JavascriptExecutor) driver).executeScript("mobile: activateApp", args);
-            sleep(800);
         } catch (Exception e) {
             throw new RuntimeException(
-                    "Unable to activate Advisor app from package " + currentPackage,
+                    "Unable to activate Advisor app: expected package=" + advisorPackage
+                            + ", current package=" + currentPackage,
                     e
+            );
+        }
+
+        // Explicit wait for the expected package instead of a fixed sleep.
+        try {
+            new WebDriverWait(driver, ExecutionProfile.shortWait(), ExecutionProfile.pollingInterval())
+                    .until(d -> advisorPackage.equals(safeCurrentPackage()));
+        } catch (TimeoutException notForeground) {
+            throw new RuntimeException(
+                    "Advisor app did not reach the foreground after activateApp: expected package=" + advisorPackage
+                            + ", current package=" + safeCurrentPackage(),
+                    notForeground
             );
         }
     }

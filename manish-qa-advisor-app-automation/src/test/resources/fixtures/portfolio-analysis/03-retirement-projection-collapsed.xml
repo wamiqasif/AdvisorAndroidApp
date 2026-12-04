@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 03-retirement-projection-collapsed.xml. Captured 2026-11-26 from Appium Inspector.
+     Summary > Portfolio Profile area. Retirement card header = ImageView desc "At <age>, you will have" (clickable, bounds [74,1337][1207,1648] in this
+     capture); the chevron is inside it -> tap the header node itself (centre or right part of ITS bounds), never fixed screen coordinates.
+     Corpus value is a separate View (e.g. "₹37.9 L"). Next card: ImageView "which can support income of". Age and amounts are LIVE data:
+     match the header with descriptionMatches("At \d+, you will have").
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="pa-summary-retirement-collapsed" complete="false">
+  <android.view.View content-desc="Your Portfolio Profile"/>
+  <android.view.View content-desc="More"/>
+  <android.widget.ImageView/>
+  <android.view.View content-desc="Your asset allocation is suitable for long term wealth creation"/>
+  <android.widget.ImageView content-desc="At 60, you will have" clickable="true" bounds="[74,1337][1207,1648]"/>
+  <android.view.View/>
+  <android.view.View content-desc="₹37.9 L"/>
+  <android.widget.ImageView content-desc="which can support income of"/>
+  <android.view.View content-desc="Your Risk Profile"/>
+  <android.view.View content-desc="Lalit Kumar Khatri"/>
+  <android.view.View content-desc="Discover your risk appetite and invest with confidence."/>
+  <android.widget.ImageView/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

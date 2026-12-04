@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 03-portfolio-planner-goals.xml. Captured 2026-11-26 from Appium Inspector (investor Manish Khatri).
+     After Next: "Portfolio Planner" goal cards (ImageViews, clickable) with desc "<goal title>\n<description>".
+     Tax goal = descriptionStartsWith("Invest to save tax") (bounds [70,1425][1210,1824]). "Exit" (View) leaves the planner.
+     FLATTENED: original nesting not preserved; bounds only where captured. "\n" in content-desc is a literal line break. -->
+<hierarchy screen="portfolio-planner-goals" complete="false">
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View content-desc="Exit"/>
+  <android.view.View content-desc="Portfolio Planner"/>
+  <android.widget.ImageView content-desc="Invest for higher returns\nIdeal for growing your wealth by investing in a mix of funds that provide high returns over time."/>
+  <android.widget.ImageView content-desc="Invest for monthly income\nSuggestions for funds that can provide steady returns month-on-month. Best suited for retirement planning."/>
+  <android.widget.ImageView content-desc="Invest to save tax\nSuggestions for funds that help lower your taxable income by investing in ELSS funds. Best suited for tax saving." clickable="true" bounds="[70,1425][1210,1824]"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

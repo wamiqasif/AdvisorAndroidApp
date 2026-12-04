@@ -1,5 +1,6 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.ActionUtils;
 import com.valueresearch.utils.AuthHelper;
 import com.valueresearch.utils.ReportLogger;
@@ -29,6 +30,8 @@ import java.util.regex.Pattern;
 public class PortfolioAnalysisFaPage {
 
     private final AndroidDriver driver;
+    // The package under test (prod, QA or dev), resolved once from the session; never hardcoded.
+    private final String advisorPackage;
 
     /**
      * Team-lead reports are concise by default. Set -Dpafa.verbose.logs=true only
@@ -42,7 +45,6 @@ public class PortfolioAnalysisFaPage {
      * proven PRD bucket flows below. The existing Optimize/Good/New Fund/Steady
      * navigation is not replaced or shortened by these checks.
      */
-    private static final String ADVISOR_APP_PACKAGE = "com.valueresearch.advisor";
 
     /*
      * PAFA_000 uses condition-based explicit waits only. These values are maximum
@@ -1106,6 +1108,7 @@ public class PortfolioAnalysisFaPage {
 
     public PortfolioAnalysisFaPage(AndroidDriver driver) {
         this.driver = driver;
+        this.advisorPackage = AppPackageResolver.resolve(driver);
     }
 
     private void diagnostic(String message) {
@@ -8726,7 +8729,7 @@ public class PortfolioAnalysisFaPage {
 
     private void restartAdvisorAppInCurrentDriverSession() {
         Map<String, Object> params = new HashMap<>();
-        params.put("appId", ADVISOR_APP_PACKAGE);
+        params.put("appId", advisorPackage);
 
         try {
             driver.executeScript("mobile: terminateApp", params);

@@ -1,6 +1,10 @@
 package com.valueresearch.pages;
 
+import com.valueresearch.pages.components.AdvisorSheetFlow;
+import com.valueresearch.pages.components.AppExitGuard;
 import com.valueresearch.tests.TaxCalculatorTest.TaxData;
+import com.valueresearch.utils.ConfigReader;
+import com.valueresearch.utils.ExecutionProfile;
 import com.valueresearch.utils.ExtentTestManager;
 import com.valueresearch.utils.ReportLogger;
 import com.valueresearch.utils.ScreenshotUtils;
@@ -9,13 +13,18 @@ import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
 import org.openqa.selenium.interactions.PointerInput;
 import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
+import org.testng.SkipException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -24,17 +33,82 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class TaxCalculatorPage {
 
+    /**
+     * Exact content-desc of the Hub tile that opens Portfolio Planner (fixture 01-hub-mutual-funds-section.xml). It is NOT
+     * "Portfolio Planner" (that is the goals-screen title) and never "Portfolio" (the bottom-nav tab).
+     */
+    private static final String PLANNER_TILE_DESC = "Open portfolio planner screen";
+
+    /** Most drags one scroll-and-find may use. */
+    private static final int MAX_FIND_SCROLLS = 6;
+    /** Most recovery steps used to get back to the Hub. */
+    private static final int MAX_HUB_STEPS = 4;
+    private static final Duration DRAG_MOVE = Duration.ofMillis(800);
+    private static final Duration DRAG_HOLD = Duration.ofMillis(300);
+
+    /** FY chips are Views whose whole desc is "FY" + two digits (fixture 05); the labels change every year. */
+    private static final Pattern FY_CHIP = Pattern.compile("FY\\d{2}");
+    private static final Pattern DESC_ATTRIBUTE = Pattern.compile("content-desc=\"([^\"]*)\"");
+    /** "FY 2027" / "FY 27" in a case title; "FY 2024-25" style data descriptions are excluded by the lookahead. */
+    private static final Pattern TITLE_FY = Pattern.compile("FY\\s*(\\d{2,4})(?![\\d-])", Pattern.CASE_INSENSITIVE);
+
+    /** EditText top may overlap its label's bottom by this much (rounding) and still count as "below" it. */
+    private static final int FIELD_LABEL_TOLERANCE_PX = 8;
+    /** Usable vertical band for an input: below the toolbar, above the Continue bar. */
+    private static final int INPUT_BAND_TOP = 250;
+    private static final int INPUT_BAND_BOTTOM = 2200;
+
+    /** Wait after a swipe for the anchor being scrolled to; ends as soon as the anchor shows. */
+    private static final Duration SWIPE_SETTLE = Duration.ofSeconds(2);
+    /** Wait after a tap for the next screen's anchor in a retry loop; ends as soon as the anchor shows. */
+    private static final Duration SCREEN_SETTLE = Duration.ofSeconds(3);
+
+    /**
+     * Real transaction / irreversible actions: the tap helpers refuse to touch them (exact desc, text or label, ignoring
+     * case; never "contains", so the navigation card "Invest to save tax" is not blocked). The Tax Calculator flow itself
+     * never needs any of these; "Calculate Tax" is the test's purpose and is not listed.
+     */
+    private static final List<String> NEVER_TAP = List.of(
+            "Invest now", "Invest", "Buy", "Buy now", "Sell", "Cancel", "Delete", "Save", "Submit", "Pay now", "Place order",
+            // Select Investor screen: KYC onboarding and the risk-profile editor leave the Tax Calculator flow (fixture 02).
+            "Complete KYC now", "Update");
+
     private final AndroidDriver driver;
     private final WebDriverWait wait;
+    private final AppExitGuard exitGuard;
 
     private final By hubTab = AppiumBy.accessibilityId("Hub");
     private final By portfolioPlanner = AppiumBy.accessibilityId("Portfolio Planner");
-    private final By investorManish = AppiumBy.accessibilityId("Manish Khatri");
+    private final By hubPlannerTile = AppiumBy.accessibilityId(PLANNER_TILE_DESC);
+    /** First tile of the Hub Stocks section (fixture 01). Not "Stocks": the bottom-nav tab has that desc on every screen. */
+    private final By hubStocksSection = AppiumBy.accessibilityId("Open Stock Analyst's Choice screen");
+    private final By selectInvestorTitle = AppiumBy.accessibilityId("Select Investor");
+    private final By chooseAccountHint = AppiumBy.accessibilityId("Choose one account to get started");
+    private final By completeKycNow = AppiumBy.accessibilityId("Complete KYC now");
+    private final By riskProfileText = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Risk Profile\")");
     private final By nextButton = AppiumBy.accessibilityId("Next");
+    /** Goal card (fixture 03): desc is "Invest to save tax\nSuggestions ..."; the screen title below is the exact text. */
+    private final By investToSaveTaxCard = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"Invest to save tax\")");
+    private final By investToSaveTaxTitle = AppiumBy.accessibilityId("Invest to save tax");
+    private final By financialYearLabel = AppiumBy.accessibilityId("Financial Year");
+    /** FY chips are matched in Java against {@link #FY_CHIP}; UiSelector only narrows to descs starting with "FY". */
+    private final By fyChipCandidates = AppiumBy.androidUIAutomator("new UiSelector().descriptionStartsWith(\"FY\")");
+    // Field labels (fixtures 05/06). The EditTexts have no desc; each is found below its label.
+    private final By labelAge = AppiumBy.accessibilityId("Your Age");
+    private final By labelSalary = AppiumBy.accessibilityId("Gross annual salary");
+    private final By labelInterest = AppiumBy.accessibilityId("Annual interest earned on savings bank accounts");
+    private final By labelOtherIncome = AppiumBy.accessibilityId("Other Taxable Income");
     private final By helpMeCalculateThis = AppiumBy.accessibilityId("Help me calculate this");
+    private final By investToSaveTax = AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionContains(\"Invest to save tax\")"
+    );
 
     private final By continueButton = AppiumBy.accessibilityId("Continue");
     private final By calculateTaxButton = AppiumBy.accessibilityId("Calculate Tax");
@@ -122,160 +196,354 @@ public class TaxCalculatorPage {
     public TaxCalculatorPage(AndroidDriver driver) {
         this.driver = driver;
         this.wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        // Module root = the Tax Calculator title screen; reopening goes through the page's own open-from-Hub method.
+        this.exitGuard = new AppExitGuard(driver, () -> isElementPresent(taxCalculatorTitle), this::openTaxCalculatorFromHub);
     }
 
+    /**
+     * Leaves Tax Calculator open and ready: reuses it when its first-screen anchor is already showing, otherwise
+     * Hub -> "Open portfolio planner screen" tile -> Select Investor (config taxTestInvestorName) -> Next ->
+     * "Invest to save tax" -> "Help me calculate this". Evidence: fixtures/tax-calculator/01-05.
+     */
     public void openTaxCalculatorFromHub() {
-        try {
-            ReportLogger.step("Opening Tax Calculator flow");
+        ReportLogger.step("Opening Tax Calculator flow");
 
-            tap(hubTab, "Hub");
-            sleep(1200);
-
-            tapPortfolioPlannerSafely();
-
-            tapInvestorSafely("Manish Khatri");
-
-            tap(nextButton, "Next");
-
-            tapByDescriptionContainsSafely("Invest to save tax", 4);
-
-            tapHelpMeCalculateThisSafely();
-
-            waitForVisible(taxCalculatorTitle, "Tax Calculator");
-            ReportLogger.pass("Tax Calculator opened successfully");
-
-        } catch (Exception e) {
-            ReportLogger.fail("Failed to open Tax Calculator flow");
-            throw new RuntimeException("Failed to open Tax Calculator flow: " + e.getMessage(), e);
+        if (isTaxCalculatorTopShown()) {
+            ReportLogger.pass("Tax Calculator first screen is already showing; reusing it");
+            return;
         }
+
+        String investorName = investorName();
+        AdvisorSheetFlow hubFlow = new AdvisorSheetFlow(driver, PLANNER_TILE_DESC);
+
+        goToHub(hubFlow);
+        openPlannerFromHub();
+        selectInvestorAndProceed(investorName);
+        openInvestToSaveTax();
+        openCalculatorFromInvestToSaveTax(investorName);
+
+        ReportLogger.pass("Tax Calculator opened successfully");
     }
-    
-    private void tapPortfolioPlannerSafely() {
-        ReportLogger.step("Trying to open Portfolio Planner from Hub");
 
-        By[] locators = new By[]{
-                AppiumBy.accessibilityId("Portfolio Planner"),
-                AppiumBy.androidUIAutomator("new UiSelector().descriptionContains(\"Portfolio Planner\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().descriptionContains(\"Portfolio\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().textContains(\"Portfolio Planner\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().textContains(\"Portfolio\")")
-        };
+    /** Investor the TAX_ cases run for (config taxTestInvestorName); fails fast with a clear message when it is not set. */
+    private String investorName() {
+        String name = ConfigReader.getOptional("taxTestInvestorName", "").trim();
+        if (name.isEmpty() || name.startsWith("<")) {
+            throw new IllegalStateException("Config key taxTestInvestorName is missing or empty. Set it in config.properties to an"
+                    + " investor of the REGRESSION account whose KYC is complete (see config.example.properties)");
+        }
+        return name;
+    }
 
-        for (int attempt = 1; attempt <= 6; attempt++) {
-            for (By locator : locators) {
-                if (tapIfVisible(locator, "Portfolio Planner")) {
-                    ReportLogger.pass("Portfolio Planner opened");
-                    sleep(1500);
-                    return;
-                }
+    // ---- Screen anchors (positive, from the fixtures) -------------------------------
+
+    private boolean isSelectInvestorShown() {
+        return isShown(selectInvestorTitle) && isShown(chooseAccountHint);
+    }
+
+    private boolean isPlannerGoalsShown() {
+        return isShown(portfolioPlanner) && isShown(investToSaveTaxCard);
+    }
+
+    private boolean isInvestToSaveTaxShown() {
+        // Exact desc: the goal card's desc continues with "\nSuggestions ...", so it does not match here.
+        return isShown(investToSaveTaxTitle) && isShown(helpMeCalculateThis);
+    }
+
+    /** Tax Calculator first screen: title + "Financial Year" + at least one FY chip (fixture 05). */
+    private boolean isTaxCalculatorTopShown() {
+        return isShown(taxCalculatorTitle) && isShown(financialYearLabel) && !visibleFinancialYearChips().isEmpty();
+    }
+
+    /** Names the screen the app is on, for failure messages. */
+    private String describeScreen() {
+        List<String> shown = new ArrayList<>();
+        if (isTaxCalculatorTopShown()) {
+            shown.add("Tax Calculator first screen");
+        }
+        if (isInvestToSaveTaxShown()) {
+            shown.add("Invest to save tax");
+        }
+        if (isPlannerGoalsShown()) {
+            shown.add("Portfolio Planner goals");
+        }
+        if (isSelectInvestorShown()) {
+            shown.add("Select Investor");
+        }
+        if (isShown(pleaseNotePopup)) {
+            shown.add("\"Please note\" banner showing");
+        }
+        return shown.isEmpty() ? "no known Tax Calculator flow screen" : String.join(" + ", shown);
+    }
+
+    // ---- Hub -> Select Investor ------------------------------------------------------
+
+    /**
+     * Leaves the Tax Calculator flow for the Hub (used between cases, so the next case's login check starts from a screen it
+     * knows). Hub tab when shown, else Exit once, else the shared Hub recovery.
+     */
+    public void returnToHub() {
+        goToHub(new AdvisorSheetFlow(driver, PLANNER_TILE_DESC));
+    }
+
+    private void goToHub(AdvisorSheetFlow hubFlow) {
+        boolean exitTried = false;
+        for (int step = 1; step <= MAX_HUB_STEPS && !hubFlow.isHubVisible(); step++) {
+            if (firstDisplayed(hubTab) != null) {
+                tapAndAwait(hubTab, "Hub tab", hubFlow::isHubVisible);
+            } else if (!exitTried && firstDisplayed(exitButton) != null) {
+                exitTried = true;
+                tapAndAwait(exitButton, "Exit", () -> firstDisplayed(exitButton) == null);
+            } else if (!hubFlow.ensureOnHub()) {
+                break;
             }
-
-            ReportLogger.debug("Portfolio Planner not visible. Scrolling Hub. Attempt: " + attempt);
-            swipeUpW3C();
-            sleep(1000);
         }
-
-        throw new RuntimeException("Portfolio Planner not found from Hub after scrolling");
+        if (!hubFlow.isHubVisible()) {
+            throw new IllegalStateException("Hub is not open: " + hubFlow.describeScreen());
+        }
     }
 
-    private void tapInvestorSafely(String investorName) {
-        ReportLogger.step("Selecting investor: " + investorName);
+    private void openPlannerFromHub() {
+        ReportLogger.step("Opening Portfolio Planner from the Hub Mutual Funds section");
 
-        By[] locators = new By[]{
-                AppiumBy.accessibilityId(investorName),
-                AppiumBy.androidUIAutomator("new UiSelector().descriptionContains(\"" + investorName + "\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().textContains(\"" + investorName + "\")")
-        };
-
-        for (int attempt = 1; attempt <= 4; attempt++) {
-            for (By locator : locators) {
-                if (tapIfVisible(locator, investorName)) {
-                    ReportLogger.pass("Investor selected: " + investorName);
-                    sleep(1000);
-                    return;
-                }
-            }
-
-            ReportLogger.debug("Investor not visible. Trying small scroll. Attempt: " + attempt);
-            swipeUpW3C();
-            sleep(800);
+        // Checked before any swipe. On a fresh Hub the Profile and Investor Accounts sections fill the first screen and the
+        // Mutual Funds tile is below them (screenshot of the failed run), so the search goes down unless a Stocks-section tile
+        // (which follows Mutual Funds) is already showing, in which case the planner tile is above.
+        boolean tileIsBelow = !isShown(hubStocksSection);
+        if (!scrollFind(() -> findPlannerTile() != null, tileIsBelow)) {
+            throw new NoSuchElementException("Hub tile accessibilityId(\"" + PLANNER_TILE_DESC + "\") not found after the bounded scroll");
         }
-
-        throw new RuntimeException("Investor not found: " + investorName);
+        if (!tapAndAwait(hubPlannerTile, "Portfolio Planner tile", this::isSelectInvestorShown)) {
+            throw new IllegalStateException("The Portfolio Planner tile was tapped but Select Investor did not open; screen: "
+                    + describeScreen());
+        }
+        ReportLogger.pass("Portfolio Planner opened (Select Investor showing)");
     }
 
-    private void tapByDescriptionContainsSafely(String text, int maxAttempts) {
-        ReportLogger.step("Trying to tap: " + text);
-
-        By[] locators = new By[]{
-                AppiumBy.androidUIAutomator("new UiSelector().descriptionContains(\"" + text + "\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().textContains(\"" + text + "\")")
-        };
-
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            for (By locator : locators) {
-                if (tapIfVisible(locator, text)) {
-                    sleep(1000);
-                    return;
-                }
-            }
-
-            ReportLogger.debug(text + " not visible. Scrolling. Attempt: " + attempt);
-            swipeUpW3C();
-            sleep(900);
-        }
-
-        throw new RuntimeException(text + " not found after scrolling");
-    }
-
-    private void tapHelpMeCalculateThisSafely() {
-        ReportLogger.step("Trying to tap Help me calculate this");
-
-        By[] locators = new By[]{
-                helpMeCalculateThis,
-                AppiumBy.androidUIAutomator("new UiSelector().descriptionContains(\"Help me calculate\")"),
-                AppiumBy.androidUIAutomator("new UiSelector().textContains(\"Help me calculate\")")
-        };
-
-        for (int attempt = 1; attempt <= 5; attempt++) {
-            for (By locator : locators) {
-                if (tapIfVisible(locator, "Help me calculate this")) {
-                    sleep(1500);
-                    return;
-                }
-            }
-
-            ReportLogger.debug("Help me calculate this not visible. Scrolling. Attempt: " + attempt);
-            swipeUpW3C();
-            sleep(900);
-        }
-
-        throw new RuntimeException("Help me calculate this not found");
-    }
-
-    private boolean tapIfVisible(By locator, String elementName) {
-        try {
-            List<WebElement> elements = driver.findElements(locator);
-
-            for (WebElement element : elements) {
-                try {
-                    if (element.isDisplayed() && element.isEnabled()) {
-                        tapElementCenter(element);
-                        ReportLogger.step(elementName + " clicked");
-                        return true;
+    /** The Hub tile when its centre sits inside the middle of the screen (clear of the bottom navigation bar). */
+    private WebElement findPlannerTile() {
+        int screenHeight = driver.manage().window().getSize().getHeight();
+        for (WebElement tile : driver.findElements(hubPlannerTile)) {
+            try {
+                if (tile.isDisplayed()) {
+                    Rectangle rect = tile.getRect();
+                    int centreY = rect.getY() + rect.getHeight() / 2;
+                    if (centreY >= screenHeight * 0.10 && centreY <= screenHeight * 0.85) {
+                        return tile;
                     }
-                } catch (Exception ignored) {
-                    // Try next matching element
                 }
+            } catch (StaleElementReferenceException staleTile) {
+                // Re-rendered while scanning; the caller polls again.
             }
-
-            return false;
-
-        } catch (Exception e) {
-            ReportLogger.debug("tapIfVisible skipped for " + elementName + ": " + e.getMessage());
-            return false;
         }
-    } 
+        return null;
+    }
+
+    // ---- Select Investor -> goals -> Invest to save tax ------------------------------
+
+    private void selectInvestorAndProceed(String investorName) {
+        ReportLogger.step("Selecting investor: " + investorName);
+        By investorRow = AppiumBy.accessibilityId(investorName);
+
+        if (!scrollFind(() -> firstDisplayed(investorRow) != null, true)) {
+            throw new NoSuchElementException("Investor \"" + investorName + "\" is not on the Select Investor screen"
+                    + " (config taxTestInvestorName)");
+        }
+        // The investor rows are clickable Views; tapAndAwait confirms the footer (Next or Complete KYC now) changed.
+        tapAndAwait(investorRow, investorName, () -> isShown(nextButton) || isShown(completeKycNow));
+
+        if (isShown(completeKycNow)) {
+            // Never tapped: "Complete KYC now" is on the never-tap list.
+            throw new AssertionError("Investor " + investorName + " has KYC pending (Complete KYC now is showing instead of Next)."
+                    + " Set taxTestInvestorName to a KYC-complete investor");
+        }
+        if (!isShown(nextButton)) {
+            throw new IllegalStateException("After selecting " + investorName + " neither Next nor Complete KYC now is showing");
+        }
+        logRiskProfile();
+
+        if (!tapAndAwait(nextButton, "Next", this::isPlannerGoalsShown)) {
+            throw new IllegalStateException("Next was tapped but the Portfolio Planner goals did not open; screen: " + describeScreen());
+        }
+        ReportLogger.pass("Investor selected: " + investorName);
+    }
+
+    private void logRiskProfile() {
+        WebElement risk = firstDisplayed(riskProfileText);
+        if (risk == null) {
+            ReportLogger.debug("No \"Risk Profile\" text on the Select Investor footer");
+            return;
+        }
+        try {
+            ReportLogger.info(normalizeSpaces(risk.getAttribute("content-desc")));
+        } catch (StaleElementReferenceException staleRisk) {
+            ReportLogger.debug("Risk Profile text re-rendered before it could be read");
+        }
+    }
+
+    private void openInvestToSaveTax() {
+        ReportLogger.step("Opening the \"Invest to save tax\" goal");
+        if (!scrollFind(() -> firstDisplayed(investToSaveTaxCard) != null, true)) {
+            throw new NoSuchElementException("Goal card descriptionStartsWith(\"Invest to save tax\") not found after the bounded scroll");
+        }
+        if (!tapAndAwait(investToSaveTaxCard, "Invest to save tax", this::isInvestToSaveTaxShown)) {
+            throw new IllegalStateException("The tax goal was tapped but the Invest to save tax screen did not open; screen: "
+                    + describeScreen());
+        }
+    }
+
+    private void openCalculatorFromInvestToSaveTax(String investorName) {
+        if (firstDisplayed(AppiumBy.accessibilityId(investorName)) == null) {
+            throw new AssertionError("Invest to save tax does not show the selected investor \"" + investorName + "\"");
+        }
+        // No amount is typed and "Continue" is never tapped here: the link alone opens the Tax Calculator.
+        if (!tapAndAwait(helpMeCalculateThis, "Help me calculate this", this::isTaxCalculatorTopShown)) {
+            throw new IllegalStateException("Help me calculate this was tapped but the Tax Calculator did not open; screen: "
+                    + describeScreen());
+        }
+    }
+
+    // ---- Tap and scroll helpers (explicit waits only) --------------------------------
+
+    private WebElement firstDisplayed(By locator) {
+        for (WebElement element : driver.findElements(locator)) {
+            try {
+                if (element.isDisplayed()) {
+                    return element;
+                }
+            } catch (StaleElementReferenceException staleElement) {
+                // Skip this node; the next poll reads the fresh tree.
+            }
+        }
+        return null;
+    }
+
+    /**
+     * element.click() first; when the expected anchor does not appear (Flutter reports some Buttons clickable=false) a W3C
+     * tap at the element centre. If the element is already gone the screen is changing, so it only waits longer instead
+     * of tapping twice. Every tap goes through the never-tap guard. False when the anchor never showed.
+     */
+    private boolean tapAndAwait(By locator, String name, BooleanSupplier arrived) {
+        WebElement element = firstDisplayed(locator);
+        if (element == null) {
+            throw new NoSuchElementException(name + " is not displayed: " + locator);
+        }
+        guardAgainstForbiddenTap(element, name);
+        try {
+            element.click();
+        } catch (StaleElementReferenceException vanished) {
+            // The node disappeared during the click: the screen may already be changing.
+        }
+        ReportLogger.step(name + " clicked");
+        if (waitUntil(arrived, SCREEN_SETTLE)) {
+            return true;
+        }
+
+        WebElement again = firstDisplayed(locator);
+        if (again == null) {
+            return waitUntil(arrived, ExecutionProfile.shortWait());
+        }
+        ReportLogger.info(name + ": the element click did not change the screen; tapping at its centre");
+        tapElementCenter(again);
+        return waitUntil(arrived, ExecutionProfile.shortWait());
+    }
+
+    /**
+     * Bounded scroll-and-find: checks before swiping, then drags (max {@value #MAX_FIND_SCROLLS} in total, controlled drag with a pause
+     * before release so Flutter does not fling). Stops when found or when a drag leaves the page unchanged; at an unchanged
+     * page it turns around once. No fixed sleeps: the page source is the only wait.
+     */
+    private boolean scrollFind(BooleanSupplier found, boolean towardBottomFirst) {
+        if (found.getAsBoolean()) {
+            return true;
+        }
+        boolean towardBottom = towardBottomFirst;
+        boolean turnedAround = false;
+        String before = contentSignature();
+
+        for (int drag = 1; drag <= MAX_FIND_SCROLLS; drag++) {
+            ReportLogger.step("Scroll " + drag + " of " + MAX_FIND_SCROLLS + " " + (towardBottom ? "toward the bottom" : "toward the top"));
+            dragScroll(towardBottom);
+            if (found.getAsBoolean()) {
+                ReportLogger.debug("Found after " + drag + " drag(s)");
+                return true;
+            }
+            String after = contentSignature();
+            if (after.equals(before)) {
+                if (waitUntil(found::getAsBoolean, Duration.ofSeconds(1))) {
+                    return true;
+                }
+                if (turnedAround) {
+                    ReportLogger.debug("Content unchanged in both directions after " + drag + " drag(s); stopping");
+                    return false;
+                }
+                turnedAround = true;
+                towardBottom = !towardBottom;
+            }
+            before = after;
+        }
+        return false;
+    }
+
+    /** Drags toward the top until the content stops changing (max {@value #MAX_FIND_SCROLLS} drags); no sleeps. */
+    private void scrollToTop() {
+        String before = contentSignature();
+        for (int drag = 1; drag <= MAX_FIND_SCROLLS; drag++) {
+            dragScroll(false);
+            String after = contentSignature();
+            if (after.equals(before)) {
+                return;
+            }
+            before = after;
+        }
+    }
+
+    /**
+     * What is on screen, as the visible content-descs only. Bounds are left out on purpose: a drag past the end of the page
+     * makes Flutter overscroll, which moves the bounds without moving the content, so a raw page-source compare never
+     * reports "unchanged" and the helper would keep dragging the same way.
+     */
+    private String contentSignature() {
+        Matcher descs = DESC_ATTRIBUTE.matcher(driver.getPageSource());
+        StringBuilder signature = new StringBuilder();
+        while (descs.find()) {
+            signature.append(descs.group(1)).append('|');
+        }
+        return signature.toString();
+    }
+
+    /** One slow drag inside the first ScrollView (or the window): 75% to 30% of its height, pause, release. */
+    private void dragScroll(boolean towardBottom) {
+        Rectangle area = scrollArea();
+        int x = area.getX() + area.getWidth() / 2;
+        int high = area.getY() + (int) (area.getHeight() * 0.30);
+        int low = area.getY() + (int) (area.getHeight() * 0.75);
+        int startY = towardBottom ? low : high;
+        int endY = towardBottom ? high : low;
+
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence drag = new Sequence(finger, 1);
+        drag.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+        drag.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+        drag.addAction(finger.createPointerMove(DRAG_MOVE, PointerInput.Origin.viewport(), x, endY));
+        drag.addAction(new Pause(finger, DRAG_HOLD));
+        drag.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver.perform(Collections.singletonList(drag));
+    }
+
+    private Rectangle scrollArea() {
+        WebElement scrollView = firstDisplayed(By.className("android.widget.ScrollView"));
+        if (scrollView != null) {
+            try {
+                return scrollView.getRect();
+            } catch (StaleElementReferenceException staleScroll) {
+                // Fall back to the window below.
+            }
+        }
+        Dimension size = driver.manage().window().getSize();
+        return new Rectangle(0, 0, size.getHeight(), size.getWidth());
+    }
+
     public void startOverForNextTaxCaseIfVisible() {
         try {
             List<WebElement> startOverButtons = driver.findElements(startOverButton);
@@ -286,8 +554,9 @@ public class TaxCalculatorPage {
                 if (startOver.isDisplayed() && startOver.isEnabled()) {
                     ReportLogger.step("Result screen detected. Clicking Start Over for next test case.");
 
+                    guardAgainstForbiddenTap(startOver, "Start Over");
                     startOver.click();
-                    sleep(2500);
+                    waitUntil(() -> !isShown(startOverButton), ExecutionProfile.shortWait());
 
                     waitForVisible(taxCalculatorTitle, "Tax Calculator");
 
@@ -315,8 +584,9 @@ public class TaxCalculatorPage {
                 if (exit.isDisplayed() && exit.isEnabled()) {
                     ReportLogger.step("Result screen detected. Clicking Exit.");
 
+                    guardAgainstForbiddenTap(exit, "Exit");
                     exit.click();
-                    sleep(2500);
+                    waitUntil(() -> !isShown(exitButton), ExecutionProfile.shortWait());
 
                     ReportLogger.pass("Exited Tax Calculator result screen");
                 }
@@ -324,8 +594,8 @@ public class TaxCalculatorPage {
                 ReportLogger.debug("Exit button not visible. Trying Android back as fallback.");
 
                 try {
-                    driver.pressKey(new KeyEvent(AndroidKey.BACK));
-                    sleep(1500);
+                    // Intentionally leaves the Tax Calculator (no Exit button): reopened right below.
+                    exitGuard.backLeavingModule("leave Tax Calculator without an Exit button");
                 } catch (Exception backError) {
                     ReportLogger.debug("Android back fallback skipped: " + backError.getMessage());
                 }
@@ -363,7 +633,7 @@ public class TaxCalculatorPage {
 
                 if (clickByDescriptionContainsIfVisible("Invest to save tax")) {
                     ReportLogger.step("Invest to save tax clicked after Exit");
-                    sleep(1200);
+                    waitForAnyVisible(SCREEN_SETTLE, helpMeCalculateThis);
 
                     if (clickHelpMeCalculateThisIfVisibleOnce()) {
                         waitForVisible(taxCalculatorTitle, "Tax Calculator");
@@ -375,8 +645,8 @@ public class TaxCalculatorPage {
                 if (attempt % 2 == 0) {
                     ReportLogger.debug("Help button still not visible. Pressing BACK once and retrying same area.");
                     try {
-                        driver.pressKey(new KeyEvent(AndroidKey.BACK));
-                        sleep(1200);
+                        // The title screen was checked above and is not showing, so this is a step back inside the flow.
+                        exitGuard.back("step back toward Help me calculate this after Exit");
                     } catch (Exception backError) {
                         ReportLogger.debug("Back press skipped after Exit: " + backError.getMessage());
                     }
@@ -384,7 +654,7 @@ public class TaxCalculatorPage {
                     ReportLogger.debug("Help button still not visible. Trying small swipe within same area.");
                     try {
                         swipeDownW3C();
-                        sleep(1000);
+                        waitForAnyVisible(SWIPE_SETTLE, taxCalculatorTitle, helpMeCalculateThis, investToSaveTax);
                     } catch (Exception swipeDownError) {
                         ReportLogger.debug("Swipe down skipped after Exit: " + swipeDownError.getMessage());
                     }
@@ -410,10 +680,11 @@ public class TaxCalculatorPage {
             for (WebElement helpButton : helpButtons) {
                 try {
                     if (helpButton.isDisplayed() && helpButton.isEnabled()) {
+                        guardAgainstForbiddenTap(helpButton, "Help me calculate this");
                         helpButton.click();
 
                         ReportLogger.step("Help me calculate this clicked");
-                        sleep(1500);
+                        waitUntil(() -> !isShown(helpMeCalculateThis), ExecutionProfile.shortWait());
                         return true;
                     }
                 } catch (Exception ignored) {
@@ -440,11 +711,11 @@ public class TaxCalculatorPage {
             for (WebElement element : elements) {
                 try {
                     if (element.isDisplayed() && element.isEnabled()) {
+                        guardAgainstForbiddenTap(element, text);
                         element.click();
 
                         ReportLogger.step(text + " clicked");
-                        sleep(1000);
-                        return true;
+                        return true; // the caller waits for the next screen's anchor
                     }
                 } catch (Exception ignored) {
                     // Try next matching element
@@ -580,53 +851,153 @@ public class TaxCalculatorPage {
     }
 
     private void fillTaxCalculatorFirstScreen() {
-        waitForVisible(taxCalculatorTitle, "Tax Calculator");
-
-        enterVisibleInputByIndex(0, "30", "Age");
-        enterVisibleInputByIndex(1, "1200000", "Annual Income");
-
-        ReportLogger.debug("Trying W3C swipe to reach Annual Interest");
-        swipeUpW3C();
-        sleep(1500);
-
-        printVisibleInputs("after swipe for Annual Interest");
-        enterFirstEmptyVisibleInput("10000", "Annual Interest");
-
-        ReportLogger.debug("Trying W3C swipe to reach Other Taxable Income");
-        swipeUpW3C();
-        sleep(1500);
-
-        printVisibleInputs("after swipe for Other Taxable Income");
-        enterFirstEmptyVisibleInput("0", "Other Taxable Income");
-
-        ReportLogger.pass("Tax Calculator first screen fields entered successfully");
+        fillFirstScreenFields("SMOKE", null, "30", "1200000", "10000", "0");
     }
 
     private void fillTaxCalculatorFirstScreen(TaxData data) {
-        waitForVisible(taxCalculatorTitle, "Tax Calculator");
+        fillFirstScreenFields(data.caseId, data.title, data.age, data.annualIncome, data.annualInterest, data.otherTaxableIncome);
+    }
 
-        replaceVisibleInputByIndex(0, data.age, "Age");
-        replaceVisibleInputByIndex(1, data.annualIncome, "Annual Income");
+    /**
+     * First Tax Calculator screen (fixtures 05/06): Financial Year chip, then the four fields. Each EditText has no
+     * content-desc, so it is located as the first EditText whose top is below its label node's bottom (see
+     * {@link #locateFieldBelow}); a label that is off-screen is reached with the bounded scroll helper.
+     */
+    private void fillFirstScreenFields(String caseId, String title, String age, String salary, String interest, String other) {
+        if (!waitUntil(this::isTaxCalculatorTopShown, ExecutionProfile.shortWait())) {
+            throw new IllegalStateException("Tax Calculator first screen (Tax Calculator + Financial Year + FY chip) is not showing: "
+                    + describeScreen());
+        }
 
-        ReportLogger.debug("Trying W3C swipe to reach Annual Interest");
-        swipeUpW3C();
-        sleep(1500);
+        selectFinancialYear(caseId, title);
 
-        printVisibleInputs("after swipe for Annual Interest");
-        replaceVisibleInputByIndex(2, data.annualInterest, "Annual Interest");
+        enterFieldBelowLabel(labelAge, "Your Age", age, "Age", false);
+        enterFieldBelowLabel(labelSalary, "Gross annual salary", salary, "Annual Income", true);
+        enterFieldBelowLabel(labelInterest, "Annual interest earned on savings bank accounts", interest, "Annual Interest", true);
+        enterFieldBelowLabel(labelOtherIncome, "Other Taxable Income", other, "Other Taxable Income", true);
 
-        ReportLogger.debug("Trying W3C swipe to reach Other Taxable Income");
-        swipeUpW3C();
-        sleep(1500);
+        ReportLogger.pass("Tax Calculator first screen fields replaced successfully for " + caseId);
+    }
 
-        printVisibleInputs("after swipe for Other Taxable Income");
-        replaceVisibleInputByIndex(3, data.otherTaxableIncome, "Other Taxable Income");
+    // ---- Financial Year ----------------------------------------------------------
 
-        ReportLogger.pass("Tax Calculator first screen fields replaced successfully for " + data.caseId);
+    /** The FY chips on screen ("FY26", "FY27"...), in screen order. Labels change every year, so they are read at runtime. */
+    private List<String> visibleFinancialYearChips() {
+        List<String> chips = new ArrayList<>();
+        for (WebElement element : driver.findElements(fyChipCandidates)) {
+            try {
+                String desc = normalizeSpaces(element.getAttribute("content-desc"));
+                if (FY_CHIP.matcher(desc).matches() && element.isDisplayed()) {
+                    chips.add(desc);
+                }
+            } catch (StaleElementReferenceException staleChip) {
+                // The chip row re-rendered; the next poll reads it again.
+            }
+        }
+        return chips;
+    }
+
+    /** "FY 2027" in the case title -> chip "FY27"; null when the title names no financial year (default selection stays). */
+    private String requestedFinancialYearChip(String title) {
+        if (title == null) {
+            return null;
+        }
+        Matcher match = TITLE_FY.matcher(title);
+        if (!match.find()) {
+            return null;
+        }
+        String digits = match.group(1);
+        return "FY" + digits.substring(digits.length() - 2);
+    }
+
+    private void selectFinancialYear(String caseId, String title) {
+        scrollFind(() -> !visibleFinancialYearChips().isEmpty(), false);
+        List<String> offered = visibleFinancialYearChips();
+        ReportLogger.info("Financial Year chips offered: " + offered);
+
+        String wanted = requestedFinancialYearChip(title);
+        if (wanted == null) {
+            ReportLogger.info(caseId + ": the case names no financial year; the default selection is kept");
+            return;
+        }
+        if (!offered.contains(wanted)) {
+            throw new SkipException(caseId + " skipped: Financial Year chip " + wanted + " (from \"" + title
+                    + "\") is not offered by the app; available chips: " + offered);
+        }
+        WebElement chip = firstDisplayed(AppiumBy.accessibilityId(wanted));
+        if (chip == null) {
+            throw new NoSuchElementException("Financial Year chip " + wanted + " was listed but is no longer displayed");
+        }
+        tapElementCenter(chip);
+        ReportLogger.step("Financial Year selected: " + wanted);
+    }
+
+    // ---- Fields located by their label --------------------------------------------
+
+    /**
+     * The first EditText whose top is at or below the label's bottom (8 px tolerance for rounding), or null while the label
+     * is not shown or that EditText is not fully inside the usable band. The nearest EditText is chosen among ALL displayed
+     * EditTexts first, so a clipped field is never replaced by the next field's EditText.
+     */
+    private WebElement locateFieldBelow(By label) {
+        WebElement labelNode = firstDisplayed(label);
+        if (labelNode == null) {
+            return null;
+        }
+        try {
+            Rectangle labelRect = labelNode.getRect();
+            int labelBottom = labelRect.getY() + labelRect.getHeight();
+
+            WebElement nearest = null;
+            int nearestTop = Integer.MAX_VALUE;
+            for (WebElement input : driver.findElements(By.className("android.widget.EditText"))) {
+                if (!input.isDisplayed()) {
+                    continue;
+                }
+                int top = input.getRect().getY();
+                if (top >= labelBottom - FIELD_LABEL_TOLERANCE_PX && top < nearestTop) {
+                    nearest = input;
+                    nearestTop = top;
+                }
+            }
+            if (nearest == null || nearestTop < INPUT_BAND_TOP || nearestTop > INPUT_BAND_BOTTOM) {
+                return null;
+            }
+            return nearest;
+        } catch (StaleElementReferenceException staleDuringScan) {
+            return null; // the next poll of the caller reads the fresh tree
+        }
+    }
+
+    private void enterFieldBelowLabel(By label, String labelText, String value, String fieldName, boolean towardBottomFirst) {
+        StaleElementReferenceException lastStale = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            // The element the check found is the one typed into: one locate per field, not two.
+            AtomicReference<WebElement> located = new AtomicReference<>();
+            if (!scrollFind(() -> {
+                located.set(locateFieldBelow(label));
+                return located.get() != null;
+            }, towardBottomFirst)) {
+                throw new NoSuchElementException("Field \"" + fieldName + "\" not found: no EditText below the label \""
+                        + labelText + "\" after the bounded scroll");
+            }
+            WebElement input = located.get();
+            try {
+                enterIntoInputReplacingExisting(input, value, fieldName, "below label " + labelText);
+                return;
+            } catch (StaleElementReferenceException stale) {
+                lastStale = stale;
+                ReportLogger.debug("Stale EditText for " + fieldName + "; locating it again (attempt " + attempt + ")");
+            }
+        }
+        throw new IllegalStateException("Could not enter " + fieldName + " (the field kept going stale)", lastStale);
     }
 
     private void fillSalaryBreakupScreen() {
         waitForVisible(salaryBreakupScreenMarker, "Salary Breakup fields");
+        // The first field (Basic Salary) must be fully on screen: the field helper below only sees inputs inside the usable band,
+        // and a clipped first field made every value land one field too low (TAX_001 run, 2026-11-26 19:30).
+        scrollToTop();
 
         fillNamedEmptyFieldsAcrossScreenAllowMissing(
                 "Salary Breakup",
@@ -665,6 +1036,9 @@ public class TaxCalculatorPage {
 
     private void fillSalaryBreakupScreen(TaxData data) {
         waitForVisible(salaryBreakupScreenMarker, "Salary Breakup fields");
+        // The first field (Basic Salary) must be fully on screen: the field helper below only sees inputs inside the usable band,
+        // and a clipped first field made every value land one field too low (TAX_001 run, 2026-11-26 19:30).
+        scrollToTop();
 
         fillNamedEmptyFieldsAcrossScreenAllowMissing(
                 "Salary Breakup",
@@ -1320,15 +1694,15 @@ public class TaxCalculatorPage {
             driver.executeScript("mobile: clickGesture", params);
 
             ReportLogger.step("Tax failure popup closed using X button coordinate");
-            sleep(700);
+            waitUntil(() -> findVisibleTaxFailurePopup() == null, ExecutionProfile.shortWait());
 
         } catch (Exception e) {
             ReportLogger.debug("Unable to close tax failure popup using X coordinate: " + e.getMessage());
 
             try {
-                driver.pressKey(new KeyEvent(AndroidKey.BACK));
+                // Dismisses the dialog (not module navigation), so no root check; the guard still recovers an app exit.
+                exitGuard.backLeavingModule("close tax failure popup");
                 ReportLogger.step("Tax failure popup closed using Android BACK");
-                sleep(700);
             } catch (Exception backError) {
                 ReportLogger.debug("Unable to close tax failure popup using BACK: " + backError.getMessage());
             }
@@ -1844,14 +2218,8 @@ public class TaxCalculatorPage {
     }
 
     private void waitUntilVisibleInputCountAtLeast(int minimumCount, String screenPartName) {
-        for (int attempt = 1; attempt <= 8; attempt++) {
-            List<WebElement> inputs = getVisibleInputsTopToBottom();
-
-            if (inputs.size() >= minimumCount) {
-                return;
-            }
-
-            sleep(700);
+        if (waitUntil(() -> getVisibleInputsTopToBottom().size() >= minimumCount, ExecutionProfile.shortWait())) {
+            return;
         }
 
         throw new RuntimeException(
@@ -2118,7 +2486,7 @@ public class TaxCalculatorPage {
                                 + attempt
                 );
 
-                tapContinueSafely(fromScreenName);
+                tapContinueSafely(fromScreenName, nextScreenMarker);
 
                 if (validateTaxInlineValidationIfPresent(caseId, fromScreenName)) {
                     ReportLogger.pass(
@@ -2343,7 +2711,7 @@ public class TaxCalculatorPage {
         return foundAnyValidation;
     }
 
-    private void tapContinueSafely(String fromScreenName) {
+    private void tapContinueSafely(String fromScreenName, By nextScreenMarker) {
         closeKeyboardWithEnterAndWait();
 
         Exception lastError = null;
@@ -2358,7 +2726,8 @@ public class TaxCalculatorPage {
                             tapElementCenter(continueElement);
 
                             ReportLogger.step("Clicked actual Continue button from " + fromScreenName);
-                            sleep(2200);
+                            // Next screen's marker; on a validation block it never shows, so this ends at SCREEN_SETTLE.
+                            waitForAnyVisible(SCREEN_SETTLE, nextScreenMarker);
                             return;
                         }
                     } catch (Exception ignored) {
@@ -2367,7 +2736,7 @@ public class TaxCalculatorPage {
                 }
 
                 swipeDownW3C();
-                sleep(1200);
+                waitForAnyVisible(SWIPE_SETTLE, continueButton);
 
             } catch (Exception e) {
                 lastError = e;
@@ -2375,7 +2744,7 @@ public class TaxCalculatorPage {
                 try {
                     closeKeyboardWithEnterAndWait();
                     swipeDownW3C();
-                    sleep(1200);
+                    waitForAnyVisible(SWIPE_SETTLE, continueButton);
                 } catch (Exception ignored) {
                     // Ignore retry cleanup failure
                 }
@@ -2400,6 +2769,7 @@ public class TaxCalculatorPage {
             );
 
             if (calculateElement.isEnabled()) {
+                guardAgainstForbiddenTap(calculateElement, "Calculate Tax");
                 calculateElement.click();
                 ReportLogger.step("Clicked Calculate Tax");
                 sleep(3000);
@@ -2426,6 +2796,7 @@ public class TaxCalculatorPage {
     }
 
     private void tapElementCenter(WebElement element) {
+        guardAgainstForbiddenTap(element, null);
         Rectangle rect = element.getRect();
 
         int x = rect.getX() + (rect.getWidth() / 2);
@@ -2436,8 +2807,6 @@ public class TaxCalculatorPage {
         params.put("y", y);
 
         driver.executeScript("mobile: clickGesture", params);
-
-        sleep(220);
     }
 
     private List<WebElement> getVisibleInputsTopToBottom() {
@@ -2691,10 +3060,11 @@ public class TaxCalculatorPage {
 
     private void tap(By locator, String elementName) {
         WebElement element = wait.until(ExpectedConditions.elementToBeClickable(locator));
+        guardAgainstForbiddenTap(element, elementName);
         element.click();
 
         ReportLogger.step(elementName + " clicked");
-        sleep(650);
+        // No fixed wait: each caller waits for the next screen's own anchor.
     }
 
     private void tapByDescriptionContains(String text) {
@@ -2703,10 +3073,10 @@ public class TaxCalculatorPage {
         );
 
         WebElement element = wait.until(ExpectedConditions.elementToBeClickable(locator));
+        guardAgainstForbiddenTap(element, text);
         element.click();
 
         ReportLogger.step(text + " clicked");
-        sleep(650);
     }
 
     private void waitForVisible(By locator, String elementName) {
@@ -2714,6 +3084,70 @@ public class TaxCalculatorPage {
         ReportLogger.pass("Verified screen/element: " + elementName);
     }
 
+    /** Refuses to tap a real transaction action (exact desc/text/label, ignoring case; never "contains"). */
+    private void guardAgainstForbiddenTap(WebElement element, String label) {
+        String desc = "";
+        String text = "";
+        if (element != null) {
+            try {
+                desc = normalizeSpaces(element.getAttribute("content-desc"));
+                text = normalizeSpaces(element.getText());
+            } catch (StaleElementReferenceException staleNode) {
+                // The tap that follows fails on the same stale node; there is nothing to guard here.
+            }
+        }
+        String cleanLabel = normalizeSpaces(label);
+
+        for (String forbidden : NEVER_TAP) {
+            if (forbidden.equalsIgnoreCase(desc) || forbidden.equalsIgnoreCase(text) || forbidden.equalsIgnoreCase(cleanLabel)) {
+                throw new AssertionError("SAFETY GUARD: refusing to tap \"" + forbidden
+                        + "\" - it is a real transaction/irreversible action and Tax Calculator automation never needs it");
+            }
+        }
+    }
+
+    private String normalizeSpaces(String value) {
+        return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Explicit wait for a condition; false on timeout. */
+    private boolean waitUntil(BooleanSupplier condition, Duration timeout) {
+        try {
+            new WebDriverWait(driver, timeout, ExecutionProfile.pollingInterval())
+                    .ignoring(StaleElementReferenceException.class)
+                    .until(d -> condition.getAsBoolean());
+            return true;
+        } catch (TimeoutException timedOut) {
+            return false;
+        }
+    }
+
+    /** Waits until any of the locators has a displayed element; false on timeout (callers decide what a miss means). */
+    private boolean waitForAnyVisible(Duration timeout, By... locators) {
+        return waitUntil(() -> {
+            for (By locator : locators) {
+                if (isShown(locator)) {
+                    return true;
+                }
+            }
+            return false;
+        }, timeout);
+    }
+
+    private boolean isShown(By locator) {
+        try {
+            for (WebElement element : driver.findElements(locator)) {
+                if (element.isDisplayed()) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (StaleElementReferenceException stale) {
+            return false;
+        }
+    }
+
+    /** Pacing pause only (gesture/typing settle where no anchor exists); every navigation wait uses waitUntil instead. */
     private void sleep(long millis) {
         try {
             Thread.sleep(millis);

@@ -1,7 +1,6 @@
 package com.valueresearch.pages;
 
-import com.valueresearch.utils.AuthHelper;
-import com.valueresearch.utils.ConfigReader;
+import com.valueresearch.utils.AppPackageResolver;
 import com.valueresearch.utils.ReportLogger;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
@@ -43,7 +42,6 @@ public class SellPlannerPage {
 
     public static final String BUILD_VERSION = "VRSA-SP-2026-10-13-2.1";
 
-    private static final String DEFAULT_APP_PACKAGE = "com.valueresearch.advisor";
 
     private static final int SHORT_WAIT_SECONDS = 12;
     private static final int PAGE_WAIT_SECONDS = 25;
@@ -142,22 +140,7 @@ public class SellPlannerPage {
 
     public SellPlannerPage(AndroidDriver driver) {
         this.driver = driver;
-        this.appPackage = resolveAdvisorAppPackage();
-    }
-
-    private String resolveAdvisorAppPackage() {
-        // Use the same target as the running session, including QA/dev variants.
-        Object capability = driver.getCapabilities().getCapability("appium:appPackage");
-        if (!(capability instanceof String) || ((String) capability).trim().isEmpty()) {
-            capability = driver.getCapabilities().getCapability("appPackage");
-        }
-        if (capability instanceof String && !((String) capability).trim().isEmpty()) {
-            return ((String) capability).trim();
-        }
-
-        // Some Appium versions omit appPackage from returned session capabilities.
-        // Reuse DriverManager's configuration and default in that case.
-        return ConfigReader.getOptional("appPackage", DEFAULT_APP_PACKAGE).trim();
+        this.appPackage = AppPackageResolver.resolve(driver);
     }
 
     // =========================================================
@@ -175,16 +158,7 @@ public class SellPlannerPage {
             return;
         }
 
-        // If local recovery intentionally returned a dirty Sell Planner state to Hub,
-        // do not run AuthHelper again. Only authenticate when Hub/bottom navigation
-        // is not already available.
-        if (firstDisplayed(HUB_TAB) == null) {
-            new AuthHelper(driver).ensureLoggedIn();
-            ReportLogger.pass("Advisor app login/session confirmed");
-        } else {
-            ReportLogger.debug("Hub/bottom navigation already visible; skipping redundant auth recovery");
-        }
-
+        // Authentication is prepared by SellPlannerTest @BeforeMethod; start from Hub/bottom navigation.
         WebElement hub = waitForDisplayed(HUB_TAB, SHORT_WAIT_SECONDS);
         if (hub == null) {
             throw new AssertionError("Hub bottom navigation tab is not visible");

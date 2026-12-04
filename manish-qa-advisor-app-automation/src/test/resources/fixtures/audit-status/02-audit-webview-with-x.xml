@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Audit Status capture: 02-audit-webview-with-x.xml. Captured 2026-11-25 from Appium Inspector.
+     Audit page variant A: in-app WebView with toolbar "Go back" + "X" close (ImageView after "Go back", no content-desc). Close with the X.
+     ADVISOR NOT YET CONFIRMED (Fund or Stock); rename to 02-fund-advisor-audit.xml / 03-stock-advisor-audit.xml once confirmed.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="audit-status-webview-with-x" complete="false">
+  <android.view.View/>
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView clickable="true"/>
+  <android.view.View/>
+  <android.webkit.WebView/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

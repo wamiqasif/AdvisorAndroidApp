@@ -53,7 +53,7 @@ import java.util.regex.Pattern;
 
 public class StockScreenerPage {
 
-    public static final String BUILD_VERSION = "STOCK_SCREENER_V32_20261118";
+    public static final String BUILD_VERSION = "STOCK_SCREENER_V34_20261129";
 
     private static final long SHORT_WAIT_MS = 12_000L;
     private static final long PAGE_READY_WAIT_MS = 25_000L;
@@ -175,6 +175,9 @@ public class StockScreenerPage {
     private static final By UPDATE_SCREEN_BUTTON = AppiumBy.accessibilityId("Update Screen");
     private static final By NAME_YOUR_SCREEN_TITLE = AppiumBy.accessibilityId("Name Your Screen");
     private static final By SCREEN_NAME_INPUT = AppiumBy.className("android.widget.EditText");
+    // SS_040: the dialog's second input ("Screen Description"); like the name input it has no content-desc.
+    private static final By SCREEN_DESCRIPTION_INPUT = AppiumBy.androidUIAutomator(
+            "new UiSelector().className(\"android.widget.EditText\").instance(1)");
     private static final By SAVE_SCREEN_DIALOG_BUTTON = AppiumBy.androidUIAutomator(
             "new UiSelector().className(\"android.view.View\").description(\"Save Screen\")");
     private static final By NEW_RECORD_ADDED_POPUP = AppiumBy.androidUIAutomator(
@@ -213,6 +216,21 @@ public class StockScreenerPage {
     private static final By APPLY_COLUMNS_BUTTON = AppiumBy.accessibilityId("Apply Columns");
     private static final By UPDATE_COLUMNS_BUTTON = AppiumBy.accessibilityId("Update Columns");
     private static final int ADD_COLUMNS_MAX_SWIPES = 12;
+    // A category header tap can miss (e.g. while the panel is still sliding up): retry it this often.
+    private static final int ADD_COLUMNS_MAX_EXPAND_TRIES = 3;
+    // After tapping a category header, wait this long for its columns to appear.
+    private static final long CATEGORY_EXPAND_WAIT_MS = 4_000L;
+
+    // SS_041-SS_043: Recommendations / Ready-to-Invest Portfolios filters in the Add Filter picker.
+    // Ticking one group's option clears the other group; two options of one group head the screen
+    // "Stock Screener", a single option heads it with the option's name.
+    private static final PickerGroup RECOMMENDATIONS_GROUP = new PickerGroup("Recommendations",
+            List.of("Buy", "Hold for fundamentals", "Hold for Valuation", "Exited"));
+    private static final PickerGroup PORTFOLIOS_GROUP = new PickerGroup("Ready-to-Invest Portfolios",
+            List.of("Aggressive Growth", "Long-term Growth", "All weather"));
+    private static final List<PickerGroup> PICKER_GROUPS = List.of(RECOMMENDATIONS_GROUP, PORTFOLIOS_GROUP);
+    private static final long OPTION_TICK_WAIT_MS = 4_000L;
+    private static final Set<String> PICKER_CHROME = Set.of("Add Filter", "Reset", "Apply Filters", "Search filters");
 
     // SS_026: Stock Rating column values.
     private static final By STOCK_RATING_HEADER = AppiumBy.accessibilityId("Stock Rating");
@@ -1248,7 +1266,7 @@ public class StockScreenerPage {
 
     private void checkHeadingAfterRefresh(String entry, String expectedHeading, List<String> failures) {
         verifyDetailHeading("Attractive Bluechips");
-        pullToRefresh(entry);
+        pullToRefresh("Attractive Bluechips (opened from " + entry + ")");
         By expected = AppiumBy.accessibilityId(expectedHeading);
         String other = expectedHeading.equals("Stock Screener") ? "Attractive Bluechips" : "Stock Screener";
         By unexpected = AppiumBy.accessibilityId(other);
@@ -1271,14 +1289,14 @@ public class StockScreenerPage {
      * refresh indicator ("NN, Refresh") must appear, otherwise the drag is repeated
      * once; a refresh that never starts fails the step (the check would prove nothing).
      */
-    private void pullToRefresh(String entry) {
+    private void pullToRefresh(String where) {
         Dimension size = driver.manage().window().getSize();
         Rectangle header = safeRect(firstDisplayed(SECURITIES_HEADER));
         int startY = header == null ? (int) (size.getHeight() * 0.40) : header.getY() + header.getHeight() + 40;
         int endY = (int) (size.getHeight() * 0.85);
         int x = size.getWidth() / 2;
         for (int attempt = 1; attempt <= 2; attempt++) {
-            ReportLogger.step("Pull-to-refresh on Attractive Bluechips (opened from " + entry + "), attempt " + attempt);
+            ReportLogger.step("Pull-to-refresh on " + where + ", attempt " + attempt);
             performSwipe(x, startY, x, endY, 700L);
             if (waitUntil(() -> isVisible(REFRESH_INDICATOR), REFRESH_INDICATOR_WAIT_MS)) {
                 waitUntil(() -> !isVisible(REFRESH_INDICATOR), PAGE_READY_WAIT_MS);
@@ -1286,8 +1304,7 @@ public class StockScreenerPage {
                 return;
             }
         }
-        throw new AssertionError("Pull-to-refresh did not start on Attractive Bluechips (opened from " + entry
-                + "): no refresh indicator seen");
+        throw new AssertionError("Pull-to-refresh did not start on " + where + ": no refresh indicator seen");
     }
 
     // =========================================================
@@ -1304,7 +1321,7 @@ public class StockScreenerPage {
      * Returns the saved screen name.
      */
     public String createAndVerifySavedScreen() {
-        return createSavedScreen(false);
+        return createSavedScreen(false, null);
     }
 
     /** Stocks Filtered count of the last screen saved by createSavedScreen (SS_037 compares it). */
@@ -1312,9 +1329,10 @@ public class StockScreenerPage {
 
     /**
      * SS_023 flow; with withEpsColumn the EPS column is also added to Custom View before saving
-     * (SS_037). Ends on Stock Screener with the screen listed in the Saved tab.
+     * (SS_037); a non-null description is typed into the dialog's Screen Description box (SS_040).
+     * Ends on Stock Screener with the screen listed in the Saved tab.
      */
-    private String createSavedScreen(boolean withEpsColumn) {
+    private String createSavedScreen(boolean withEpsColumn, String description) {
         ScreenCard screen = selectScreens(findSection("Value Research Ratings"), "Top Rated Stocks").get(0);
         ReportLogger.step("Building a custom screen from '" + screen.title + "' and saving it"
                 + (withEpsColumn ? " (with the EPS column added to Custom View)" : ""));
@@ -1381,6 +1399,19 @@ public class StockScreenerPage {
         String typed = safeAttribute(requireVisible(SCREEN_NAME_INPUT, "screen name input", SHORT_WAIT_MS), "text");
         if (!typed.contains(name)) {
             throw new AssertionError("Screen name was not typed into the dialog (field shows '" + typed + "')");
+        }
+        if (description != null) {
+            WebElement descriptionInput = requireVisible(SCREEN_DESCRIPTION_INPUT, "'Screen Description' input",
+                    SHORT_WAIT_MS);
+            safeClick(descriptionInput, "Screen Description input");
+            descriptionInput.sendKeys(description);
+            String typedDescription = safeAttribute(requireVisible(SCREEN_DESCRIPTION_INPUT,
+                    "'Screen Description' input", SHORT_WAIT_MS), "text");
+            if (!typedDescription.contains(description)) {
+                throw new AssertionError("Description was not typed into the dialog (field shows '"
+                        + typedDescription + "')");
+            }
+            ReportLogger.pass("Description typed: '" + description + "'");
         }
         // No keyboard hiding here: it can close the whole dialog. A first tap may only dismiss
         // the keyboard; the dialog's closing animation can also flicker, so the outcome is read
@@ -1523,7 +1554,7 @@ public class StockScreenerPage {
      * the Saved tab, and check name, Overview tab, stock count, filters and the EPS column.
      */
     public String verifySavedScreenRestoresFiltersAndColumns() {
-        String name = createSavedScreen(true);
+        String name = createSavedScreen(true, null);
         int savedCount = lastSavedScreenCount;
         openSavedScreen(name);
 
@@ -2052,17 +2083,26 @@ public class StockScreenerPage {
         requireVisible(ADD_COLUMNS_BUTTON, "Columns page (Add Columns button)", PAGE_READY_WAIT_MS);
         safeClick(requireVisible(ADD_COLUMNS_BUTTON, "Add Columns button", SHORT_WAIT_MS), "Add Columns");
         requireVisible(APPLY_COLUMNS_BUTTON, "Add Columns panel (Apply Columns button)", PAGE_READY_WAIT_MS);
+        // The panel slides up: compute tap points only once it has stopped moving.
+        waitForAddColumnsPanelSettled();
+        String firstSource = driver.getPageSource();
 
         Map<String, List<String>> shown = new LinkedHashMap<>();
-        Set<String> expandAttempts = new LinkedHashSet<>();
+        Map<String, Integer> expandAttempts = new LinkedHashMap<>();
         String previous = null;
         Dimension size = driver.manage().window().getSize();
-        for (int round = 0; round <= ADD_COLUMNS_MAX_SWIPES + ADD_COLUMNS_EXPECTED.size(); round++) {
+        int maxRounds = ADD_COLUMNS_MAX_SWIPES + ADD_COLUMNS_EXPECTED.size() * ADD_COLUMNS_MAX_EXPAND_TRIES;
+        for (int round = 0; round <= maxRounds; round++) {
             waitForStableNodes(desc -> true);
-            int[] toExpand = readAddColumnsSnapshot(shown, expandAttempts, size);
-            if (toExpand != null) {
-                // Collapsed category on screen: tap its header row (top of the node, never the items).
-                tapAt(toExpand[0], toExpand[1]);
+            ExpandTarget target = readAddColumnsSnapshot(shown, expandAttempts, size);
+            if (target != null) {
+                // Collapsed category on screen: tap its header row (top of the node, never the items),
+                // then wait until its columns are rendered before reading the next snapshot.
+                tapAt(target.x, target.y);
+                if (!waitUntil(() -> categoryItemCount(target.category) > 0, CATEGORY_EXPAND_WAIT_MS)) {
+                    ReportLogger.info("Add Columns category '" + target.category + "' did not open after tap "
+                            + expandAttempts.get(target.category) + "; will retry if attempts remain");
+                }
                 continue;
             }
             String signature = signature(displayedDescribedNodes(desc -> true));
@@ -2072,6 +2112,17 @@ public class StockScreenerPage {
             previous = signature;
             int x = (int) (size.getWidth() * 0.85);
             performSwipe(x, (int) (size.getHeight() * 0.75), x, (int) (size.getHeight() * 0.40), 500L);
+        }
+
+        // Keep the XML for diagnosis when a category could not be read at all.
+        for (String category : ADD_COLUMNS_EXPECTED.keySet()) {
+            if (shown.getOrDefault(category, Collections.emptyList()).isEmpty()) {
+                ReportLogger.info("Add Columns category '" + category + "' showed no columns after "
+                        + expandAttempts.getOrDefault(category, 0) + " expand attempt(s)");
+                dumpPageSource("add-columns-on-open", firstSource);
+                dumpPageSource("add-columns-at-end", driver.getPageSource());
+                break;
+            }
         }
 
         // Leave without applying. One Back may close both the Add Columns panel and the
@@ -2097,13 +2148,16 @@ public class StockScreenerPage {
     /**
      * One snapshot of the Add Columns panel. Categories are accordions: the category
      * node holds its columns as descendants once expanded. Columns are merged into
-     * `shown`. Returns the tap point of a collapsed category header that is safely on
-     * screen (each category is expanded at most once), or null.
+     * `shown`. Returns the header of a collapsed, not-yet-read category that is safely
+     * on screen (each category is tried up to ADD_COLUMNS_MAX_EXPAND_TRIES times), or null.
+     * A category whose columns were already read is never tapped again, so an accordion
+     * that keeps only one section open cannot make the test toggle sections back and forth.
      */
-    private int[] readAddColumnsSnapshot(Map<String, List<String>> shown, Set<String> expandAttempts, Dimension size) {
+    private ExpandTarget readAddColumnsSnapshot(Map<String, List<String>> shown, Map<String, Integer> expandAttempts,
+                                                Dimension size) {
         Document document = parseSource(driver.getPageSource());
         NodeList all = document.getElementsByTagName("*");
-        int[] tapPoint = null;
+        ExpandTarget target = null;
         // Collapsed headers can be tapped anywhere above the bottom bar ("N Columns Selected" /
         // Apply Columns): the last category may sit low when the list cannot scroll any further.
         int bottomBarTop = (int) (size.getHeight() * 0.85);
@@ -2122,26 +2176,67 @@ public class StockScreenerPage {
                 continue;               // not a category, or a column named like one ("Stock Rating")
             }
             List<String> columns = shown.computeIfAbsent(desc, k -> new ArrayList<>());
-            NodeList descendants = element.getElementsByTagName("*");
-            int found = 0;
-            for (int d = 0; d < descendants.getLength(); d++) {
-                String column = normalize(((Element) descendants.item(d)).getAttribute("content-desc"));
-                if (!column.isEmpty()) {
-                    found++;
-                    if (!columns.contains(column)) {
-                        columns.add(column);
-                    }
-                }
-            }
+            int found = collectDescendantDescs(element, columns);
             int[] box = parseBounds(element.getAttribute("bounds"));
-            if (found == 0 && tapPoint == null && box != null && !expandAttempts.contains(desc)
+            int tries = expandAttempts.getOrDefault(desc, 0);
+            if (found == 0 && columns.isEmpty() && target == null && box != null
+                    && tries < ADD_COLUMNS_MAX_EXPAND_TRIES
                     && box[1] > size.getHeight() * 0.10 && box[1] + 90 < bottomBarTop) {
-                expandAttempts.add(desc);
-                tapPoint = new int[]{(int) (size.getWidth() * 0.25), Math.min(box[1] + 45, (box[1] + box[3]) / 2)};
-                ReportLogger.step("Expanding Add Columns category '" + desc + "'");
+                expandAttempts.put(desc, tries + 1);
+                target = new ExpandTarget(desc, (int) (size.getWidth() * 0.25),
+                        Math.min(box[1] + 45, (box[1] + box[3]) / 2));
+                ReportLogger.step("Expanding Add Columns category '" + desc + "' (try " + (tries + 1) + ")");
             }
         }
-        return tapPoint;
+        return target;
+    }
+
+    /** Adds every non-empty content-desc under a category node to `into` (if given); returns how many there are. */
+    private static int collectDescendantDescs(Element category, List<String> into) {
+        NodeList descendants = category.getElementsByTagName("*");
+        int found = 0;
+        for (int d = 0; d < descendants.getLength(); d++) {
+            String column = normalize(((Element) descendants.item(d)).getAttribute("content-desc"));
+            if (!column.isEmpty()) {
+                found++;
+                if (into != null && !into.contains(column)) {
+                    into.add(column);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Columns currently rendered under a category header (0 = collapsed or not on screen). */
+    private int categoryItemCount(String category) {
+        NodeList all = parseSource(driver.getPageSource()).getElementsByTagName("*");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            if (category.equals(normalize(element.getAttribute("content-desc"))) && !hasCategoryAncestor(element)) {
+                return collectDescendantDescs(element, null);
+            }
+        }
+        return 0;
+    }
+
+    /** Waits until the Apply Columns button reports the same bounds twice in a row (panel no longer sliding). */
+    private void waitForAddColumnsPanelSettled() {
+        AtomicReference<String> last = new AtomicReference<>("");
+        boolean settled = waitUntil(() -> {
+            WebElement apply = firstDisplayed(APPLY_COLUMNS_BUTTON);
+            Rectangle rect = safeRect(apply);
+            if (rect == null) {
+                return false;
+            }
+            String now = rect.getX() + "," + rect.getY() + "," + rect.getWidth() + "," + rect.getHeight();
+            boolean same = now.equals(last.get());
+            last.set(now);
+            return same;
+        }, SHORT_WAIT_MS);
+        if (!settled) {
+            ReportLogger.debug("Add Columns panel kept moving for " + SHORT_WAIT_MS + " ms; continuing");
+        }
+        waitForStableNodes(desc -> true);
     }
 
     private static boolean hasCategoryAncestor(Element element) {
@@ -2187,6 +2282,490 @@ public class StockScreenerPage {
             throw new AssertionError("Add Columns is missing columns: " + problems + " | shown=" + shown);
         }
         ReportLogger.pass("Add Columns offers every expected column in all " + ADD_COLUMNS_EXPECTED.size() + " categories");
+    }
+
+    // =========================================================
+    // SS_039: predefined screen headings after pull-to-refresh
+    // =========================================================
+
+    /**
+     * SS_039: on every screen of every enabled Predefined section, pull-to-refresh must keep the
+     * screen's own heading; it must not turn into "Stock Screener". Mismatches are collected so
+     * one wrong screen does not hide the others.
+     */
+    public void verifyPredefinedHeadingsAfterRefresh() {
+        ReportLogger.step("Pull-to-refresh on every predefined screen: the heading must not change");
+        verifyPredefinedAndSavedTabs();
+        List<String> failures = new ArrayList<>();
+        int checked = 0;
+        for (PredefinedSection section : PREDEFINED_SECTIONS) {
+            if (!section.enabled) {
+                ReportLogger.info("Section skipped (disabled until app issues are fixed): " + section.heading);
+                continue;
+            }
+            for (ScreenCard screen : section.screens) {
+                if (!isOnStockScreenerPage()) {
+                    ReportLogger.info("Not on Stock Screener before opening '" + screen.title + "'; reopening it from Hub");
+                    openFromHub();
+                }
+                openPredefinedScreen(screen);
+                checked++;
+                try {
+                    verifyDetailHeading(screen.heading);
+                    pullToRefresh("'" + screen.title + "'");
+                    String problem = headingProblem(screen.heading, List.of("Stock Screener"));
+                    if (problem == null) {
+                        ReportLogger.pass("'" + screen.title + "': heading still '" + screen.heading + "' after refresh");
+                    } else {
+                        failures.add(screen.title + ": " + problem);
+                        ReportLogger.fail("'" + screen.title + "' after refresh: " + problem + "; visible="
+                                + collectVisibleValues());
+                    }
+                } catch (AssertionError mismatch) {
+                    failures.add(screen.title + ": " + clean(mismatch.getMessage()));
+                    ReportLogger.fail("Screen '" + screen.title + "' check failed: " + clean(mismatch.getMessage()));
+                }
+                navigateBackToStockScreener(screen.title);
+            }
+        }
+        if (!failures.isEmpty()) {
+            throw new AssertionError("Heading changed after pull-to-refresh on " + failures.size() + "/" + checked
+                    + " predefined screen(s): " + failures);
+        }
+        ReportLogger.pass("All " + checked + " predefined screens kept their heading after pull-to-refresh");
+    }
+
+    /**
+     * Waits for a screener detail screen headed `expected` (with its "N Stocks Filtered" label) on
+     * which none of `mustNotShow` is visible. Returns null when that still holds once the screen is
+     * still, otherwise a short description of what is wrong.
+     */
+    private String headingProblem(String expected, List<String> mustNotShow) {
+        By heading = AppiumBy.accessibilityId(expected);
+        BooleanSupplier correct = () -> isVisible(heading) && isVisible(STOCKS_FILTERED_LABEL)
+                && visibleLabels(mustNotShow).isEmpty();
+        boolean ok = waitUntil(correct, PAGE_READY_WAIT_MS);
+        waitForStableNodes(desc -> true);
+        if (ok && correct.getAsBoolean()) {
+            return null;
+        }
+        List<String> wrong = visibleLabels(mustNotShow);
+        return "heading is not '" + expected + "'" + (wrong.isEmpty() ? "" : " (shows " + wrong + ")");
+    }
+
+    private List<String> visibleLabels(List<String> labels) {
+        List<String> shown = new ArrayList<>();
+        for (String label : labels) {
+            if (isVisible(AppiumBy.accessibilityId(label))) {
+                shown.add(label);
+            }
+        }
+        return shown;
+    }
+
+    // =========================================================
+    // SS_040: saved screen description
+    // =========================================================
+
+    /**
+     * SS_040: SS_023 flow with a description typed into the Name Your Screen dialog. In the Saved
+     * tab the entry must read "<name>\n<description>" (one node, name on the first line).
+     * Returns the saved screen name.
+     */
+    public String verifySavedScreenDescription() {
+        String description = "Auto description " + (System.currentTimeMillis() / 1000L) % 1_000_000L;
+        String name = createSavedScreen(false, description);
+        ReportLogger.step("Checking the description of '" + name + "' in the Saved tab");
+        safeClick(requireVisible(SAVED_TAB, "Saved tab", SHORT_WAIT_MS), "Saved tab");
+        String label = findSavedEntryLabel(name);
+        restorePredefinedTab();
+        if (label == null) {
+            throw new AssertionError("Saved screen '" + name + "' not found in the Saved tab to read its description");
+        }
+        String expected = normalize(name + " " + description);
+        if (!label.equals(expected)) {
+            throw new AssertionError("Saved tab shows '" + label + "' for '" + name + "'; expected the name with the "
+                    + "description '" + description + "' under it");
+        }
+        ReportLogger.pass("Saved tab shows '" + name + "' with its description '" + description + "'");
+        return name;
+    }
+
+    /** Full label (name and description, one line) of a saved entry; scrolls down, then up. Null if not found. */
+    private String findSavedEntryLabel(String name) {
+        for (boolean down : new boolean[]{true, false}) {
+            String previous = null;
+            for (int swipe = 0; swipe <= SAVED_LIST_MAX_SWIPES; swipe++) {
+                String current = signature(waitForStableNodes(desc -> true));
+                String label = savedEntryLabelOnScreen(name);
+                if (label != null) {
+                    return label;
+                }
+                if (current.equals(previous)) {
+                    break;
+                }
+                previous = current;
+                swipeVerticalOnView(down);
+            }
+        }
+        return null;
+    }
+
+    private String savedEntryLabelOnScreen(String name) {
+        NodeList all = parseSource(driver.getPageSource()).getElementsByTagName("*");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            if ("false".equals(element.getAttribute("displayed"))) {
+                continue;
+            }
+            // Some builds expose the line break as the two characters "\n" instead of a newline.
+            String desc = normalize(element.getAttribute("content-desc").replace("\\n", "\n"));
+            if (desc.equals(name) || desc.startsWith(name + " ")) {
+                return desc;
+            }
+        }
+        return null;
+    }
+
+    // =========================================================
+    // SS_041-SS_043: Recommendations / Ready-to-Invest Portfolios filters (Top Rated Stocks)
+    // =========================================================
+
+    /**
+     * SS_041: the options of both filters (none ticked on Top Rated Stocks), then every option
+     * applied on its own: the screen must be headed with that option's name.
+     */
+    public void verifyRecommendationAndPortfolioFilterOptions() {
+        ScreenCard screen = topRatedStocks();
+        ReportLogger.step("Recommendations / Ready-to-Invest Portfolios: options, and the heading after each one");
+        verifyPredefinedAndSavedTabs();
+        List<String> failures = new ArrayList<>();
+
+        runFilterCase("options listed", failures, () -> {
+            List<String> problems = new ArrayList<>();
+            openAddFilterPicker(screen);
+            for (PickerGroup group : PICKER_GROUPS) {
+                openPickerGroup(group);
+                List<String> shown = readPickerOptions();
+                List<String> missing = new ArrayList<>(group.options);
+                missing.removeAll(shown);
+                List<String> extra = new ArrayList<>(shown);
+                extra.removeAll(group.options);
+                if (!missing.isEmpty()) {
+                    problems.add(group.category + " missing " + missing);
+                }
+                if (!extra.isEmpty()) {
+                    problems.add(group.category + " has unexpected " + extra);
+                }
+                for (Map.Entry<String, Boolean> tick : readOptionTicks(group.options).entrySet()) {
+                    if (Boolean.TRUE.equals(tick.getValue())) {
+                        problems.add("'" + tick.getKey() + "' is ticked by default on " + screen.title);
+                    }
+                }
+                ReportLogger.info(group.category + " options shown: " + shown);
+            }
+            return problems;
+        });
+
+        for (PickerGroup group : PICKER_GROUPS) {
+            for (String option : group.options) {
+                runFilterCase(group.category + " > " + option, failures, () -> {
+                    List<String> problems = new ArrayList<>();
+                    openAddFilterPicker(screen);
+                    openPickerGroup(group);
+                    tickOption(option, problems);
+                    applyPickerFilters();
+                    String problem = headingProblem(option, List.of("Stock Screener", screen.heading));
+                    if (problem != null) {
+                        problems.add("after Apply Filters " + problem);
+                    }
+                    return problems;
+                });
+            }
+        }
+        if (!failures.isEmpty()) {
+            throw new AssertionError("Recommendations / Ready-to-Invest Portfolios checks failed: " + failures);
+        }
+        ReportLogger.pass("Both filters list their options and every option heads the screen with its own name");
+    }
+
+    /**
+     * SS_042: ticking an option of one filter clears the ticked option of the other, in both
+     * directions. After Apply Filters the screen must be headed with the second option only
+     * (two applied options would head it "Stock Screener").
+     */
+    public void verifyRecommendationAndPortfolioAreExclusive() {
+        ScreenCard screen = topRatedStocks();
+        ReportLogger.step("Recommendations and Ready-to-Invest Portfolios must clear each other");
+        verifyPredefinedAndSavedTabs();
+        List<String> failures = new ArrayList<>();
+        checkExclusive(screen, PORTFOLIOS_GROUP, "Aggressive Growth", RECOMMENDATIONS_GROUP, "Buy", failures);
+        checkExclusive(screen, RECOMMENDATIONS_GROUP, "Hold for Valuation", PORTFOLIOS_GROUP, "Long-term Growth",
+                failures);
+        if (!failures.isEmpty()) {
+            throw new AssertionError("Recommendations / Ready-to-Invest Portfolios are not exclusive: " + failures);
+        }
+        ReportLogger.pass("Ticking either filter clears the other, in both directions");
+    }
+
+    private void checkExclusive(ScreenCard screen, PickerGroup firstGroup, String firstOption,
+                                PickerGroup secondGroup, String secondOption, List<String> failures) {
+        String caseName = firstGroup.category + " > " + firstOption + ", then " + secondGroup.category + " > "
+                + secondOption;
+        runFilterCase(caseName, failures, () -> {
+            List<String> problems = new ArrayList<>();
+            openAddFilterPicker(screen);
+            openPickerGroup(firstGroup);
+            tickOption(firstOption, problems);
+            openPickerGroup(secondGroup);
+            tickOption(secondOption, problems);
+
+            openPickerGroup(firstGroup);
+            Boolean firstTicked = readOptionTicks(firstGroup.options).get(firstOption);
+            if (Boolean.FALSE.equals(firstTicked)) {
+                ReportLogger.pass("'" + firstOption + "' was cleared when '" + secondOption + "' was ticked");
+            } else {
+                problems.add("'" + firstOption + "' " + (firstTicked == null ? "tick box could not be read"
+                        : "is still ticked") + " after ticking '" + secondOption + "'");
+            }
+            openPickerGroup(secondGroup);
+            if (!Boolean.TRUE.equals(readOptionTicks(secondGroup.options).get(secondOption))) {
+                problems.add("'" + secondOption + "' is no longer ticked");
+            }
+
+            applyPickerFilters();
+            String problem = headingProblem(secondOption, List.of("Stock Screener", screen.heading, firstOption));
+            if (problem != null) {
+                problems.add("after Apply Filters " + problem);
+            }
+            return problems;
+        });
+    }
+
+    /** SS_043: two options of the same filter applied together head the screen "Stock Screener". */
+    public void verifyMultipleOptionsHeadStockScreener() {
+        ScreenCard screen = topRatedStocks();
+        ReportLogger.step("Two options of one filter: the screen must be headed 'Stock Screener'");
+        verifyPredefinedAndSavedTabs();
+        List<String> failures = new ArrayList<>();
+        checkMultiple(screen, RECOMMENDATIONS_GROUP, List.of("Buy", "Hold for Valuation"), failures);
+        checkMultiple(screen, PORTFOLIOS_GROUP, List.of("Aggressive Growth", "All weather"), failures);
+        if (!failures.isEmpty()) {
+            throw new AssertionError("Multiple options did not head the screen 'Stock Screener': " + failures);
+        }
+        ReportLogger.pass("Two options of either filter head the screen 'Stock Screener'");
+    }
+
+    private void checkMultiple(ScreenCard screen, PickerGroup group, List<String> options, List<String> failures) {
+        runFilterCase(group.category + " > " + options, failures, () -> {
+            List<String> problems = new ArrayList<>();
+            openAddFilterPicker(screen);
+            openPickerGroup(group);
+            for (String option : options) {
+                tickOption(option, problems);
+            }
+            Map<String, Boolean> ticks = readOptionTicks(group.options);
+            for (String option : options) {
+                if (!Boolean.TRUE.equals(ticks.get(option))) {
+                    problems.add("'" + option + "' not ticked together with the others");
+                }
+            }
+            applyPickerFilters();
+            List<String> mustNotShow = new ArrayList<>(options);
+            mustNotShow.add(screen.heading);
+            String problem = headingProblem("Stock Screener", mustNotShow);
+            if (problem != null) {
+                problems.add("after Apply Filters " + problem);
+            }
+            return problems;
+        });
+    }
+
+    private ScreenCard topRatedStocks() {
+        return selectScreens(findSection("Value Research Ratings"), "Top Rated Stocks").get(0);
+    }
+
+    /**
+     * Runs one filter case and always returns to Stock Screener afterwards. Problems and assertion
+     * failures are collected, so one bad case does not hide the others.
+     */
+    private void runFilterCase(String caseName, List<String> failures, Supplier<List<String>> steps) {
+        ReportLogger.step("Filter case: " + caseName);
+        try {
+            List<String> problems = steps.get();
+            if (problems.isEmpty()) {
+                ReportLogger.pass(caseName + ": correct");
+            } else {
+                failures.add(caseName + ": " + problems);
+                ReportLogger.fail(caseName + ": " + problems);
+            }
+        } catch (AssertionError failure) {
+            failures.add(caseName + ": " + clean(failure.getMessage()));
+            ReportLogger.fail(caseName + " failed: " + clean(failure.getMessage()));
+        }
+        returnToStockScreener();
+    }
+
+    /**
+     * Back to the Stock Screener landing page from a screener screen, the Filters sheet, Review
+     * Filters or the Add Filter picker: "Go back" where the screen has one, the device Back key on
+     * the overlays. Reopens Stock Screener from Hub if it ends up anywhere else.
+     */
+    private void returnToStockScreener() {
+        for (int step = 1; step <= MAX_BACK_TAPS && !isOnStockScreenerPage() && !isHubScreenReady(); step++) {
+            WebElement back = firstDisplayed(BACK_BUTTON);
+            boolean overlay = isVisible(APPLY_FILTERS_BUTTON) || isVisible(FILTERS_APPLIED_LABEL)
+                    || isVisible(REVIEW_FILTERS_TITLE);
+            if (back != null && !overlay) {
+                safeClick(back, "Go back (step " + step + ")");
+            } else {
+                ReportLogger.step("Closing filter overlay with the device Back key (step " + step + ")");
+                driver.navigate().back();
+            }
+            waitUntil(() -> isOnStockScreenerPage() || isHubScreenReady()
+                    || (isVisible(BACK_BUTTON) && !isVisible(APPLY_FILTERS_BUTTON)), BACK_TRANSITION_WAIT_MS);
+            waitForStableNodes(desc -> true);
+        }
+        if (!isOnStockScreenerPage()) {
+            ReportLogger.info("Not on Stock Screener after going back; reopening it from Hub");
+            openFromHub();
+        } else {
+            ReportLogger.pass("Back on Stock Screener");
+        }
+    }
+
+    /** Stock Screener -> predefined screen -> Filters -> Add Filter picker. */
+    private void openAddFilterPicker(ScreenCard screen) {
+        if (!isOnStockScreenerPage()) {
+            openFromHub();
+        }
+        openPredefinedScreen(screen);
+        verifyDetailHeading(screen.heading);
+        safeClick(requireVisible(FILTERS_BUTTON, "Filters button", SHORT_WAIT_MS), "Filters button");
+        requireVisible(FILTERS_APPLIED_LABEL, "Filters sheet", PAGE_READY_WAIT_MS);
+        safeClick(requireVisible(ADD_FILTER_BUTTON, "'Add Filter' button in the Filters sheet", SHORT_WAIT_MS),
+                "Add Filter button");
+        requireVisible(APPLY_FILTERS_BUTTON, "Add Filter picker (Apply Filters button)", PAGE_READY_WAIT_MS);
+        waitForStableNodes(desc -> true);
+    }
+
+    /** Selects a category in the picker's left list and waits for its options on the right. */
+    private void openPickerGroup(PickerGroup group) {
+        safeClick(revealInPickerCategories(group.locator, group.category), group.category + " category");
+        if (!waitUntil(() -> !visibleLabels(group.options).isEmpty(), SHORT_WAIT_MS)) {
+            throw new AssertionError("'" + group.category + "' shows none of its options " + group.options
+                    + "; visible=" + collectVisibleValues());
+        }
+        waitForStableNodes(desc -> true);
+    }
+
+    /** Taps an option row and waits for its tick box to show as ticked (a problem is recorded otherwise). */
+    private void tickOption(String option, List<String> problems) {
+        WebElement row = requireVisible(AppiumBy.accessibilityId(option), "'" + option + "' option", SHORT_WAIT_MS);
+        safeClick(row, "'" + option + "' option");
+        if (waitUntil(() -> Boolean.TRUE.equals(readOptionTicks(List.of(option)).get(option)), OPTION_TICK_WAIT_MS)) {
+            ReportLogger.pass("'" + option + "' ticked");
+        } else {
+            problems.add("'" + option + "' did not show as ticked after tapping it");
+            ReportLogger.fail("'" + option + "' did not show as ticked after tapping it");
+        }
+        waitForStableNodes(desc -> true);
+    }
+
+    /**
+     * Apply Filters in the picker. Review Filters (if shown) is confirmed with Update Screen. Ends on
+     * the filtered screen ("N Stocks Filtered", no picker or sheet).
+     */
+    private void applyPickerFilters() {
+        safeClick(requireVisible(APPLY_FILTERS_BUTTON, "Apply Filters button", SHORT_WAIT_MS), "Apply Filters");
+        // The picker's own footer also reads "N Stocks Filtered", so the picker must be gone too.
+        BooleanSupplier onScreen = () -> isVisible(STOCKS_FILTERED_LABEL) && !isVisible(APPLY_FILTERS_BUTTON)
+                && !isVisible(FILTERS_APPLIED_LABEL) && !isVisible(REVIEW_FILTERS_TITLE);
+        if (!waitUntil(() -> isVisible(REVIEW_FILTERS_TITLE) || onScreen.getAsBoolean(), PAGE_READY_WAIT_MS)) {
+            throw new AssertionError("Apply Filters led to neither Review Filters nor the screen; visible="
+                    + collectVisibleValues());
+        }
+        if (isVisible(REVIEW_FILTERS_TITLE)) {
+            waitForStableNodes(desc -> true);
+            safeClick(requireVisible(UPDATE_SCREEN_BUTTON, "Update Screen button", SHORT_WAIT_MS), "Update Screen");
+            if (!waitUntil(onScreen, PAGE_READY_WAIT_MS)) {
+                throw new AssertionError("Screen did not update after Update Screen; visible=" + collectVisibleValues());
+            }
+        }
+        waitForStableNodes(desc -> true);
+        ReportLogger.info("Filters applied: " + readStocksFilteredCount() + " stocks filtered");
+    }
+
+    /** Option labels in the picker's right-hand list (footer, title and search box excluded). */
+    private List<String> readPickerOptions() {
+        Dimension size = driver.manage().window().getSize();
+        int listLeft = (int) (size.getWidth() * 0.38);
+        int top = (int) (size.getHeight() * 0.12);
+        List<String> options = new ArrayList<>();
+        NodeList all = parseSource(driver.getPageSource()).getElementsByTagName("*");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            String desc = normalize(element.getAttribute("content-desc"));
+            int[] box = parseBounds(element.getAttribute("bounds"));
+            if (desc.isEmpty() || box == null || box[0] < listLeft || box[1] < top
+                    || element.getTagName().endsWith("EditText") || "false".equals(element.getAttribute("displayed"))
+                    || PICKER_CHROME.contains(desc) || desc.matches("^\\d+ Filters?:.*")
+                    || desc.matches("^[0-9,]+ Stocks? Filtered$")) {
+                continue;
+            }
+            if (!options.contains(desc)) {
+                options.add(desc);
+            }
+        }
+        return options;
+    }
+
+    /**
+     * Tick state of the given options in the picker's right-hand list. As in the By Sector list,
+     * the tick box is a ~49 px square without a label left of the option: ImageView = ticked,
+     * View = empty. null = no box found next to the option.
+     */
+    private Map<String, Boolean> readOptionTicks(List<String> options) {
+        int listLeft = (int) (driver.manage().window().getSize().getWidth() * 0.38);
+        NodeList all = parseSource(driver.getPageSource()).getElementsByTagName("*");
+        List<int[]> boxes = new ArrayList<>();
+        List<Boolean> boxTicked = new ArrayList<>();
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            int[] box = parseBounds(element.getAttribute("bounds"));
+            if (box == null || box[0] < listLeft || !normalize(element.getAttribute("content-desc")).isEmpty()) {
+                continue;
+            }
+            int width = box[2] - box[0];
+            int height = box[3] - box[1];
+            if (width >= 30 && width <= 80 && height >= 30 && height <= 80) {
+                boxes.add(box);
+                boxTicked.add(element.getTagName().endsWith("ImageView"));
+            }
+        }
+        Map<String, Boolean> ticks = new LinkedHashMap<>();
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            String desc = normalize(element.getAttribute("content-desc"));
+            int[] label = parseBounds(element.getAttribute("bounds"));
+            if (!options.contains(desc) || label == null || label[0] < listLeft) {
+                continue;
+            }
+            int labelCenterY = (label[1] + label[3]) / 2;
+            Boolean ticked = null;
+            for (int b = 0; b < boxes.size(); b++) {
+                int[] box = boxes.get(b);
+                if (Math.abs((box[1] + box[3]) / 2 - labelCenterY) <= 40
+                        && (box[0] + box[2]) / 2 < (label[0] + label[2]) / 2 && box[0] >= label[0] - 200) {
+                    ticked = boxTicked.get(b);
+                    break;
+                }
+            }
+            if (ticked != null || !ticks.containsKey(desc)) {
+                ticks.put(desc, ticked);
+            }
+        }
+        return ticks;
     }
 
     // =========================================================
@@ -4007,6 +4586,32 @@ public class StockScreenerPage {
         private final Map<String, Boolean> rows = new LinkedHashMap<>();
         private boolean groupSeen;
         private boolean groupEnded;
+    }
+
+    /** A filter category of the Add Filter picker and the options it must offer. */
+    private static final class PickerGroup {
+        private final String category;
+        private final By locator;
+        private final List<String> options;
+
+        private PickerGroup(String category, List<String> options) {
+            this.category = category;
+            this.locator = AppiumBy.accessibilityId(category);
+            this.options = options;
+        }
+    }
+
+    /** A collapsed Add Columns category and the point on its header row to tap. */
+    private static final class ExpandTarget {
+        private final String category;
+        private final int x;
+        private final int y;
+
+        private ExpandTarget(String category, int x, int y) {
+            this.category = category;
+            this.x = x;
+            this.y = y;
+        }
     }
 
     private static final class UiNode {

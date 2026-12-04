@@ -51,6 +51,8 @@ public class VRSALandingTest extends BaseTest {
             }
             // A previous test may have failed inside Chrome or Gmail.
             vrsaPage.bringAppToForeground();
+            // A previous legal-page test may have failed inside a WebView context or on the legal page.
+            vrsaPage.recoverFromLegalPage();
             // On the landing (marker or any section anchor, possibly mid-page) there is nothing to do.
             if (!vrsaPage.isLandingDisplayed()) {
                 ReportLogger.step("VRSA landing not shown; opening it from the Combined Landing");
@@ -205,5 +207,47 @@ public class VRSALandingTest extends BaseTest {
     @Test(priority = 16, groups = {"vrsa-landing", "regression"}, description = "Verify footer copy")
     public void VL_016_VerifyFooter() {
         vrsaPage.verifyFooter();
+    }
+
+    @Test(priority = 17, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 1 (legalPages[0]): opens its page, content matches, Go back returns to the landing")
+    public void VL_017_VerifyFooterLegalPage1() {
+        vrsaPage.verifyLegalPage(0);
+    }
+
+    @Test(priority = 18, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 2 (legalPages[1]): opens its page, content matches, Go back returns to the landing")
+    public void VL_018_VerifyFooterLegalPage2() {
+        vrsaPage.verifyLegalPage(1);
+    }
+
+    @Test(priority = 19, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 3 (legalPages[2]): opens its page, content matches, Go back returns to the landing")
+    public void VL_019_VerifyFooterLegalPage3() {
+        vrsaPage.verifyLegalPage(2);
+    }
+
+    @Test(priority = 20, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 4 (legalPages[3]): opens its page, content matches, Go back returns to the landing")
+    public void VL_020_VerifyFooterLegalPage4() {
+        vrsaPage.verifyLegalPage(3);
+    }
+
+    @Test(priority = 21, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 5 (legalPages[4]): opens its page, content matches, Go back returns to the landing")
+    public void VL_021_VerifyFooterLegalPage5() {
+        vrsaPage.verifyLegalPage(4);
+    }
+
+    @Test(priority = 22, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 6 (legalPages[5]): opens its page, content matches, Go back returns to the landing")
+    public void VL_022_VerifyFooterLegalPage6() {
+        vrsaPage.verifyLegalPage(5);
+    }
+
+    @Test(priority = 23, groups = {"vrsa-landing", "regression"},
+            description = "Footer legal link 7 (legalPages[6]): opens its page, content matches, Go back returns to the landing")
+    public void VL_023_VerifyFooterLegalPage7() {
+        vrsaPage.verifyLegalPage(6);
     }
 }

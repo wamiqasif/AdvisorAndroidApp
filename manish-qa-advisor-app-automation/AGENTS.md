@@ -30,3 +30,14 @@ Project rules for `manish-qa-advisor-app-automation/`. They apply to every file 
 ### Size limits
 
 - Keep page classes under ~800 lines; split large screens into component classes.
+
+## App-specific patterns (learned on VRSA landing)
+
+- No resource-ids; all text is content-desc. Long texts: use `TextNormalizer.containsRegex` selectors, never exact long strings.
+- Vertical scrolling: use `PageScroller` (controlled drag with pause before release). Never `UiScrollable` or fling swipes.
+- Page position: estimate from unambiguous visible texts (>= 12 chars, exact normalized match); guard against direction flips.
+- Read screens with `DescSnapshot` (one page source per step, includes nested children).
+- Carousels auto-advance: watch and collect first; manual horizontal drags only as fallback.
+- Expandable items animate: wait for stable bounds before tapping; retry once.
+- Link buttons inside wrapped text: tap the link words by coordinates, not the element centre.
+- External apps (Chrome/Gmail): device back up to 3 times, checking package each time.

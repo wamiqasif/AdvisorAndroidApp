@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stories & Videos capture: 05-story-with-link.xml. Captured 2026-11-24 from Appium Inspector (manual copy).
+     FLATTENED: original nesting, bounds and selected/checked/clickable attributes were NOT captured.
+     "\n" inside content-desc is a literal line break in the app (Inspector shows it as \n). -->
+<hierarchy screen="story-with-link" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.widget.ImageView/>
+  <android.widget.ImageView/>
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Sanjeev Jagtap draws 2.75 per cent and keeps 55 per cent in debt, so he has room for a growth portfolio too. But he wanted to move debt into mid- and small-cap funds because the market had fallen. That is a bet on the market. Build a growth portfolio because your withdrawal rate is low, not because the market fell."/>
+  <android.view.View content-desc="Harish Patel withdraws nothing, because his pension pays his expenses. All his money is growth money. How much of it sits in equity depends on when his family may need it and how large a fall he can watch without selling. On air, I gave him three choices: 75, 50 or 35 per cent. Pick one, and do not change it when the market moves."/>
+  <android.view.View content-desc="Bhumija Sharma asked whether a safe portfolio will lose to inflation over a long retirement. It can. At 6 per cent inflation, prices rise about four times in 25 years. Retirement is the start of 25 or 30 years of withdrawals, and the equity in your income portfolio is what keeps those withdrawals rising. Keep at least a third of your income portfolio in equity."/>
+  <android.view.View/>
+  <android.view.View content-desc="You do not have to work any of this out yourself. Every principle here is built into the "/>
+  <android.widget.Button content-desc="Portfolio Planner"/>
+  <android.view.View content-desc=". Enter what you need each month and what you hold. It will size your income portfolio and show whether you have room for a growth portfolio. It advises you the way I would if you sat across the table from me."/>
+  <android.view.View content-desc="Ramesh’s 2 per cent withdrawal rate is what makes his 68 per cent in equity safe."/>
+  <android.view.View/>
+  <android.view.View content-desc="Also read: "/>
+  <android.widget.Button content-desc="What if the bad market outlasts your one-year buffer?"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

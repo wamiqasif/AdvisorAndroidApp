@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 05-sip-details-bottom.xml. Captured 2026-11-25 from Appium Inspector.
+     SIP details page scrolled down. Extra fields: No of instalments, Autopay ID, SIP ID. Past instalments entry = ImageView "View past instalments".
+     Static labels (safe anchors): Investor, Folio No., Amount, Frequency, SIP Date, Next instalment due on, Other Details,
+     SIP Registration Date, SIP End Date, No of instalments, Autopay ID, SIP ID. Values (fund name, Manish Khatri, NEW, ₹ 100, Monthly, dates,
+     3/359 Completed, Pending, SIP ID) are LIVE DATA: read at runtime, never assert fixed values.
+     DANGER: "Cancel SIP" (ImageView, clickable) and "Invest more" are real transaction actions. NEVER tap them in automation.
+     FLATTENED: original nesting not preserved; bounds only where captured. -->
+<hierarchy screen="sip-details-bottom" complete="false">
+  <android.view.View/>
+  <android.widget.Button content-desc="Go back"/>
+  <android.view.View/>
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Investor"/>
+  <android.view.View content-desc="Folio No."/>
+  <android.view.View content-desc="Manish Khatri"/>
+  <android.view.View content-desc="NEW"/>
+  <android.view.View content-desc="Amount"/>
+  <android.view.View content-desc="Frequency"/>
+  <android.view.View content-desc="₹ 100"/>
+  <android.view.View content-desc="Monthly"/>
+  <android.view.View content-desc="SIP Date"/>
+  <android.view.View content-desc="22nd of every month"/>
+  <android.view.View content-desc="Next instalment due on"/>
+  <android.view.View content-desc="22 Nov 2026"/>
+  <android.view.View content-desc="Other Details"/>
+  <android.view.View content-desc="SIP Registration Date"/>
+  <android.view.View content-desc="SIP End Date"/>
+  <android.view.View content-desc="12 Nov 2025"/>
+  <android.view.View content-desc="22 Oct 2055"/>
+  <android.view.View content-desc="No of instalments"/>
+  <android.view.View content-desc="Autopay ID"/>
+  <android.view.View content-desc="3/359 Completed"/>
+  <android.view.View content-desc="Pending"/>
+  <android.view.View content-desc="SIP ID"/>
+  <android.view.View content-desc="SYSTX202500003863446"/>
+  <android.widget.ImageView content-desc="View past instalments"/>
+  <android.view.View content-desc="Invest more"/>
+  <android.widget.ImageView content-desc="Cancel SIP" clickable="true" bounds="[70,2548][1210,2611]"/>
+  <android.view.View resource-id="android:id/navigationBarBackground"/>
+</hierarchy>

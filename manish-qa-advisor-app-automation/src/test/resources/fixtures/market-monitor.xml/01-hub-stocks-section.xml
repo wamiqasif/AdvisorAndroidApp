@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Capture: 01-hub-stocks-section.xml. Captured 2026-11-25 from Appium Inspector.
+     Hub scrolled to the "Stocks" section. Market Monitor moved here from the Stocks home. Tile = Button "Open Market Monitor screen"
+     (bounds [936,1012][1210,1334], reports clickable=false although it is a Button: tap via W3C at its centre if element.click() does nothing).
+     FLATTENED: original nesting not preserved; bounds only where captured.
+     "\n" inside content-desc is a literal line break in the app. -->
+<hierarchy screen="hub-stocks-section" complete="false">
+  <android.widget.ScrollView/>
+  <android.view.View content-desc="Stocks"/>
+  <android.widget.Button content-desc="Open Stock Analyst's Choice screen"/>
+  <android.widget.Button content-desc="Open invesment planner"/>
+  <android.widget.Button content-desc="Open sell planner"/>
+  <android.widget.Button content-desc="Open stock screener"/>
+  <android.widget.Button content-desc="Open coverage"/>
+  <android.widget.Button content-desc="Open insights"/>
+  <android.widget.Button content-desc="Open reports"/>
+  <android.widget.Button content-desc="Open Market Monitor screen" index="8" clickable="false" bounds="[936,1012][1210,1334]"/>
+  <android.widget.Button content-desc="Open about team"/>
+  <android.view.View content-desc="More"/>
+  <android.widget.Button content-desc="View frequently asked questions"/>
+  <android.widget.Button content-desc="Learn about Value Research"/>
+  <android.widget.Button content-desc="Get in touch with us"/>
+  <android.widget.Button content-desc="Read our privacy policy"/>
+  <android.widget.Button content-desc="View and download your user agreement"/>
+  <android.widget.Button content-desc="View our refund policy"/>
+  <android.widget.Button content-desc="View the investor charter"/>
+  <android.widget.Button content-desc="Submit or track complaint"/>
+  <android.widget.ImageView content-desc="Portfolio"/>
+  <android.widget.ImageView content-desc="Funds"/>
+  <android.widget.ImageView content-desc="Stocks"/>
+</hierarchy>

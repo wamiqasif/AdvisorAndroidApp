@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Fund Details Portfolio and Coverage Suite (FD_021-FD_022)" verbose="1" preserve-order="true" parallel="false">
+
+    <!-- Account: testEmailRegression / testEmailPassRegression + appPin (config.properties) -->
+    <parameter name="loginMethod" value="PASSWORD"/>
+
+    <listeners>
+        <listener class-name="com.valueresearch.listeners.ExtentTestListener"/>
+    </listeners>
+
+    <!-- Standalone flows: FD_021 starts from the Portfolio tab; FD_022 searches WhiteOak Capital Mid Cap Fund. Runs on its own so a failure here does not affect the other Fund Details parts. -->
+    <test name="Fund Details Portfolio and Coverage (FD_021-FD_022)">
+        <classes>
+            <class name="com.valueresearch.tests.FundDetailsPortfolioCoverageTest"/>
+        </classes>
+    </test>
+
+</suite>
