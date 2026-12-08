@@ -1,19 +1,43 @@
-# Maven# Maven
-target/target/
+# ---------- Build output ----------
+target/
+**/target/
 
-# Logs Reports*.log
-reports/logs/ test-output/ allure-results/# IDE .idea/ .vscode/ .project .classpath .settings/ allure-report/
-# OS Files Logs.DS_Store
-*.logThumbs.db logs/
-# Reports IDEtest-output/
-.idea/allure-results/ allure-report/ .vscode/ .settings/# Environment files .env .project .classpath# Screenshots screenshots/ .factorypath
-# OS
-.DS_Store Thumbs.db
-# Environment / Secrets
-.env *.properties.local
-# Screenshots
-screenshots/ ScreenShot/
-# Appium
-appium.log
-# Extent Reports
+# ---------- Reports / logs ----------
+reports/
+**/reports/
+test-output/
+**/test-output/
+allure-results/
+allure-report/
 ExtentReports/
+screenshots/
+ScreenShot/
+logs/
+*.log
+appium.log
+
+# ---------- IDE ----------
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+.factorypath
+.metadata/
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+
+# ---------- Secrets / local config (NEVER commit) ----------
+.env
+*.properties.local
+src/test/resources/config.properties
+src/test/resources/*api-config.properties
+**/src/test/resources/config.properties
+**/src/test/resources/*api-config.properties
+
+# ---------- Misc ----------
+*.before-*
+tatus
