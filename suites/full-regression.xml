@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Runs everything: mvn clean test -DsuiteXmlFile=suites/full-regression.xml -->
+<suite name="Advisor App - Full Regression" verbose="1">
+    <suite-files>
+        <suite-file path="../testng.xml"/>
+        <suite-file path="manish/testng.xml"/>
+    </suite-files>
+</suite>
